@@ -95,6 +95,9 @@ public sealed class SearchSession
         }
     }
 
+    /// <summary>The search snippet for a source, from memory; empty if there is none (it is not kept across a resume).</summary>
+    public string SnippetOf(SourceId id) => run.TryGetSnippet(id, out var snippet) ? snippet : string.Empty;
+
     public async Task<IReadOnlyList<Source>> SearchAsync(string query, string? reason, CancellationToken ct)
     {
         lock (gate)

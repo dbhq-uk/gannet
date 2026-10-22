@@ -28,33 +28,18 @@ internal sealed class Harness : IDisposable
     private readonly List<RunEvent> recorded = [];
     private readonly List<(SearchSession Session, ResearchState Start)> sessions = [];
     private readonly List<ResearchState> outputs = [];
+    private readonly int rounds;
 
-    public Harness(ResearchMode mode = ResearchMode.Fixed, int rounds = 1, Func<string, IReadOnlyList<SearchHit>>? search = null)
+    public Harness(ResearchMode mode = ResearchMode.Fixed, int rounds = 1, Func<string, IReadOnlyList<SearchHit>>? search = null, ModelCapabilities? capabilities = null)
     {
+        this.rounds = rounds;
         World = new ScriptedResearch(search);
-        var handle = new ModelHandle("scripted", World.Model, new ModelCapabilities(32768, true));
-        Context = new RunContext
-        {
-            RunId = "r_testtesttest",
-            Request = new ResearchRequest
-            {
-                Question = "How do gannets dive?",
-                Owner = "local",
-                MainModel = "scripted",
-                Search = "fake",
-                Budget = new ResearchBudget { MaxSearches = 3, ResultsPerSearch = 2, MaxPages = 6, MaxRounds = rounds, MaxSections = 4 },
-            },
-            Main = handle,
-            Fast = handle,
-            Search = World.Search,
-            Readers = new ReaderChain([World.Reader]),
-            Credibility = new CredibilityScorer(CredibilityRules.LoadDefault()),
-            Prompts = new PromptLibrary(null),
-            CitationStyle = CitationStyles.Get("apa"),
-            Time = TimeProvider.System,
-        };
+        Handle = new ModelHandle("scripted", World.Model, capabilities ?? new ModelCapabilities(32768, true));
+        Context = Build(new ReaderChain([World.Reader]), 4);
         Initial = new ResearchState { RunId = Context.RunId, Question = Context.Request.Question, Mode = mode };
     }
+
+    private ModelHandle Handle { get; }
 
     public ScriptedResearch World { get; }
 
@@ -75,6 +60,31 @@ internal sealed class Harness : IDisposable
     public RunContext Context { get; }
 
     public ResearchState Initial { get; }
+
+    /// <summary>The same run over a different page reader and tool concurrency, for a test that needs to control reads.</summary>
+    public RunContext ContextWith(IPageReader reader, int concurrency) => Build(new ReaderChain([reader]), concurrency);
+
+    private RunContext Build(ReaderChain readers, int concurrency) => new()
+    {
+        RunId = "r_testtesttest",
+        Request = new ResearchRequest
+        {
+            Question = "How do gannets dive?",
+            Owner = "local",
+            MainModel = "scripted",
+            Search = "fake",
+            Budget = new ResearchBudget { MaxSearches = 3, ResultsPerSearch = 2, MaxPages = 6, MaxRounds = rounds, MaxSections = 4 },
+        },
+        Main = Handle,
+        Fast = Handle,
+        Search = World.Search,
+        Readers = readers,
+        Credibility = new CredibilityScorer(CredibilityRules.LoadDefault()),
+        Prompts = new PromptLibrary(null),
+        CitationStyle = CitationStyles.Get("apa"),
+        Time = TimeProvider.System,
+        Concurrency = concurrency,
+    };
 
     /// <summary>
     /// Every event raised through this harness (by <see cref="RunStepAsync"/>, by a <see cref="Session"/> or by a
