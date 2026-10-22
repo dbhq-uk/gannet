@@ -39,6 +39,22 @@ internal static partial class ExecutorText
         return line.Length <= maxCharacters ? line : Cut(line, maxCharacters).TrimEnd();
     }
 
+    /// <summary>The most characters of a model reply that are saved in a chat.</summary>
+    public const int MaxSavedReplyCharacters = 4000;
+
+    /// <summary>
+    /// A model reply as it is saved in a chat: line breaks and tabs kept, other control characters and the bidi
+    /// characters removed, and cut to <see cref="MaxSavedReplyCharacters"/> with a marker that says so. A reply can
+    /// quote a page, so what is saved is bounded.
+    /// </summary>
+    public static string SavedReply(string text)
+    {
+        var clean = string.Concat(text.Where(c => c is '\n' or '\t' || !IsStripped(c) && !char.IsControl(c)));
+        return clean.Length <= MaxSavedReplyCharacters
+            ? clean
+            : Cut(clean, MaxSavedReplyCharacters) + $" [reply cut at {MaxSavedReplyCharacters:N0} characters]";
+    }
+
     /// <summary>Text cut to at most <paramref name="maxCharacters"/>, never in the middle of a surrogate pair. Whitespace is kept as it is.</summary>
     public static string Cut(string text, int maxCharacters)
     {
@@ -57,10 +73,10 @@ internal static partial class ExecutorText
         return text[..end];
     }
 
-    // Controls other than whitespace (NUL, ESC, DEL), and U+202A to U+202E and U+2066 to U+2069, which can make text
+    // Controls other than whitespace (NUL, ESC, DEL), and U+200E, U+200F, U+061C, U+202A to U+202E and U+2066 to U+2069, which can make text
     // read in a different order from the order it is stored in.
     private static bool IsStripped(char c) =>
-        (char.IsControl(c) && !char.IsWhiteSpace(c)) || c is >= '\u202A' and <= '\u202E' or >= '\u2066' and <= '\u2069';
+        (char.IsControl(c) && !char.IsWhiteSpace(c)) || c is '\u200E' or '\u200F' or '\u061C' or >= '\u202A' and <= '\u202E' or >= '\u2066' and <= '\u2069';
 
     /// <summary>
     /// Findings grouped under their source ID and title, most credible sources first, cut to fit.

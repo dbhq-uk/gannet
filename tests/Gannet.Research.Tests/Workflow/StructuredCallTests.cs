@@ -5,6 +5,7 @@ using Gannet.Core.Json;
 using Gannet.Core.Services;
 using Gannet.Research.Prompts;
 using Gannet.Research.Workflow;
+using Gannet.Research.Workflow.Executors;
 using Gannet.TestSupport;
 using Microsoft.Extensions.AI;
 
@@ -86,6 +87,34 @@ public class StructuredCallTests
         Assert.Equal(
             [ChatEntryKind.Reply, ChatEntryKind.Input, ChatEntryKind.Reply],
             events.OfType<ChatEntry>().Select(c => c.Kind));
+    }
+
+    [Fact]
+    public async Task The_saved_reply_is_cleaned_and_keeps_its_line_breaks()
+    {
+        var client = Answers("Here:\n\u202E\u0000{\"findings\":[\"a\"]}\u200F\nDone");
+        var (chat, events) = NewChat();
+
+        await StructuredCall.GetAsync<FindingsResult>(client, Prompt, "extract", CancellationToken.None, chat);
+
+        Assert.Equal("Here:\n{\"findings\":[\"a\"]}\nDone", Assert.Single(events.OfType<ChatEntry>()).Text);
+    }
+
+    [Fact]
+    public async Task A_long_saved_reply_is_cut_and_says_so()
+    {
+        var long_ = """{"findings":["a"]}""" + new string(' ', ExecutorText.MaxSavedReplyCharacters) + "TAIL-OF-THE-REPLY";
+        var client = Answers(long_);
+        var (chat, events) = NewChat();
+
+        var result = await StructuredCall.GetAsync<FindingsResult>(client, Prompt, "extract", CancellationToken.None, chat);
+
+        Assert.Equal(["a"], result.Value.Findings);   // the answer itself is read in full
+        var saved = Assert.Single(events.OfType<ChatEntry>()).Text;
+        Assert.EndsWith(" [reply cut at 4,000 characters]", saved, StringComparison.Ordinal);
+        Assert.DoesNotContain("TAIL-OF-THE-REPLY", saved, StringComparison.Ordinal);
+        Assert.Equal(ExecutorText.MaxSavedReplyCharacters + " [reply cut at 4,000 characters]".Length, saved.Length);
+        Assert.Empty(events.OfType<ChatEntryLive>());
     }
 
     [Fact]

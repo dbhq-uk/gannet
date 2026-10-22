@@ -7,6 +7,7 @@ using Gannet.Core.Events;
 using Gannet.Core.Models;
 using Gannet.Core.Services;
 using Gannet.Research.Prompts;
+using Gannet.Research.Workflow.Executors;
 using Microsoft.Agents.AI.Workflows;
 
 namespace Gannet.Research.Workflow;
@@ -38,7 +39,7 @@ public sealed class RunContext
     /// <summary>Keeps a page's text for this run, cut to <see cref="MaxPageCharacters"/>. Returns what was kept.</summary>
     public string StorePage(SourceId id, string text)
     {
-        var kept = Cut(text, MaxPageCharacters);
+        var kept = ExecutorText.Cut(text, MaxPageCharacters);
         pages[id] = kept;
         return kept;
     }
@@ -46,7 +47,7 @@ public sealed class RunContext
     /// <summary>Keeps a search snippet for this run, cut to <see cref="MaxSnippetCharacters"/>. Returns what was kept.</summary>
     public string StoreSnippet(SourceId id, string text)
     {
-        var kept = Cut(text, MaxSnippetCharacters);
+        var kept = ExecutorText.Cut(text, MaxSnippetCharacters);
         snippets[id] = kept;
         return kept;
     }
@@ -54,25 +55,6 @@ public sealed class RunContext
     public bool TryGetPage(SourceId id, [NotNullWhen(true)] out string? text) => pages.TryGetValue(id, out text);
 
     public bool TryGetSnippet(SourceId id, [NotNullWhen(true)] out string? text) => snippets.TryGetValue(id, out text);
-
-    // Hard cut that never ends on half a surrogate pair. The readers already cut at a paragraph or space; this is
-    // the backstop that makes the limit a fact about the store, not a hope about every caller.
-    private static string Cut(string text, int maxCharacters)
-    {
-        maxCharacters = Math.Max(0, maxCharacters);
-        if (text.Length <= maxCharacters)
-        {
-            return text;
-        }
-
-        var end = maxCharacters;
-        if (end > 0 && char.IsHighSurrogate(text[end - 1]) && char.IsLowSurrogate(text[end]))
-        {
-            end--;
-        }
-
-        return text[..end];
-    }
 
     public ResearchBudget Budget => Request.Budget;
 

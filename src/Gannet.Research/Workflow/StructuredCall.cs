@@ -3,6 +3,7 @@ using System.Reflection;
 using System.Text.Json;
 using Gannet.Core.Json;
 using Gannet.Research.Prompts;
+using Gannet.Research.Workflow.Executors;
 using Microsoft.Extensions.AI;
 
 namespace Gannet.Research.Workflow;
@@ -52,7 +53,7 @@ public static class StructuredCall
 
             if (chat is not null)
             {
-                await chat.ReplyAsync(response.Text);
+                await chat.ReplyAsync(ExecutorText.SavedReply(response.Text));
             }
 
             // A cut-off answer would only be cut off again, and a filtered one has nothing to repair.

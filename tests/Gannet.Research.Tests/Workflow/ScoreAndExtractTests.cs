@@ -7,6 +7,7 @@ using Gannet.Core.Services;
 using Gannet.Research.Workflow;
 using Gannet.Research.Workflow.Executors;
 using Gannet.TestSupport;
+using Microsoft.Agents.AI.Workflows;
 using Microsoft.Extensions.AI;
 
 namespace Gannet.Research.Tests.Workflow;
@@ -101,6 +102,21 @@ public class ScoreAndExtractTests
     }
 
     [Fact]
+    public async Task Score_is_deterministic_over_the_same_state()
+    {
+        using var h = new Harness();
+        var searched = await SearchedAsync(h);
+
+        var (first, firstEvents) = await h.RunStepAsync(new ScoreExecutor(h.Context), searched);
+        var (second, secondEvents) = await h.RunStepAsync(new ScoreExecutor(h.Context), searched);
+
+        Assert.Equal(first.Sources, second.Sources);
+        Assert.Equal(
+            firstEvents.OfType<SourceScored>().Select(e => (e.Source, e.Score, e.Level, e.Included, string.Join("|", e.Rules))),
+            secondEvents.OfType<SourceScored>().Select(e => (e.Source, e.Score, e.Level, e.Included, string.Join("|", e.Rules))));
+    }
+
+    [Fact]
     public async Task Score_with_nothing_to_score_changes_nothing()
     {
         using var h = new Harness();
@@ -174,10 +190,27 @@ public class ScoreAndExtractTests
         Assert.Equal(3, state.Findings.Count);
         Assert.Equal(6, h.Reader.Calls);                     // 3 in the first search, 3 again after the "resume"
         Assert.Equal(scored.PagesRead, state.PagesRead);     // the free re-read of a page already paid for
+        Assert.Equal(scored.Sources.Select(s => s.Id), state.Sources.Select(s => s.Id));
         Assert.Equal(3, events.Count(e => e is PageRead));
         Assert.All(state.Sources, s => Assert.True(s.PageRead));
         Assert.True(fresh.TryGetPage(new SourceId(1), out _));
         Harness.AssertNoSentinelSaved(events, state);
+    }
+
+    [Fact]
+    public async Task A_resumed_page_is_read_again_even_when_the_page_budget_is_spent()
+    {
+        using var h = new Harness();
+        var scored = await ScoredAsync(h);
+        var spent = scored with { PagesRead = h.Context.Budget.MaxPages };
+        var fresh = SearchSessionTests.Rebuild(h.Context);
+
+        var (state, events) = await h.RunStepAsync(new ExtractExecutor(fresh), spent);
+
+        Assert.Equal(3, state.Findings.Count);
+        Assert.Equal(h.Context.Budget.MaxPages, state.PagesRead);
+        Assert.Equal(3, events.Count(e => e is PageRead));
+        Assert.Equal(scored.Sources.Select(s => s.Id), state.Sources.Select(s => s.Id));
     }
 
     [Fact]
@@ -420,14 +453,42 @@ public class ScoreAndExtractTests
     }
 
     [Fact]
-    public async Task Cancellation_passes_through_and_is_not_a_source_failure()
+    public async Task An_unrecognised_exception_from_the_model_fails_the_step()
     {
         using var h = new Harness();
-        h.Overrides["extractor"] = _ => throw new OperationCanceledException();
+        h.Overrides["extractor"] = _ => throw new InvalidOperationException("a bug");
 
-        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => h.RunStepAsync(new ExtractExecutor(h.Context), WithSnippets(h, h.Context, 2)));
+        await Assert.ThrowsAsync<InvalidOperationException>(() => h.RunStepAsync(new ExtractExecutor(h.Context), WithSnippets(h, h.Context, 2)));
 
         Assert.Empty(h.AllEvents.OfType<FindingsExtracted>());
+    }
+
+    // The workflow does not hand the caller's token to an executor (a run's token only stops the watching), so this runs the
+    // executor under a wrapper that gives it the test's own token, which is what a real caller's cancel looks like to it.
+    private sealed class WithToken(Executor<ResearchState, ResearchState> inner, CancellationToken token) : Executor<ResearchState, ResearchState>("with-token")
+    {
+        public override ValueTask<ResearchState> HandleAsync(ResearchState message, IWorkflowContext context, CancellationToken cancellationToken = default) =>
+            inner.HandleAsync(message, context, token);
+    }
+
+    [Fact]
+    public async Task A_caller_cancel_in_the_middle_of_the_step_passes_through_and_is_not_a_source_failure()
+    {
+        using var h = new Harness();
+        using var cancel = new CancellationTokenSource();
+        var client = new ScriptedChatClient((_, _, ct) =>
+        {
+            cancel.Cancel();
+            ct.ThrowIfCancellationRequested();
+            return Task.FromResult(ScriptedChatClient.Text(Findings("ok")));
+        });
+        var context = SearchSessionTests.Rebuild(h.Context, fast: new ModelHandle("cancelling", client, new ModelCapabilities(32768, true)), concurrency: 1);
+
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => h.RunStepAsync(new WithToken(new ExtractExecutor(context), cancel.Token), WithSnippets(h, context, 3)));
+
+        Assert.Single(client.Calls);
+        Assert.Empty(h.AllEvents.OfType<FindingsExtracted>());
+        Assert.DoesNotContain(h.AllEvents.OfType<ChatEntry>(), c => c.Text.Contains("no findings", StringComparison.Ordinal));
     }
 
     // ---- Usage ----

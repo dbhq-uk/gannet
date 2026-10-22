@@ -79,4 +79,34 @@ public class ExecutorTextTests
         Assert.Equal("ab", ExecutorText.Cut("ab\U0001F600c", 3));
         Assert.Equal("ab\U0001F600", ExecutorText.Cut("ab\U0001F600c", 4));
     }
+
+    [Theory]
+    [InlineData("a\u202Eb", "ab")]
+    [InlineData("a\u2066b\u2069c", "abc")]
+    [InlineData("a\u200Eb", "ab")]
+    [InlineData("a\u200Fb", "ab")]
+    [InlineData("a\u061Cb", "ab")]
+    public void OneLine_removes_the_bidi_characters(string text, string expected)
+    {
+        Assert.Equal(expected, ExecutorText.OneLine(text, 100));
+    }
+
+    [Fact]
+    public void SavedReply_keeps_line_breaks_and_tabs_and_drops_other_controls_and_bidi_characters()
+    {
+        Assert.Equal("a\nb\tc", ExecutorText.SavedReply("a\nb\tc"));
+        Assert.Equal("abcdefgh", ExecutorText.SavedReply("a\u0000b\u001Bc\rd\u202Ee\u200Ff\u061Cg\u2067h"));
+    }
+
+    [Fact]
+    public void SavedReply_is_cut_at_4000_characters_with_a_marker()
+    {
+        var full = new string('a', ExecutorText.MaxSavedReplyCharacters);
+        Assert.Equal(full, ExecutorText.SavedReply(full));
+
+        var cut = ExecutorText.SavedReply(full + "b");
+
+        Assert.Equal(full + " [reply cut at 4,000 characters]", cut);
+        Assert.DoesNotContain("b", cut, StringComparison.Ordinal);
+    }
 }
