@@ -88,17 +88,98 @@ public class RunContextTests
         Assert.Equal(clock.GetUtcNow(), started.At);
     }
 
+    private static RunContext WithMaxPageCharacters(int max)
+    {
+        var run = Make(TimeProvider.System);
+        return new RunContext
+        {
+            RunId = run.RunId,
+            Request = run.Request,
+            Main = run.Main,
+            Fast = run.Fast,
+            Search = run.Search,
+            Readers = run.Readers,
+            Credibility = run.Credibility,
+            Prompts = run.Prompts,
+            CitationStyle = run.CitationStyle,
+            Time = run.Time,
+            MaxPageCharacters = max,
+        };
+    }
+
     [Fact]
     public void Page_text_and_snippets_are_held_per_run_in_memory_and_start_empty()
     {
         var run = Make(TimeProvider.System);
-        Assert.Empty(run.Pages);
-        Assert.Empty(run.Snippets);
+        Assert.False(run.TryGetPage(new SourceId(1), out _));
+        Assert.False(run.TryGetSnippet(new SourceId(1), out _));
 
-        run.Pages[new SourceId(1)] = "page";
-        run.Snippets[new SourceId(1)] = "snippet";
-        Assert.Equal("page", run.Pages[new SourceId(1)]);
-        Assert.NotSame(Make(TimeProvider.System).Pages, run.Pages);
+        run.StorePage(new SourceId(1), "page");
+        run.StoreSnippet(new SourceId(1), "snippet");
+        Assert.True(run.TryGetPage(new SourceId(1), out var page));
+        Assert.Equal("page", page);
+        Assert.True(run.TryGetSnippet(new SourceId(1), out var snippet));
+        Assert.Equal("snippet", snippet);
+
+        var other = Make(TimeProvider.System);
+        Assert.False(other.TryGetPage(new SourceId(1), out _));
+    }
+
+    [Fact]
+    public void A_stored_page_is_cut_to_the_page_character_limit()
+    {
+        var run = WithMaxPageCharacters(100);
+
+        var kept = run.StorePage(new SourceId(1), new string('x', 5000));
+
+        Assert.Equal(100, kept.Length);
+        Assert.True(run.TryGetPage(new SourceId(1), out var page));
+        Assert.Equal(100, page.Length);
+    }
+
+    [Fact]
+    public void A_page_within_the_limit_is_kept_whole_and_storing_again_replaces_it()
+    {
+        var run = WithMaxPageCharacters(100);
+
+        run.StorePage(new SourceId(1), "short");
+        run.StorePage(new SourceId(1), "newer");
+
+        Assert.True(run.TryGetPage(new SourceId(1), out var page));
+        Assert.Equal("newer", page);
+    }
+
+    [Fact]
+    public void A_page_cut_never_ends_on_half_a_surrogate_pair()
+    {
+        var run = WithMaxPageCharacters(11);
+        var text = new string('a', 10) + "😀" + "tail";
+
+        var kept = run.StorePage(new SourceId(1), text);
+
+        Assert.Equal(new string('a', 10), kept);
+        Assert.False(char.IsHighSurrogate(kept[^1]));
+    }
+
+    [Fact]
+    public void A_snippet_is_cut_to_1000_characters_without_splitting_a_surrogate_pair()
+    {
+        var run = Make(TimeProvider.System);
+
+        run.StoreSnippet(new SourceId(1), new string('s', 5000));
+        run.StoreSnippet(new SourceId(2), new string('s', 999) + "😀");
+
+        Assert.True(run.TryGetSnippet(new SourceId(1), out var plain));
+        Assert.Equal(1000, plain.Length);
+        Assert.True(run.TryGetSnippet(new SourceId(2), out var paired));
+        Assert.Equal(new string('s', 999), paired);
+    }
+
+    [Fact]
+    public void A_negative_or_zero_page_limit_keeps_nothing_and_does_not_throw()
+    {
+        var run = WithMaxPageCharacters(-5);
+        Assert.Equal(string.Empty, run.StorePage(new SourceId(1), "text"));
     }
 
     [Fact]

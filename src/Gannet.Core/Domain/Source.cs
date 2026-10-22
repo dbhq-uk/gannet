@@ -20,7 +20,15 @@ public sealed record Source(SourceId Id, Uri Url, string Title, string Service, 
     public bool Extracted { get; init; }
 }
 
-public sealed record SourceScore(int Value, CredibilityLevel Level, IReadOnlyList<string> Rules);
+public sealed record SourceScore(int Value, CredibilityLevel Level, IReadOnlyList<string> Rules)
+{
+    // A record compares a list by reference, so a score that has been through JSON (a checkpoint, a saved run) would
+    // never equal the original. Compare the rules by content instead.
+    public bool Equals(SourceScore? other) =>
+        other is not null && Value == other.Value && Level == other.Level && Rules.SequenceEqual(other.Rules);
+
+    public override int GetHashCode() => HashCode.Combine(Value, Level, Rules.Count);
+}
 
 /// <summary>A short pointer to a source for events and lists.</summary>
 public sealed record SourceRef(SourceId Id, string Title, Uri Url);

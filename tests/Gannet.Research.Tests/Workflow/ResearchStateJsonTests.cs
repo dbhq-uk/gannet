@@ -4,6 +4,8 @@ using System.Text.Json;
 using Gannet.Core.Domain;
 using Gannet.Core.Json;
 using Gannet.Research.Workflow;
+using Microsoft.Agents.AI.Workflows;
+using Microsoft.Agents.AI.Workflows.Checkpointing;
 
 namespace Gannet.Research.Tests.Workflow;
 
@@ -76,20 +78,95 @@ public class ResearchStateJsonTests
     public void No_serialised_property_is_named_for_page_text_or_snippets_except_a_findings_text()
     {
         var json = JsonSerializer.Serialize(Populated(), GannetJson.Options);
-        var names = new List<string>();
-        CollectNames(JsonDocument.Parse(json).RootElement, "", names);
+        Assert.True(AssertNoDeniedNames(JsonDocument.Parse(json).RootElement));
+    }
 
-        Assert.Contains("findings[].text", names);
+    private sealed class CapturingStore : ICheckpointStore<JsonElement>
+    {
+        private readonly List<(CheckpointInfo Info, JsonElement Value)> saved = [];
+
+        public IReadOnlyList<JsonElement> Values => [.. saved.Select(s => s.Value)];
+
+        public ValueTask<IEnumerable<CheckpointInfo>> RetrieveIndexAsync(string sessionId, CheckpointInfo? withParent = null) =>
+            new(saved.Where(s => s.Info.SessionId == sessionId).Select(s => s.Info).ToList());
+
+        public ValueTask<CheckpointInfo> CreateCheckpointAsync(string sessionId, JsonElement value, CheckpointInfo? parent = null)
+        {
+            var info = new CheckpointInfo(sessionId, Guid.NewGuid().ToString("N"));
+            saved.Add((info, value.Clone()));
+            return new(info);
+        }
+
+        public ValueTask<JsonElement> RetrieveCheckpointAsync(string sessionId, CheckpointInfo key) =>
+            new(saved.Single(s => s.Info == key).Value);
+    }
+
+    private sealed class Producer() : Executor<string, ResearchState>("producer")
+    {
+        public override ValueTask<ResearchState> HandleAsync(string message, IWorkflowContext context, CancellationToken cancellationToken = default) => new(Populated());
+    }
+
+    [YieldsOutput(typeof(string))]
+    private sealed class Sink() : Executor<ResearchState>("sink")
+    {
+        public override async ValueTask HandleAsync(ResearchState message, IWorkflowContext context, CancellationToken cancellationToken = default) =>
+            await context.YieldOutputAsync(message.RunId, cancellationToken);
+    }
+
+    [Fact]
+    public async Task A_checkpoint_holding_the_state_carries_no_page_text_or_snippet_names()
+    {
+        var store = new CapturingStore();
+        var manager = CheckpointManager.CreateJson(store, GannetJson.CreateOptions());
+        var producer = new Producer();
+        var sink = new Sink();
+        var workflow = new WorkflowBuilder(producer).AddEdge(producer, sink).WithOutputFrom(sink).Build();
+
+        await using (var run = await InProcessExecution.RunStreamingAsync(workflow, "go", manager, "s1"))
+        {
+            await foreach (var evt in run.WatchStreamAsync())
+            {
+                if (evt is WorkflowErrorEvent error)
+                {
+                    Assert.Fail($"Workflow failed: {error.Exception}");
+                }
+
+                if (evt is WorkflowOutputEvent)
+                {
+                    break;
+                }
+            }
+        }
+
+        Assert.NotEmpty(store.Values);
+        // The state really is in the checkpoint: without this the walk below could pass on an empty document.
+        Assert.Contains(store.Values, v => v.GetRawText().Contains("A finding.", StringComparison.Ordinal));
+        var withState = 0;
+        foreach (var checkpoint in store.Values)
+        {
+            withState += AssertNoDeniedNames(checkpoint) ? 1 : 0;
+        }
+
+        Assert.True(withState > 0, "No checkpoint held the state's findings.");
+    }
+
+    // Returns whether the document held the state's findings, so a test can prove the walk was not over an empty document.
+    private static bool AssertNoDeniedNames(JsonElement root)
+    {
+        var names = new List<string>();
+        CollectNames(root, "", names);
         foreach (var path in names)
         {
             var name = path[(path.LastIndexOf('.') + 1)..];
-            if (path == "findings[].text")
+            if (path.EndsWith("findings[].text", StringComparison.Ordinal))
             {
                 continue;
             }
 
             Assert.DoesNotContain(DeniedNames, d => string.Equals(d, name, StringComparison.OrdinalIgnoreCase));
         }
+
+        return names.Any(n => n.EndsWith("findings[].text", StringComparison.Ordinal));
     }
 
     [Fact]
@@ -101,10 +178,12 @@ public class ResearchStateJsonTests
     }
 
     [Fact]
-    public void Pages_and_snippets_live_only_on_the_run_context()
+    public void Pages_and_snippets_are_not_part_of_the_state_and_are_not_public_on_the_run_context()
     {
-        Assert.NotNull(typeof(RunContext).GetProperty("Pages"));
-        Assert.NotNull(typeof(RunContext).GetProperty("Snippets"));
+        // The stores are private to RunContext, behind StorePage and StoreSnippet (which cap what is kept).
+        Assert.DoesNotContain(typeof(RunContext).GetMembers(BindingFlags.Public | BindingFlags.Instance), m => m.Name is "Pages" or "Snippets");
+        Assert.NotNull(typeof(RunContext).GetMethod("StorePage"));
+        Assert.NotNull(typeof(RunContext).GetMethod("StoreSnippet"));
 
         var graph = new HashSet<Type>();
         CollectTypes(typeof(ResearchState), graph);

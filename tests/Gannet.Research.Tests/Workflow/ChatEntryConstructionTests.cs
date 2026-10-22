@@ -1,125 +1,67 @@
-using System.Reflection;
 using System.Text.RegularExpressions;
-using Gannet.Core.Events;
 using Gannet.Research.Workflow;
+using Gannet.TestSupport;
 
 namespace Gannet.Research.Tests.Workflow;
 
 /// <summary>
 /// ChatEntry and ChatEntryLive have the same shape, so choosing the wrong one by hand would save page text.
-/// Only <see cref="ChatLog"/> may build either. Two independent checks: the compiled IL of every gannet assembly
-/// the tests can load (catches target-typed new and any formatting a text search would miss), and a text scan
-/// of every source file under src/ (covers projects the tests do not reference, such as Web and Cli).
+/// Only <see cref="ChatLog"/> may build either. Two independent checks: the compiled IL (the scanner lives in
+/// Gannet.TestSupport and the Web and Cli test projects run it over their own assemblies), and a text scan of every
+/// source file under src/ that covers namespace-qualified and target-typed construction.
+/// Not caught by either: Activator.CreateInstance and other reflection. Nothing in gannet builds events that way.
 /// </summary>
 public partial class ChatEntryConstructionTests
 {
-    private static readonly Type[] Guarded = [typeof(ChatEntry), typeof(ChatEntryLive)];
+    private static readonly System.Reflection.Assembly[] Roots =
+    [
+        typeof(ChatLog).Assembly,
+        typeof(Gannet.Providers.ProvidersServiceCollectionExtensions).Assembly,
+    ];
 
-    private static bool IsAllowed(Type? type)
-    {
-        for (; type is not null; type = type.DeclaringType)
-        {
-            if (type == typeof(ChatLog) || Guarded.Contains(type))
-            {
-                return true;
-            }
-        }
-
-        return false;
-    }
-
-    private static IEnumerable<Assembly> Assemblies() =>
-        new[] { typeof(ChatLog).Assembly, typeof(RunEvent).Assembly, typeof(Gannet.Providers.ProvidersServiceCollectionExtensions).Assembly }.Distinct();
+    private static IReadOnlyList<System.Reflection.Assembly> Assemblies() => ChatEntryGuard.GannetAssemblies(Roots);
 
     [Fact]
     public void Only_ChatLog_builds_a_chat_entry_in_the_compiled_code()
     {
-        var offenders = new List<string>();
-        var scanned = 0;
-        foreach (var assembly in Assemblies())
-        {
-            foreach (var type in assembly.GetTypes())
-            {
-                if (IsAllowed(type))
-                {
-                    continue;
-                }
+        var assemblies = Assemblies();
 
-                const BindingFlags all = BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance | BindingFlags.Static | BindingFlags.DeclaredOnly;
-                foreach (var method in type.GetMethods(all).Cast<MethodBase>().Concat(type.GetConstructors(all)))
-                {
-                    var il = method.GetMethodBody()?.GetILAsByteArray();
-                    if (il is null)
-                    {
-                        continue;
-                    }
-
-                    scanned++;
-                    for (var i = 0; i + 4 < il.Length; i++)
-                    {
-                        // newobj (0x73), call (0x28) and callvirt (0x6F), each followed by a 4-byte metadata token.
-                        if (il[i] is not (0x73 or 0x28 or 0x6F))
-                        {
-                            continue;
-                        }
-
-                        MethodBase? target;
-                        try
-                        {
-                            target = type.Module.ResolveMethod(BitConverter.ToInt32(il, i + 1), type.IsGenericType ? type.GetGenericArguments() : null, method.IsGenericMethod ? method.GetGenericArguments() : null);
-                        }
-                        catch (Exception e) when (e is ArgumentException or BadImageFormatException)
-                        {
-                            continue;
-                        }
-
-                        // A constructor, or the clone method a "with" expression calls, on either guarded type.
-                        if (target is not null && Guarded.Contains(target.DeclaringType!) && (target.IsConstructor || target.Name == "<Clone>$"))
-                        {
-                            offenders.Add($"{type.FullName}.{method.Name} -> {target.DeclaringType!.Name}.{target.Name}");
-                        }
-                    }
-                }
-            }
-        }
-
-        Assert.True(scanned > 100, "The scan found almost no code; it is not looking at the right assemblies.");
-        Assert.Empty(offenders);
+        Assert.True(ChatEntryGuard.MethodsScanned(assemblies) > 100, "The scan found almost no code; it is not looking at the right assemblies.");
+        Assert.Empty(ChatEntryGuard.Offenders(assemblies));
     }
 
     [Fact]
     public void The_scan_does_find_a_construction_when_there_is_one()
     {
         // Guards the guard: ChatLog itself builds both types, so a scan that sees none is broken.
-        var found = false;
-        foreach (var type in typeof(ChatLog).Assembly.GetTypes().Where(IsAllowed).Where(t => !Guarded.Contains(t)))
-        {
-            foreach (var method in type.GetMethods(BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance | BindingFlags.Static | BindingFlags.DeclaredOnly))
-            {
-                var il = method.GetMethodBody()?.GetILAsByteArray();
-                for (var i = 0; il is not null && i + 4 < il.Length && !found; i++)
-                {
-                    if (il[i] == 0x73 && IsGuardedConstructor(type.Module, BitConverter.ToInt32(il, i + 1)))
-                    {
-                        found = true;
-                    }
-                }
-            }
-        }
-
-        Assert.True(found);
+        Assert.True(ChatEntryGuard.ChatLogBuildsEntries(Assemblies()));
     }
 
-    private static bool IsGuardedConstructor(Module module, int token)
+    [Theory]
+    [InlineData("var e = new ChatEntry(a, b);")]
+    [InlineData("var e = new ChatEntryLive (a, b);")]
+    [InlineData("var e = new Gannet.Core.Events.ChatEntry(a, b);")]
+    [InlineData("var e = new global::Gannet.Core.Events.ChatEntryLive(a);")]
+    [InlineData("ChatEntry e = new(a, b);")]
+    [InlineData("ChatEntryLive e = new (a, b);")]
+    [InlineData("ChatEntry? e = new(a, b);")]
+    [InlineData("private ChatEntry entry = new(a);")]
+    [InlineData("public ChatEntryLive Entry { get; } = new(a);")]
+    [InlineData("public ChatEntry Entry { get; init; } = new(a);")]
+    public void The_source_pattern_catches_each_way_of_writing_a_construction(string code)
     {
-        try
-        {
-            return module.ResolveMethod(token) is { IsConstructor: true } ctor && Guarded.Contains(ctor.DeclaringType!);
-        }
-        catch (Exception e) when (e is ArgumentException or BadImageFormatException)
-        {
-            return false;
-        }
+        Assert.Matches(Construction(), code);
+    }
+
+    [Theory]
+    [InlineData("var e = new ChatLog(a, b);")]
+    [InlineData("var e = new ChatEntries(a);")]
+    [InlineData("public sealed record ChatEntry(string EntryId);")]
+    [InlineData("ChatEntry e = other;")]
+    [InlineData("var list = new List<ChatEntry>();")]
+    public void The_source_pattern_leaves_other_code_alone(string code)
+    {
+        Assert.DoesNotMatch(Construction(), code);
     }
 
     [Fact]
@@ -149,7 +91,8 @@ public partial class ChatEntryConstructionTests
         Assert.Empty(offenders);
     }
 
-    [GeneratedRegex(@"new\s+ChatEntry(Live)?\s*\(")]
+    // new ChatEntry( or new ns.ChatEntry(, and a target-typed new( after a ChatEntry type, field, property or variable.
+    [GeneratedRegex(@"new\s+(?:global::)?(?:[\w]+\.)*ChatEntry(?:Live)?\s*\(|\bChatEntry(?:Live)?\??\s+\w+\s*(?:\{[^}]*\}\s*)?=\s*new\s*\(")]
     private static partial Regex Construction();
 
     private static string RepositoryRoot()
