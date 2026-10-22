@@ -39,6 +39,7 @@ public sealed class SearchSession
     private readonly Dictionary<string, SourceId> byUrl = [];
     private readonly List<string> searchesRun;
     private readonly Dictionary<SourceId, Task<PageReadResult>> reading = [];
+    private readonly HashSet<SourceId> freeTries = [];
     private int nextNumber;
     private int searchesThisStep;
     private int pagesRead;
@@ -126,7 +127,9 @@ public sealed class SearchSession
         }
         catch (HttpRequestException e)
         {
-            await emit(new SearchFailed(round, query, run.Search.Name, "failed", $"Could not connect ({e.HttpRequestError})."));
+            // The wording is fixed: the exception's own message can carry server text.
+            var status = e.StatusCode is { } code ? $" ({(int)code})" : string.Empty;
+            await emit(new SearchFailed(round, query, run.Search.Name, "failed", $"The search service could not be reached{status}."));
             return [];
         }
         catch (OperationCanceledException) when (!ct.IsCancellationRequested)
@@ -180,53 +183,102 @@ public sealed class SearchSession
 
     public async Task<PageReadResult> ReadAsync(SourceId id, CancellationToken ct)
     {
-        Source source;
-        Task<PageReadResult>? inFlight;
-        TaskCompletionSource<PageReadResult>? mine = null;
-        lock (gate)
+        while (true)
         {
-            source = sources.FirstOrDefault(s => s.Id == id) ?? throw new UnknownSourceException(id.ToString());
-            if (run.TryGetPage(id, out var cached))
+            Source source;
+            Task<PageReadResult>? inFlight;
+            TaskCompletionSource<PageReadResult>? mine = null;
+            var charged = false;
+            lock (gate)
             {
-                return new PageReadResult(id, true, cached, source.Reader, null);
-            }
-
-            if (!reading.TryGetValue(id, out inFlight))
-            {
-                if (pagesRead >= run.Budget.MaxPages)
+                source = sources.FirstOrDefault(s => s.Id == id) ?? throw new UnknownSourceException(id.ToString());
+                if (run.TryGetPage(id, out var cached))
                 {
-                    throw new BudgetSpentException("pages");
+                    return new PageReadResult(id, true, cached, source.Reader, null);
                 }
 
-                pagesRead++;
-                mine = new TaskCompletionSource<PageReadResult>(TaskCreationOptions.RunContinuationsAsynchronously);
-                reading[id] = mine.Task;
+                if (!reading.TryGetValue(id, out inFlight))
+                {
+                    // The state says this page was already paid for, but its text is not in memory (the run was resumed
+                    // from a checkpoint). Reading it again once is free; the text is then cached. If that try fails, the
+                    // next one is charged like any other read.
+                    var free = source.PageRead && freeTries.Add(id);
+                    if (!free)
+                    {
+                        if (pagesRead >= run.Budget.MaxPages)
+                        {
+                            throw new BudgetSpentException("pages");
+                        }
+
+                        pagesRead++;
+                        charged = true;
+                    }
+
+                    mine = new TaskCompletionSource<PageReadResult>(TaskCreationOptions.RunContinuationsAsynchronously);
+                    reading[id] = mine.Task;
+                }
             }
-        }
 
-        if (mine is null)
-        {
-            // Another call is already reading this page: wait for its result instead of reading it twice.
-            return await inFlight!.WaitAsync(ct);
-        }
+            if (mine is null)
+            {
+                // Another call is already reading this page: wait for its result instead of reading it twice. If that
+                // read is cancelled and this call's own token is live, start again from the top.
+                try
+                {
+                    return await inFlight!.WaitAsync(ct);
+                }
+                catch (OperationCanceledException) when (!ct.IsCancellationRequested)
+                {
+                    continue;
+                }
+            }
 
-        try
-        {
-            var result = await FetchAsync(source, ct);
-            mine.SetResult(result);
-            return result;
-        }
-        catch (Exception e)
-        {
-            mine.SetException(e);
-            throw;
-        }
-        finally
-        {
+            PageReadResult result;
+            try
+            {
+                result = await FetchAsync(source, ct);
+            }
+            catch (OperationCanceledException)
+            {
+                // Nothing was read, so the page goes back to the budget (unless the text was kept before the cancel).
+                lock (gate)
+                {
+                    reading.Remove(id);
+                    if (!run.TryGetPage(id, out _))
+                    {
+                        if (charged)
+                        {
+                            pagesRead--;
+                        }
+                        else
+                        {
+                            freeTries.Remove(id);
+                        }
+                    }
+                }
+
+                mine.TrySetCanceled();
+                throw;
+            }
+            catch (Exception e)
+            {
+                lock (gate)
+                {
+                    reading.Remove(id);
+                }
+
+                mine.TrySetException(e);
+                _ = mine.Task.Exception;    // observed here, so no waiting call is needed to keep it from being unobserved
+                throw;
+            }
+
             lock (gate)
             {
                 reading.Remove(id);
             }
+
+            mine.TrySetResult(result);
+            return result;
         }
     }
 
@@ -256,10 +308,12 @@ public sealed class SearchSession
             return new PageReadResult(id, false, null, null, string.Join("; ", outcome.Failures.Select(f => $"{f.Reader}: {f.Error}")));
         }
 
+        // The text and the source's reader are set in one step, so a read that finds the text also finds the reader.
         // The store cuts the text to the page limit and returns what it kept: that is what is counted and handed on.
-        var text = run.StorePage(id, outcome.Page.Markdown);
+        string text;
         lock (gate)
         {
+            text = run.StorePage(id, outcome.Page.Markdown);
             var index = sources.FindIndex(s => s.Id == id);
             sources[index] = sources[index] with { PageRead = true, Reader = outcome.Page.Reader };
         }

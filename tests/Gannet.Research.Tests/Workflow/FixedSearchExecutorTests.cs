@@ -56,10 +56,11 @@ public class FixedSearchExecutorTests
         Assert.Equal(1, h.Reader.Calls);
 
         var spent = h.Initial with { PendingQueries = [new PlannedQuery("gannet colonies", "nesting")], PagesRead = 6 };
-        var (after, _) = await h.RunStepAsync(new FixedSearchExecutor(h.Context), spent);
+        var (after, afterEvents) = await h.RunStepAsync(new FixedSearchExecutor(h.Context), spent);
         Assert.Equal(6, after.PagesRead);
         Assert.Equal(1, h.Reader.Calls);
         Harness.AssertNoSentinelSaved(events, state);
+        Harness.AssertNoSentinelSaved(afterEvents, after);
     }
 
     [Fact]
@@ -68,9 +69,10 @@ public class FixedSearchExecutorTests
         var h = new Harness();
         var many = h.Initial with { PendingQueries = [.. Enumerable.Range(1, 5).Select(i => new PlannedQuery($"query {i}", "p"))] };
 
-        var (state, _) = await h.RunStepAsync(new FixedSearchExecutor(h.Context), many);
+        var (state, events) = await h.RunStepAsync(new FixedSearchExecutor(h.Context), many);
 
         Assert.Equal(["query 1", "query 2", "query 3"], state.SearchesRun);
+        Harness.AssertNoSentinelSaved(events, state);
     }
 
     [Fact]

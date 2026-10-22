@@ -25,6 +25,18 @@ public class UrlNormaliserTests
         Assert.Equal(key, UrlNormaliser.Key(new Uri(url)));
     }
 
+    [Theory]
+    [InlineData("http://[::1]/a", "http://[::1]/a")]
+    [InlineData("https://[2001:DB8::1]:8443/a", "https://[2001:db8::1]:8443/a")]
+    [InlineData("https://example.com./a", "https://example.com/a")]
+    [InlineData("https://www.example.com./a", "https://example.com/a")]
+    [InlineData("https://example.com/a%2fb", "https://example.com/a%2Fb")]
+    [InlineData("https://example.com/a?q=x%2fy&b=%c3%a9", "https://example.com/a?b=%C3%A9&q=x%2Fy")]
+    public void Keys_bracket_ipv6_hosts_drop_a_trailing_host_dot_and_upper_case_percent_escapes(string url, string key)
+    {
+        Assert.Equal(key, UrlNormaliser.Key(new Uri(url)));
+    }
+
     [Fact]
     public void Different_pages_keep_different_keys()
     {
