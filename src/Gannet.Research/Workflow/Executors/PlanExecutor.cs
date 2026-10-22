@@ -36,17 +36,14 @@ public sealed class PlanExecutor(RunContext run) : Executor<ResearchState, Resea
         await chat.InstructionsAsync(prompt.System);
         await chat.InputAsync(prompt.User);
 
-        StructuredResult<PlanResult> result;
-        try
+        // One usage event per model call, as each call completes, so the event log is the record of what was spent even
+        // when a later call or the step fails. The exception's own totals are the same tokens and are not added again.
+        var usage = state.Usage;
+        var result = await StructuredCall.GetAsync<PlanResult>(run.Main.Client, prompt, "plan", cancellationToken, chat, async (input, output) =>
         {
-            result = await StructuredCall.GetAsync<PlanResult>(run.Main.Client, prompt, "plan", cancellationToken, chat);
-        }
-        catch (ModelOutputException e)
-        {
-            // The failure ends the step, so there is no state to carry the tokens it spent: report them as an event.
-            await emit(new ModelUsage("plan", run.Main.Name, e.InputTokens, e.OutputTokens));
-            throw;
-        }
+            usage = usage.Add(input, output);
+            await emit(new ModelUsage("plan", run.Main.Name, input, output));
+        });
 
         var topic = ExecutorText.OneLine(result.Value.Topic, MaxTopicCharacters);
         var plan = new ResearchPlan(
@@ -55,10 +52,10 @@ public sealed class PlanExecutor(RunContext run) : Executor<ResearchState, Resea
             [.. result.Value.Queries
                 .Select(q => new PlannedQuery(ExecutorText.OneLine(q.Query, MaxQueryCharacters), ExecutorText.OneLine(q.Purpose, MaxPurposeCharacters)))
                 .Where(q => q.Query.Length > 0)
+                .DistinctBy(q => q.Query, StringComparer.OrdinalIgnoreCase)
                 .Take(budget.MaxSearches)],
             [.. result.Value.Outline.Select(o => ExecutorText.OneLine(o, MaxSectionTitleCharacters)).Where(o => o.Length > 0).Take(budget.MaxSections)]);
 
-        await emit(new ModelUsage("plan", run.Main.Name, result.InputTokens, result.OutputTokens));
         if (plan.Queries.Count == 0)
         {
             throw new ResearchGuardException(ExecutorIds.Plan, "The plan has no search queries. Try rewording the question.");
@@ -74,7 +71,7 @@ public sealed class PlanExecutor(RunContext run) : Executor<ResearchState, Resea
         {
             Plan = plan,
             PendingQueries = plan.Queries,
-            Usage = state.Usage.Add(result.InputTokens, result.OutputTokens),
+            Usage = usage,
         };
     }
 }

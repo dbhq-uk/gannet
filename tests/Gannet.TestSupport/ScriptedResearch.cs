@@ -36,8 +36,11 @@ public sealed partial class ScriptedResearch
 
     public ScriptedResearch(Func<string, IReadOnlyList<SearchHit>>? search = null)
     {
-        Search = new FakeSearchProvider("fake", search ?? DefaultSearch);
-        Reader = new FakePageReader("builtin", u => new PageContent(u, "Page", $"Text of {u}. {PageSentinel} " + new string('x', 200), "builtin"));
+        var source = search ?? DefaultSearch;
+        // Every snippet carries the sentinel, even one a test's own search func made.
+        Search = new FakeSearchProvider("fake", q => [.. source(q).Select(h => h.Snippet.Contains(PageSentinel, StringComparison.Ordinal) ? h : h with { Snippet = $"{h.Snippet} {PageSentinel}" })]);
+        // The sentinel is at the start, so a reader cut to a few characters still holds it, and again after the first sentence.
+        Reader = new FakePageReader("builtin", u => new PageContent(u, "Page", $"{PageSentinel} Text of {u}. {PageSentinel} " + new string('x', 200), "builtin"));
         Model = new ScriptedChatClient(RespondAsync);
     }
 

@@ -68,7 +68,11 @@ public sealed record SectionWritten(int Index, string Title, int Characters) : R
 
 public sealed record CitationRemoved(string Section, string Citation, string Reason) : RunEvent;
 
-public sealed record ModelUsage(string Step, string Model, long InputTokens, long OutputTokens) : RunEvent;
+/// <summary>
+/// Tokens spent by model calls in one step. The run's usage is the sum of these events. <paramref name="Calls"/> is
+/// how many calls the event stands for (one, unless a writer says otherwise); old saved logs have none and read as one.
+/// </summary>
+public sealed record ModelUsage(string Step, string Model, long InputTokens, long OutputTokens, int Calls = 1) : RunEvent;
 
 public sealed record ReportReady(double CitationCoverage, int References) : RunEvent;
 

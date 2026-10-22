@@ -52,6 +52,16 @@ public class RunEventJsonTests
         Assert.Contains("\"kind\":\"tool-call\"", json, StringComparison.Ordinal);
     }
 
+    [Fact]
+    public void A_saved_model_usage_event_without_a_call_count_reads_as_one_call()
+    {
+        const string old = """{"type":"model-usage","step":"plan","model":"m","inputTokens":3,"outputTokens":4,"at":"2026-10-21T09:00:00+00:00"}""";
+
+        var usage = Assert.IsType<ModelUsage>(JsonSerializer.Deserialize<RunEvent>(old, GannetJson.Options));
+
+        Assert.Equal((3L, 4L, 1), (usage.InputTokens, usage.OutputTokens, usage.Calls));
+    }
+
     // Saved event logs are read by their type value, so these names are a persisted format and must never change.
     [Fact]
     public void Event_type_names_are_pinned()

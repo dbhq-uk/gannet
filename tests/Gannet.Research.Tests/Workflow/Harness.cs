@@ -105,10 +105,20 @@ internal sealed class Harness
 
     /// <summary>
     /// Fails if scripted page text or a scripted snippet reached anything that is saved: any event that is not
-    /// transient, or the serialised state when one is given. Run it at the end of every executor test (AGENTS.md rule 2).
-    /// The failure message never repeats the saved text.
+    /// transient, or the serialised state. Run it at the end of every executor test that returns a state (AGENTS.md
+    /// rule 2). The failure message names the event type or "run state", and never repeats the saved text.
     /// </summary>
-    public static void AssertNoSentinelSaved(IEnumerable<RunEvent> events, ResearchState? state = null)
+    public static void AssertNoSentinelSaved(IEnumerable<RunEvent> events, ResearchState state)
+    {
+        AssertNoSentinelInEvents(events);
+        if (JsonSerializer.Serialize(state, GannetJson.Options).Contains(ScriptedResearch.PageSentinel, StringComparison.Ordinal))
+        {
+            Assert.Fail("The saved run state holds page text or a snippet (the test sentinel).");
+        }
+    }
+
+    /// <summary>The same check for events alone, for a failure path where no state exists.</summary>
+    public static void AssertNoSentinelInEvents(IEnumerable<RunEvent> events)
     {
         foreach (var e in events.Where(e => e is not ITransientEvent))
         {
@@ -116,11 +126,6 @@ internal sealed class Harness
             {
                 Assert.Fail($"A saved {e.GetType().Name} event holds page text or a snippet (the test sentinel).");
             }
-        }
-
-        if (state is not null && JsonSerializer.Serialize(state, GannetJson.Options).Contains(ScriptedResearch.PageSentinel, StringComparison.Ordinal))
-        {
-            Assert.Fail("The saved run state holds page text or a snippet (the test sentinel).");
         }
     }
 }

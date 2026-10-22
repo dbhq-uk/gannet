@@ -28,13 +28,14 @@ internal static partial class ExecutorText
         Math.Max(1000, (model.Capabilities.ContextWindow - reserveTokens) * CharactersPerToken);
 
     /// <summary>
-    /// Model output that will reach prompts, headings and saved records, made safe: every run of whitespace (line breaks
-    /// included) becomes one space, and the result is cut to <paramref name="maxCharacters"/>, never in the middle of a
-    /// surrogate pair. An empty result means the value had nothing in it.
+    /// Model output that will reach prompts, headings and saved records, made safe: control characters and the bidi
+    /// embedding, override and isolate characters are removed, every run of whitespace (line breaks included) becomes
+    /// one space, and the result is cut to <paramref name="maxCharacters"/>, never in the middle of a surrogate pair.
+    /// An empty result means the value had nothing in it.
     /// </summary>
     public static string OneLine(string? text, int maxCharacters)
     {
-        var line = Whitespace().Replace(text ?? string.Empty, " ").Trim();
+        var line = Whitespace().Replace(string.Concat((text ?? string.Empty).Where(c => !IsStripped(c))), " ").Trim();
         if (line.Length <= maxCharacters)
         {
             return line;
@@ -48,6 +49,11 @@ internal static partial class ExecutorText
 
         return line[..end].TrimEnd();
     }
+
+    // Controls other than whitespace (NUL, ESC, DEL), and U+202A to U+202E and U+2066 to U+2069, which can make text
+    // read in a different order from the order it is stored in.
+    private static bool IsStripped(char c) =>
+        (char.IsControl(c) && !char.IsWhiteSpace(c)) || c is >= '\u202A' and <= '\u202E' or >= '\u2066' and <= '\u2069';
 
     /// <summary>
     /// Findings grouped under their source ID and title, most credible sources first, cut to fit.

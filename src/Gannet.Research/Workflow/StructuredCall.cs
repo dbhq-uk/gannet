@@ -29,8 +29,11 @@ public static class StructuredCall
     /// <summary>
     /// Logs only through <paramref name="chat"/>'s saved methods, and only the model's replies and the repair message.
     /// The caller logs the instructions and the first input itself, because it knows whether page text is in them.
+    /// <paramref name="onUsage"/> is called with the tokens of each model call as soon as it completes (the answer, then
+    /// the repair), so a later failure cannot lose what an earlier call spent. A caller that uses it must not add
+    /// <see cref="ModelOutputException"/>'s totals again.
     /// </summary>
-    public static async Task<StructuredResult<T>> GetAsync<T>(IChatClient client, Prompt prompt, string step, CancellationToken ct, ChatLog? chat = null)
+    public static async Task<StructuredResult<T>> GetAsync<T>(IChatClient client, Prompt prompt, string step, CancellationToken ct, ChatLog? chat = null, Func<long, long, ValueTask>? onUsage = null)
         where T : class
     {
         List<ChatMessage> messages = [new(ChatRole.System, prompt.System), new(ChatRole.User, prompt.User)];
@@ -42,6 +45,10 @@ public static class StructuredCall
             var response = await client.GetResponseAsync(messages, options, ct);
             input += response.Usage?.InputTokenCount ?? 0;
             output += response.Usage?.OutputTokenCount ?? 0;
+            if (onUsage is not null)
+            {
+                await onUsage(response.Usage?.InputTokenCount ?? 0, response.Usage?.OutputTokenCount ?? 0);
+            }
 
             if (chat is not null)
             {

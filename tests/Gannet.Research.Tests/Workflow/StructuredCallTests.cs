@@ -104,6 +104,44 @@ public class StructuredCallTests
     }
 
     [Fact]
+    public async Task Usage_is_reported_after_each_completed_call()
+    {
+        var answers = new Queue<ChatResponse>([ScriptedChatClient.Text("nope", 7, 2), ScriptedChatClient.Text("""{"findings":["ok"]}""", 9, 4)]);
+        var client = new ScriptedChatClient((_, _) => answers.Dequeue());
+        var seen = new List<(long, long)>();
+
+        var result = await StructuredCall.GetAsync<FindingsResult>(client, Prompt, "extract", CancellationToken.None, onUsage: (i, o) =>
+        {
+            seen.Add((i, o));
+            return ValueTask.CompletedTask;
+        });
+
+        Assert.Equal([(7L, 2L), (9L, 4L)], seen);
+        Assert.Equal(16, result.InputTokens);
+    }
+
+    [Fact]
+    public async Task Usage_is_reported_for_a_call_that_ends_the_step_and_for_the_call_before_a_throwing_repair()
+    {
+        var cutOff = new ScriptedChatClient((_, _) => ScriptedChatClient.Text("{", 30, 4, ChatFinishReason.Length));
+        var seen = new List<(long, long)>();
+        ValueTask Record(long i, long o)
+        {
+            seen.Add((i, o));
+            return ValueTask.CompletedTask;
+        }
+
+        await Assert.ThrowsAsync<ModelOutputException>(() => StructuredCall.GetAsync<FindingsResult>(cutOff, Prompt, "extract", CancellationToken.None, onUsage: Record));
+        Assert.Equal([(30L, 4L)], seen);
+
+        seen.Clear();
+        var calls = 0;
+        var throwing = new ScriptedChatClient((_, _) => ++calls == 1 ? ScriptedChatClient.Text("nope", 12, 3) : throw new InvalidOperationException("boom"));
+        await Assert.ThrowsAsync<InvalidOperationException>(() => StructuredCall.GetAsync<FindingsResult>(throwing, Prompt, "extract", CancellationToken.None, onUsage: Record));
+        Assert.Equal([(12L, 3L)], seen);
+    }
+
+    [Fact]
     public async Task A_cut_off_answer_fails_at_once_with_no_repair()
     {
         var client = new ScriptedChatClient((_, _) => ScriptedChatClient.Text("""{"findings":["a""", finishReason: ChatFinishReason.Length));
