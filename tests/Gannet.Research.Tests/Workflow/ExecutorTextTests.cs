@@ -41,7 +41,8 @@ public class ExecutorTextTests
     [Fact]
     public void Findings_are_grouped_by_source_most_credible_first_and_only_for_included_sources()
     {
-        var state = new Harness().Initial with
+        using var h = new Harness();
+        var state = h.Initial with
         {
             Sources = [Src(1, "Low", 30), Src(2, "High", 90), Src(3, "Out", 95, included: false), Src(4, "NoFindings", 80)],
             Findings = [new Finding(new SourceId(1), "low a"), new Finding(new SourceId(2), "high a"), new Finding(new SourceId(2), "high b"), new Finding(new SourceId(3), "out a")],
@@ -56,7 +57,8 @@ public class ExecutorTextTests
     [Fact]
     public void Findings_stop_at_the_character_limit_without_splitting_a_source()
     {
-        var state = new Harness().Initial with
+        using var h = new Harness();
+        var state = h.Initial with
         {
             Sources = [Src(1, "One", 90), Src(2, "Two", 80)],
             Findings = [new Finding(new SourceId(1), "first"), new Finding(new SourceId(2), "second")],

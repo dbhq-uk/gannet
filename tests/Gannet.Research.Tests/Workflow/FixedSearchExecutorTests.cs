@@ -12,7 +12,7 @@ public class FixedSearchExecutorTests
     [Fact]
     public async Task Runs_the_pending_queries_and_reads_up_to_the_round_quota()
     {
-        var h = new Harness(rounds: 1);
+        using var h = new Harness(rounds: 1);
         var planned = (await h.RunStepAsync(new PlanExecutor(h.Context), h.Initial)).Output;
 
         var (state, events) = await h.RunStepAsync(new FixedSearchExecutor(h.Context), planned);
@@ -31,7 +31,7 @@ public class FixedSearchExecutorTests
     [Fact]
     public async Task Reads_the_first_results_in_search_order_when_the_quota_is_smaller_than_the_results()
     {
-        var h = new Harness(rounds: 2);   // quota = 6 / 3 = 2
+        using var h = new Harness(rounds: 2);   // quota = 6 / 3 = 2
         var planned = (await h.RunStepAsync(new PlanExecutor(h.Context), h.Initial)).Output;
 
         var (state, events) = await h.RunStepAsync(new FixedSearchExecutor(h.Context), planned);
@@ -45,7 +45,7 @@ public class FixedSearchExecutorTests
     [Fact]
     public async Task The_quota_is_at_least_one_page_and_never_more_than_the_pages_left()
     {
-        var h = new Harness(rounds: 3);
+        using var h = new Harness(rounds: 3);
         var tight = h.Initial with
         {
             PendingQueries = [new PlannedQuery("gannet diving", "diving")],
@@ -66,7 +66,7 @@ public class FixedSearchExecutorTests
     [Fact]
     public async Task Runs_at_most_the_search_budget_of_queries()
     {
-        var h = new Harness();
+        using var h = new Harness();
         var many = h.Initial with { PendingQueries = [.. Enumerable.Range(1, 5).Select(i => new PlannedQuery($"query {i}", "p"))] };
 
         var (state, events) = await h.RunStepAsync(new FixedSearchExecutor(h.Context), many);
@@ -78,7 +78,7 @@ public class FixedSearchExecutorTests
     [Fact]
     public async Task Only_pages_found_this_round_are_read_and_old_ids_stay()
     {
-        var h = new Harness(rounds: 1);
+        using var h = new Harness(rounds: 1);
         var first = (await h.RunStepAsync(new FixedSearchExecutor(h.Context), h.Initial with { PendingQueries = [new PlannedQuery("gannet diving", "d")] })).Output;
         Assert.Equal(2, first.PagesRead);
 
@@ -97,7 +97,7 @@ public class FixedSearchExecutorTests
     [Fact]
     public async Task Results_that_carry_page_text_are_not_read_again_and_do_not_use_the_quota()
     {
-        var h = new Harness(search: _ => [new SearchHit("With text", new Uri("https://t.example/"), "s", $"Full text {ScriptedResearch.PageSentinel}"), ScriptedResearch.Hit("https://a.example/1", "Plain")]);
+        using var h = new Harness(search: _ => [new SearchHit("With text", new Uri("https://t.example/"), "s", $"Full text {ScriptedResearch.PageSentinel}"), ScriptedResearch.Hit("https://a.example/1", "Plain")]);
         var pending = h.Initial with { PendingQueries = [new PlannedQuery("q", "p")] };
 
         var (state, events) = await h.RunStepAsync(new FixedSearchExecutor(h.Context), pending);
@@ -111,7 +111,7 @@ public class FixedSearchExecutorTests
     [Fact]
     public async Task A_failing_search_and_failing_readers_end_the_step_with_events_not_an_exception()
     {
-        var h = new Harness(search: q => q == "bad" ? throw new AuthRequiredException("Fake", "Fake needs a key.") : ScriptedResearch.DefaultSearch(q));
+        using var h = new Harness(search: q => q == "bad" ? throw new AuthRequiredException("Fake", "Fake needs a key.") : ScriptedResearch.DefaultSearch(q));
         var failing = SearchSessionTests.Rebuild(h.Context, readers: new ReaderChain([new FakePageReader("builtin", _ => throw new ChallengeDetectedException("builtin", "The site asked for a human check."))]));
         var pending = h.Initial with { PendingQueries = [new PlannedQuery("bad", "p"), new PlannedQuery("gannet diving", "d")] };
 
@@ -128,6 +128,7 @@ public class FixedSearchExecutorTests
     [Fact]
     public void The_executor_id_is_fixed()
     {
-        Assert.Equal("fixed-search", new FixedSearchExecutor(new Harness().Context).Id);
+        using var h = new Harness();
+        Assert.Equal("fixed-search", new FixedSearchExecutor(h.Context).Id);
     }
 }

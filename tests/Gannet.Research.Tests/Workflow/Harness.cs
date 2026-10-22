@@ -14,9 +14,21 @@ using Microsoft.Extensions.AI;
 
 namespace Gannet.Research.Tests.Workflow;
 
-/// <summary>A RunContext over the scripted world, plus a way to run one executor and collect its events.</summary>
-internal sealed class Harness
+/// <summary>
+/// A RunContext over the scripted world, plus a way to run one executor and collect its events.
+/// The sentinel guard (AGENTS.md rule 2) is automatic: every event raised through the harness, every state an executor
+/// returns through <see cref="RunStepAsync"/> and every <see cref="SearchSession"/> made through <see cref="Session"/> is
+/// recorded, and <see cref="Dispose"/> fails the test if the scripted page text or a snippet reached any of them.
+/// So a test must dispose its harness (<c>using var h = new Harness()</c>), and code under test must get its sessions
+/// and emitters from the harness (<see cref="Session"/>, <see cref="Recording"/>).
+/// </summary>
+internal sealed class Harness : IDisposable
 {
+    private readonly object recordGate = new();
+    private readonly List<RunEvent> recorded = [];
+    private readonly List<(SearchSession Session, ResearchState Start)> sessions = [];
+    private readonly List<ResearchState> outputs = [];
+
     public Harness(ResearchMode mode = ResearchMode.Fixed, int rounds = 1, Func<string, IReadOnlyList<SearchHit>>? search = null)
     {
         World = new ScriptedResearch(search);
@@ -65,10 +77,78 @@ internal sealed class Harness
     public ResearchState Initial { get; }
 
     /// <summary>
-    /// Every event raised by every <see cref="RunStepAsync"/> call on this harness, in order. A step that throws returns
-    /// no list, so a test about a failing step reads its events here.
+    /// Every event raised through this harness (by <see cref="RunStepAsync"/>, by a <see cref="Session"/> or by a
+    /// <see cref="Recording"/> emitter), in order. A step that throws returns no list, so a test about a failing step
+    /// reads its events here.
     /// </summary>
-    public List<RunEvent> AllEvents { get; } = [];
+    public IReadOnlyList<RunEvent> AllEvents
+    {
+        get
+        {
+            lock (recordGate)
+            {
+                return [.. recorded];
+            }
+        }
+    }
+
+    /// <summary>
+    /// An emitter that records each event for the guard, then passes it on. Use it for any code under test that takes an
+    /// emitter; do not write a bare one.
+    /// </summary>
+    public Func<RunEvent, ValueTask> Recording(Func<RunEvent, ValueTask>? inner = null) =>
+        e =>
+        {
+            Record(e);
+            return inner is null ? ValueTask.CompletedTask : inner(e);
+        };
+
+    /// <summary>
+    /// A search session whose events and final state are checked by the guard when the harness is disposed.
+    /// The state it will be checked from is the one it starts from, with the session's sources and reads applied.
+    /// </summary>
+    public SearchSession Session(ResearchState? state = null, RunContext? context = null, Func<RunEvent, ValueTask>? emit = null)
+    {
+        var start = state ?? Initial;
+        var session = new SearchSession(context ?? Context, start, Recording(emit));
+        lock (recordGate)
+        {
+            sessions.Add((session, start));
+        }
+
+        return session;
+    }
+
+    /// <summary>Fails the test if the scripted page text reached anything recorded. Runs when the harness is disposed.</summary>
+    public void Dispose()
+    {
+        AssertNoSentinelInEvents(AllEvents);
+        List<(SearchSession Session, ResearchState Start)> snapshot;
+        List<ResearchState> returned;
+        lock (recordGate)
+        {
+            snapshot = [.. sessions];
+            returned = [.. outputs];
+        }
+
+        foreach (var (session, start) in snapshot)
+        {
+            AssertNoSentinelInState(session.ApplyTo(start));
+        }
+
+        foreach (var state in returned)
+        {
+            AssertNoSentinelInState(state);
+        }
+    }
+
+    private void Record(RunEvent e)
+    {
+        lock (recordGate)
+        {
+            recorded.Add(e);
+        }
+    }
 
     /// <summary>Runs one executor on a state and collects the events it raised.</summary>
     public async Task<(ResearchState Output, List<RunEvent> Events)> RunStepAsync(Executor executor, ResearchState input)
@@ -83,7 +163,7 @@ internal sealed class Harness
             {
                 case GannetWorkflowEvent g:
                     events.Add(g.RunEvent);
-                    AllEvents.Add(g.RunEvent);
+                    Record(g.RunEvent);
                     break;
                 case WorkflowOutputEvent o when o.Data is ResearchState s:
                     output = s;
@@ -100,7 +180,17 @@ internal sealed class Harness
             }
         }
 
-        return (output ?? throw new InvalidOperationException("No output."), events);
+        if (output is null)
+        {
+            throw new InvalidOperationException("No output.");
+        }
+
+        lock (recordGate)
+        {
+            outputs.Add(output);
+        }
+
+        return (output, events);
     }
 
     /// <summary>
@@ -111,6 +201,12 @@ internal sealed class Harness
     public static void AssertNoSentinelSaved(IEnumerable<RunEvent> events, ResearchState state)
     {
         AssertNoSentinelInEvents(events);
+        AssertNoSentinelInState(state);
+    }
+
+    /// <summary>The same check for a state alone.</summary>
+    public static void AssertNoSentinelInState(ResearchState state)
+    {
         if (JsonSerializer.Serialize(state, GannetJson.Options).Contains(ScriptedResearch.PageSentinel, StringComparison.Ordinal))
         {
             Assert.Fail("The saved run state holds page text or a snippet (the test sentinel).");

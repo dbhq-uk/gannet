@@ -11,14 +11,14 @@ public class SearchSessionTests
     private static (SearchSession Session, List<RunEvent> Events) Create(Harness h, ResearchState? state = null, RunContext? context = null)
     {
         var events = new List<RunEvent>();
-        var session = new SearchSession(context ?? h.Context, state ?? h.Initial, e => { lock (events) { events.Add(e); } return ValueTask.CompletedTask; });
+        var session = h.Session(state, context, e => { lock (events) { events.Add(e); } return ValueTask.CompletedTask; });
         return (session, events);
     }
 
     [Fact]
     public async Task Sources_get_ids_in_order_and_duplicates_keep_their_first_id()
     {
-        var h = new Harness();
+        using var h = new Harness();
         var (session, events) = Create(h);
 
         var first = await session.SearchAsync("gannet diving", "start", CancellationToken.None);
@@ -36,7 +36,7 @@ public class SearchSessionTests
     [Fact]
     public async Task The_same_page_twice_in_one_search_is_returned_once()
     {
-        var h = new Harness(search: _ => [ScriptedResearch.Hit("https://a.example/x", "A"), ScriptedResearch.Hit("https://www.a.example/x/?utm_source=q", "A again")]);
+        using var h = new Harness(search: _ => [ScriptedResearch.Hit("https://a.example/x", "A"), ScriptedResearch.Hit("https://www.a.example/x/?utm_source=q", "A again")]);
         var (session, events) = Create(h);
 
         var found = await session.SearchAsync("q", null, CancellationToken.None);
@@ -57,7 +57,7 @@ public class SearchSessionTests
             ScriptedResearch.Hit("https://a.example/2", "Two"),
             ScriptedResearch.Hit("https://a.example/3", "Three"),
         ]));
-        var h = new Harness();
+        using var h = new Harness();
         var (session, _) = Create(h, context: Rebuild(h.Context, search: search));
 
         var found = await session.SearchAsync("q", null, CancellationToken.None);
@@ -69,7 +69,7 @@ public class SearchSessionTests
     [Fact]
     public async Task Titles_are_one_line_and_an_empty_title_becomes_the_host()
     {
-        var h = new Harness(search: _ => [ScriptedResearch.Hit("https://a.example/1", "Two\nlines‮ here"), ScriptedResearch.Hit("https://b.example/2", "  ")]);
+        using var h = new Harness(search: _ => [ScriptedResearch.Hit("https://a.example/1", "Two\nlines‮ here"), ScriptedResearch.Hit("https://b.example/2", "  ")]);
         var (session, _) = Create(h);
 
         var found = await session.SearchAsync("q", null, CancellationToken.None);
@@ -81,7 +81,7 @@ public class SearchSessionTests
     [Fact]
     public async Task Search_budget_is_per_round()
     {
-        var h = new Harness();
+        using var h = new Harness();
         var (session, _) = Create(h);
         for (var i = 0; i < 3; i++)
         {
@@ -97,7 +97,7 @@ public class SearchSessionTests
     [Fact]
     public async Task Reading_stores_text_in_memory_and_marks_the_source()
     {
-        var h = new Harness();
+        using var h = new Harness();
         var (session, events) = Create(h);
         await session.SearchAsync("gannet diving", null, CancellationToken.None);
 
@@ -121,7 +121,7 @@ public class SearchSessionTests
     [Fact]
     public async Task Stored_page_text_is_cut_to_the_page_limit_and_the_event_counts_what_was_kept()
     {
-        var h = new Harness();
+        using var h = new Harness();
         var small = Rebuild(h.Context, maxPageCharacters: 40);
         var (session, events) = Create(h, context: small);
         await session.SearchAsync("gannet diving", null, CancellationToken.None);
@@ -138,7 +138,7 @@ public class SearchSessionTests
     [Fact]
     public async Task Unknown_source_and_spent_page_budget_are_typed()
     {
-        var h = new Harness();
+        using var h = new Harness();
         var (session, _) = Create(h, h.Initial with { PagesRead = 6 });
         await session.SearchAsync("gannet diving", null, CancellationToken.None);
 
@@ -152,7 +152,7 @@ public class SearchSessionTests
     [Fact]
     public async Task Results_with_page_text_count_as_read_without_using_the_page_budget()
     {
-        var h = new Harness(search: q => [new SearchHit("With text", new Uri("https://t.example/"), "s", $"{ScriptedResearch.PageSentinel} Full text from the search service.")]);
+        using var h = new Harness(search: q => [new SearchHit("With text", new Uri("https://t.example/"), "s", $"{ScriptedResearch.PageSentinel} Full text from the search service.")]);
         var (session, events) = Create(h);
         await session.SearchAsync("q", null, CancellationToken.None);
         var state = session.ApplyTo(h.Initial);
@@ -172,7 +172,7 @@ public class SearchSessionTests
     [Fact]
     public async Task Page_text_from_a_search_result_is_cut_to_the_page_limit()
     {
-        var h = new Harness(search: q => [new SearchHit("Long", new Uri("https://t.example/"), "s", ScriptedResearch.PageSentinel + new string('y', 500))]);
+        using var h = new Harness(search: q => [new SearchHit("Long", new Uri("https://t.example/"), "s", ScriptedResearch.PageSentinel + new string('y', 500))]);
         var small = Rebuild(h.Context, maxPageCharacters: 100);
         var (session, events) = Create(h, context: small);
         await session.SearchAsync("q", null, CancellationToken.None);
@@ -186,7 +186,7 @@ public class SearchSessionTests
     [Fact]
     public async Task A_failed_read_is_a_result_and_events_not_an_exception_and_still_uses_the_budget()
     {
-        var h = new Harness();
+        using var h = new Harness();
         var failing = Rebuild(h.Context, readers: new ReaderChain([new FakePageReader("builtin", _ => throw new ChallengeDetectedException("builtin", "The site asked for a human check."))]));
         var (session, events) = Create(h, context: failing);
         await session.SearchAsync("gannet diving", null, CancellationToken.None);
@@ -208,7 +208,7 @@ public class SearchSessionTests
     [Fact]
     public async Task Failed_search_is_an_event_not_an_exception()
     {
-        var h = new Harness(search: _ => throw new RateLimitedException("Fake", null, "Fake is limiting the request rate (429)."));
+        using var h = new Harness(search: _ => throw new RateLimitedException("Fake", null, "Fake is limiting the request rate (429)."));
         var (session, events) = Create(h);
         var found = await session.SearchAsync("q", null, CancellationToken.None);
         Assert.Empty(found);
@@ -219,7 +219,7 @@ public class SearchSessionTests
     [Fact]
     public async Task A_connection_failure_is_a_typed_search_failure_with_fixed_wording()
     {
-        var h = new Harness(search: _ => throw new HttpRequestException("secret detail from the server " + ScriptedResearch.PageSentinel, null, System.Net.HttpStatusCode.BadGateway));
+        using var h = new Harness(search: _ => throw new HttpRequestException("secret detail from the server " + ScriptedResearch.PageSentinel, null, System.Net.HttpStatusCode.BadGateway));
         var (session, events) = Create(h);
 
         Assert.Empty(await session.SearchAsync("q", null, CancellationToken.None));
@@ -233,7 +233,7 @@ public class SearchSessionTests
     [Fact]
     public async Task A_connection_failure_without_a_status_has_no_status_in_its_wording()
     {
-        var h = new Harness(search: _ => throw new HttpRequestException(HttpRequestError.ConnectionError, "secret detail"));
+        using var h = new Harness(search: _ => throw new HttpRequestException(HttpRequestError.ConnectionError, "secret detail"));
         var (session, events) = Create(h);
 
         await session.SearchAsync("q", null, CancellationToken.None);
@@ -244,7 +244,7 @@ public class SearchSessionTests
     [Fact]
     public async Task A_timeout_while_the_caller_is_still_waiting_is_a_search_failure()
     {
-        var h = new Harness(search: _ => throw new TaskCanceledException("the http client timed out"));
+        using var h = new Harness(search: _ => throw new TaskCanceledException("the http client timed out"));
         var (session, events) = Create(h);
 
         var found = await session.SearchAsync("q", null, CancellationToken.None);
@@ -256,7 +256,7 @@ public class SearchSessionTests
     [Fact]
     public async Task A_typed_error_inside_an_http_exception_keeps_its_kind()
     {
-        var h = new Harness(search: _ => throw new HttpRequestException("x", new QuotaExhaustedException("Fake", "Fake has no credit left.")));
+        using var h = new Harness(search: _ => throw new HttpRequestException("x", new QuotaExhaustedException("Fake", "Fake has no credit left.")));
         var (session, events) = Create(h);
 
         await session.SearchAsync("q", null, CancellationToken.None);
@@ -267,7 +267,7 @@ public class SearchSessionTests
     [Fact]
     public async Task A_bug_in_a_search_service_is_a_failure_event_that_names_only_the_exception_type()
     {
-        var h = new Harness(search: _ => throw new InvalidOperationException("text with " + ScriptedResearch.PageSentinel));
+        using var h = new Harness(search: _ => throw new InvalidOperationException("text with " + ScriptedResearch.PageSentinel));
         var (session, events) = Create(h);
 
         Assert.Empty(await session.SearchAsync("q", null, CancellationToken.None));
@@ -282,7 +282,7 @@ public class SearchSessionTests
     public async Task Cancellation_is_not_swallowed_as_a_search_failure()
     {
         using var cts = new CancellationTokenSource();
-        var h = new Harness(search: _ => { cts.Cancel(); throw new OperationCanceledException(cts.Token); });
+        using var h = new Harness(search: _ => { cts.Cancel(); throw new OperationCanceledException(cts.Token); });
         var (session, events) = Create(h);
 
         await Assert.ThrowsAnyAsync<OperationCanceledException>(() => session.SearchAsync("q", null, cts.Token));
@@ -292,7 +292,7 @@ public class SearchSessionTests
     [Fact]
     public async Task Ids_carry_on_from_a_state_that_already_holds_sources()
     {
-        var h = new Harness();
+        using var h = new Harness();
         var earlier = new Source(new SourceId(7), new Uri("https://a.example/dive"), "Earlier", "fake", "old", 0);
         var (session, _) = Create(h, h.Initial with { Sources = [earlier] });
 
@@ -315,7 +315,7 @@ public class SearchSessionTests
             await gate.Task;
             return [ScriptedResearch.Hit("https://a.example/same", "Same")];
         });
-        var h = new Harness();
+        using var h = new Harness();
         var context = Rebuild(h.Context, search: search);
         var (session, events) = Create(h, context: context);
 
@@ -337,7 +337,7 @@ public class SearchSessionTests
     {
         var search = new GatedSearch(q => Task.FromResult<IReadOnlyList<SearchHit>>(
             [ScriptedResearch.Hit($"https://a.example/{q}-1", "x"), ScriptedResearch.Hit($"https://a.example/{q}-2", "y")]));
-        var h = new Harness();
+        using var h = new Harness();
         var budget = h.Context.Request.Budget with { MaxSearches = 30, ResultsPerSearch = 2 };
         var context = Rebuild(h.Context, budget: budget, search: search);
         var (session, _) = Create(h, context: context);
@@ -352,7 +352,7 @@ public class SearchSessionTests
     [Fact]
     public async Task The_search_budget_is_never_overspent_under_a_race()
     {
-        var h = new Harness();
+        using var h = new Harness();
         var search = new GatedSearch(_ => Task.FromResult<IReadOnlyList<SearchHit>>([]));
         var context = Rebuild(h.Context, search: search);
         var (session, _) = Create(h, context: context);
@@ -387,7 +387,7 @@ public class SearchSessionTests
             await gate.Task;
             return new PageContent(u, "Page", $"{ScriptedResearch.PageSentinel} Text of {u}", "gated");
         });
-        var h = new Harness();
+        using var h = new Harness();
         var context = Rebuild(h.Context, readers: new ReaderChain([reader]));
         var (session, events) = Create(h, context: context);
         await session.SearchAsync("gannet diving", null, CancellationToken.None);
@@ -419,7 +419,7 @@ public class SearchSessionTests
             await gate.Task;
             throw new ServiceFailedException("gated", "The reader failed.");
         });
-        var h = new Harness();
+        using var h = new Harness();
         var context = Rebuild(h.Context, readers: new ReaderChain([reader]));
         var (session, events) = Create(h, context: context);
         await session.SearchAsync("gannet diving", null, CancellationToken.None);
@@ -445,7 +445,7 @@ public class SearchSessionTests
             await gate.Task;
             return new PageContent(u, "Page", $"{ScriptedResearch.PageSentinel} Text of {u}", "gated");
         });
-        var h = new Harness(search: _ => [.. Enumerable.Range(1, 5).Select(i => ScriptedResearch.Hit($"https://a.example/{i}", $"P{i}"))]);
+        using var h = new Harness(search: _ => [.. Enumerable.Range(1, 5).Select(i => ScriptedResearch.Hit($"https://a.example/{i}", $"P{i}"))]);
         var budget = h.Context.Request.Budget with { ResultsPerSearch = 5, MaxPages = 2 };
         var context = Rebuild(h.Context, budget: budget, readers: new ReaderChain([reader]));
         var (session, events) = Create(h, context: context);
@@ -478,7 +478,7 @@ public class SearchSessionTests
     [Fact]
     public async Task The_page_budget_is_never_overspent_under_a_race()
     {
-        var h = new Harness();
+        using var h = new Harness();
         var budget = h.Context.Request.Budget with { MaxSearches = 30, ResultsPerSearch = 1, MaxPages = 5 };
         var many = new GatedSearch(q => Task.FromResult<IReadOnlyList<SearchHit>>([ScriptedResearch.Hit($"https://a.example/{q}", q)]));
         var context = Rebuild(h.Context, budget: budget, search: many, readers: new ReaderChain([h.Reader]));
@@ -515,7 +515,7 @@ public class SearchSessionTests
     [Fact]
     public async Task A_resumed_read_of_a_page_already_paid_for_is_free_and_then_cached()
     {
-        var h = new Harness();
+        using var h = new Harness();
         var (session, events) = Create(h, h.Initial with { Sources = [Read(1, "https://a.example/dive")], PagesRead = 1 });
 
         var first = await session.ReadAsync(new SourceId(1), CancellationToken.None);
@@ -534,7 +534,7 @@ public class SearchSessionTests
     [Fact]
     public async Task A_resumed_read_works_even_when_the_page_budget_is_spent()
     {
-        var h = new Harness();
+        using var h = new Harness();
         var (session, _) = Create(h, h.Initial with { Sources = [Read(1, "https://a.example/dive")], PagesRead = 6 });
 
         var read = await session.ReadAsync(new SourceId(1), CancellationToken.None);
@@ -546,7 +546,7 @@ public class SearchSessionTests
     [Fact]
     public async Task A_resumed_read_that_fails_gets_only_one_free_try()
     {
-        var h = new Harness();
+        using var h = new Harness();
         var failing = Rebuild(h.Context, readers: new ReaderChain([new FakePageReader("builtin", _ => throw new ChallengeDetectedException("builtin", "The site asked for a human check."))]));
         var (session, _) = Create(h, h.Initial with { Sources = [Read(1, "https://a.example/dive")], PagesRead = 5 }, failing);
 
@@ -573,7 +573,7 @@ public class SearchSessionTests
             await Task.Delay(Timeout.Infinite, ct);
             return null!;
         });
-        var h = new Harness();
+        using var h = new Harness();
         var (session, events) = Create(h, context: Rebuild(h.Context, readers: new ReaderChain([reader])));
         await session.SearchAsync("gannet diving", null, CancellationToken.None);
 
@@ -604,7 +604,7 @@ public class SearchSessionTests
 
             return new PageContent(u, "Page", $"{ScriptedResearch.PageSentinel} Text of {u}", "gated");
         });
-        var h = new Harness();
+        using var h = new Harness();
         var (session, events) = Create(h, context: Rebuild(h.Context, readers: new ReaderChain([reader])));
         await session.SearchAsync("gannet diving", null, CancellationToken.None);
 
@@ -634,7 +634,7 @@ public class SearchSessionTests
             await gate.Task;
             return new PageContent(u, "Page", $"{ScriptedResearch.PageSentinel} Text of {u}", "gated");
         });
-        var h = new Harness();
+        using var h = new Harness();
         var (session, _) = Create(h, context: Rebuild(h.Context, readers: new ReaderChain([reader])));
         await session.SearchAsync("gannet diving", null, CancellationToken.None);
 
@@ -654,7 +654,7 @@ public class SearchSessionTests
     {
         var gate = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         var entered = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-        var h = new Harness();
+        using var h = new Harness();
         var fail = true;
         var events = new List<RunEvent>();
         var reader = new GatedReader(async u =>
@@ -663,7 +663,7 @@ public class SearchSessionTests
             await gate.Task;
             return new PageContent(u, "Page", $"{ScriptedResearch.PageSentinel} Text of {u}", "gated");
         });
-        var session = new SearchSession(Rebuild(h.Context, readers: new ReaderChain([reader])), h.Initial, e =>
+        var session = h.Session(context: Rebuild(h.Context, readers: new ReaderChain([reader])), emit: e =>
         {
             if (e is PageRead && fail)
             {
@@ -728,8 +728,8 @@ public class SearchSessionTests
     [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
     private static async Task FailOneReadAsync(string marker)
     {
-        var h = new Harness();
-        var session = new SearchSession(h.Context, h.Initial, e => e is PageRead ? throw new InvalidOperationException(marker) : ValueTask.CompletedTask);
+        using var h = new Harness();
+        var session = h.Session(emit: e => e is PageRead ? throw new InvalidOperationException(marker) : ValueTask.CompletedTask);
         await session.SearchAsync("gannet diving", null, CancellationToken.None);
         await Assert.ThrowsAsync<InvalidOperationException>(() => session.ReadAsync(new SourceId(1), CancellationToken.None));
     }
@@ -738,7 +738,7 @@ public class SearchSessionTests
     public async Task A_cached_read_never_sees_a_source_without_its_reader()
     {
         // The page text and the source's reader are set together, so a read that finds the text also finds the reader.
-        var h = new Harness();
+        using var h = new Harness();
         var budget = h.Context.Request.Budget with { MaxSearches = 30, ResultsPerSearch = 1, MaxPages = 40 };
         var many = new GatedSearch(q => Task.FromResult<IReadOnlyList<SearchHit>>([ScriptedResearch.Hit($"https://a.example/{q}", q)]));
         var (session, _) = Create(h, context: Rebuild(h.Context, budget: budget, search: many));
