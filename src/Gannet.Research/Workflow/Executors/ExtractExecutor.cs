@@ -1,0 +1,214 @@
+using System.Runtime.ExceptionServices;
+using Gannet.Core.Domain;
+using Gannet.Core.Events;
+using Gannet.Core.Services;
+using Microsoft.Agents.AI.Workflows;
+
+namespace Gannet.Research.Workflow.Executors;
+
+/// <summary>
+/// Model step (fast model): one call per included source not yet extracted, each finding tied to the source it came
+/// from. A source's own failure gives it no findings and the step carries on. A key or quota failure ends the step,
+/// because every other source would fail the same way.
+/// </summary>
+public sealed class ExtractExecutor(RunContext run) : Executor<ResearchState, ResearchState>(ExecutorIds.Extract)
+{
+    internal const int MaxFindingsPerSource = 8;
+    internal const int MaxFindingCharacters = 300;
+    private const int ReserveTokens = 1500;
+
+    public override async ValueTask<ResearchState> HandleAsync(ResearchState state, IWorkflowContext context, CancellationToken cancellationToken = default)
+    {
+        var targets = state.Sources.Where(s => s.Included && !s.Extracted).ToList();
+        if (targets.Count == 0)
+        {
+            return state;
+        }
+
+        var emit = run.EmitterFor(context, cancellationToken);
+        // A resumed run holds no page text, so a page already paid for is read again through the session: the same rules
+        // as the search step (a free re-read, then the page store).
+        var session = new SearchSession(run, state, emit);
+        var step = new StepState(state.Usage);
+        var maxCharacters = Math.Min(run.MaxPageCharacters, ExecutorText.CharactersFor(run.Fast, ReserveTokens));
+
+        using var stop = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+        using var limit = new SemaphoreSlim(Math.Max(1, run.Concurrency));
+        var results = await Task.WhenAll(targets.Select(async source =>
+        {
+            try
+            {
+                await limit.WaitAsync(stop.Token);
+                try
+                {
+                    stop.Token.ThrowIfCancellationRequested();
+                    return await ExtractOneAsync(source, state.Question, session, emit, maxCharacters, step, stop.Token);
+                }
+                finally
+                {
+                    limit.Release();
+                }
+            }
+            catch (ServiceException e) when (e is AuthRequiredException or QuotaExhaustedException)
+            {
+                step.Fail(e);
+                await stop.CancelAsync();
+                return [];
+            }
+            catch (OperationCanceledException) when (step.Failed && !cancellationToken.IsCancellationRequested)
+            {
+                // Another source's key or quota failure stopped this one.
+                return [];
+            }
+        }));
+
+        step.ThrowIfFailed();
+
+        var applied = session.ApplyTo(state);
+        var done = targets.Select(t => t.Id).ToHashSet();
+        return applied with
+        {
+            Sources = [.. applied.Sources.Select(s => done.Contains(s.Id) ? s with { Extracted = true } : s)],
+            Findings = [.. state.Findings, .. targets.Zip(results).OrderBy(x => x.First.Id.Number).SelectMany(x => x.Second.Select(text => new Finding(x.First.Id, text)))],
+            Usage = step.Usage,
+        };
+    }
+
+    private async Task<IReadOnlyList<string>> ExtractOneAsync(Source source, string question, SearchSession session, Func<RunEvent, ValueTask> emit, int maxCharacters, StepState step, CancellationToken ct)
+    {
+        var chat = new ChatLog(emit, ChatLane.Read, $"read-{source.Id}", $"{source.Id} {source.Title}");
+        var (text, isPage) = await TextForAsync(source, session, ct);
+        if (string.IsNullOrWhiteSpace(text))
+        {
+            await chat.ReplyAsync("This source has no text to read, so it has no findings.");
+            await emit(new FindingsExtracted(source.Id, []));
+            return [];
+        }
+
+        var kept = ExecutorText.Cut(text, maxCharacters);
+        var values = new Dictionary<string, object?>
+        {
+            ["question"] = question,
+            ["title"] = source.Title,
+            ["url"] = source.Url,
+            ["text"] = kept,
+        };
+        var prompt = run.Prompts.Render("extractor", values);
+        var redacted = isPage
+            ? $"{source.Id} {source.Title}: page text ({kept.Length} characters); page text not kept"
+            : $"{source.Id} {source.Title}: search snippet; snippet not kept";
+        await chat.InstructionsAsync(prompt.System);
+        await chat.InputWithResultTextAsync(prompt.User, redacted);
+
+        IReadOnlyList<string> findings;
+        try
+        {
+            var result = await StructuredCall.GetAsync<FindingsResult>(run.Fast.Client, prompt, "extract", ct, chat, async (input, output) =>
+            {
+                step.AddUsage(input, output);
+                await emit(new ModelUsage("extract", run.Fast.Name, input, output));
+            });
+            findings = Clean(result.Value.Findings);
+        }
+        catch (ModelOutputException)
+        {
+            // Its tokens were reported call by call, so they are not added again.
+            await chat.ReplyAsync("The extractor's answer could not be read, so this source has no findings.");
+            findings = [];
+        }
+        catch (ServiceException e) when (e is not (AuthRequiredException or QuotaExhaustedException))
+        {
+            await chat.ReplyAsync($"The model service reported '{e.ErrorKind}', so this source has no findings.");
+            findings = [];
+        }
+
+        await emit(new FindingsExtracted(source.Id, findings));
+        return findings;
+    }
+
+    /// <summary>One clean line each, at most 300 characters, empty and repeated ones dropped, and at most eight kept.</summary>
+    private static List<string> Clean(IEnumerable<string>? findings) =>
+    [
+        .. (findings ?? [])
+            .Select(f => ExecutorText.OneLine(f, MaxFindingCharacters))
+            .Where(f => f.Length > 0)
+            .Distinct(StringComparer.OrdinalIgnoreCase)
+            .Take(MaxFindingsPerSource),
+    ];
+
+    /// <summary>The page text from memory; after a resume, read again through the session; otherwise the search snippet.</summary>
+    private async Task<(string? Text, bool IsPage)> TextForAsync(Source source, SearchSession session, CancellationToken ct)
+    {
+        if (run.TryGetPage(source.Id, out var page))
+        {
+            return (page, true);
+        }
+
+        if (source.PageRead)
+        {
+            var read = await session.ReadAsync(source.Id, ct);
+            if (read.Ok && read.Text is not null)
+            {
+                return (read.Text, true);
+            }
+        }
+
+        return run.TryGetSnippet(source.Id, out var snippet) ? (snippet, false) : (null, false);
+    }
+
+    /// <summary>What the parallel calls share: the running usage, and the first key or quota failure.</summary>
+    private sealed class StepState(UsageTotals usage)
+    {
+        private readonly object gate = new();
+        private ExceptionDispatchInfo? failure;
+
+        public UsageTotals Usage
+        {
+            get
+            {
+                lock (gate)
+                {
+                    return usage;
+                }
+            }
+        }
+
+        public bool Failed
+        {
+            get
+            {
+                lock (gate)
+                {
+                    return failure is not null;
+                }
+            }
+        }
+
+        public void AddUsage(long input, long output)
+        {
+            lock (gate)
+            {
+                usage = usage.Add(input, output);
+            }
+        }
+
+        public void Fail(Exception e)
+        {
+            lock (gate)
+            {
+                failure ??= ExceptionDispatchInfo.Capture(e);
+            }
+        }
+
+        public void ThrowIfFailed()
+        {
+            ExceptionDispatchInfo? captured;
+            lock (gate)
+            {
+                captured = failure;
+            }
+
+            captured?.Throw();
+        }
+    }
+}

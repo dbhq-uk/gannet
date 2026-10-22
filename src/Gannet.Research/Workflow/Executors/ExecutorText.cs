@@ -36,18 +36,25 @@ internal static partial class ExecutorText
     public static string OneLine(string? text, int maxCharacters)
     {
         var line = Whitespace().Replace(string.Concat((text ?? string.Empty).Where(c => !IsStripped(c))), " ").Trim();
-        if (line.Length <= maxCharacters)
+        return line.Length <= maxCharacters ? line : Cut(line, maxCharacters).TrimEnd();
+    }
+
+    /// <summary>Text cut to at most <paramref name="maxCharacters"/>, never in the middle of a surrogate pair. Whitespace is kept as it is.</summary>
+    public static string Cut(string text, int maxCharacters)
+    {
+        maxCharacters = Math.Max(0, maxCharacters);
+        if (text.Length <= maxCharacters)
         {
-            return line;
+            return text;
         }
 
         var end = maxCharacters;
-        if (end > 0 && char.IsHighSurrogate(line[end - 1]) && char.IsLowSurrogate(line[end]))
+        if (end > 0 && char.IsHighSurrogate(text[end - 1]) && char.IsLowSurrogate(text[end]))
         {
             end--;
         }
 
-        return line[..end].TrimEnd();
+        return text[..end];
     }
 
     // Controls other than whitespace (NUL, ESC, DEL), and U+202A to U+202E and U+2066 to U+2069, which can make text

@@ -69,4 +69,14 @@ public class ExecutorTextTests
         Assert.Equal("[S1] One\n- first", text);
         Assert.Equal([new SourceId(1)], used);
     }
+
+    [Fact]
+    public void Cut_keeps_short_text_and_never_ends_on_half_a_surrogate_pair()
+    {
+        Assert.Equal("abc", ExecutorText.Cut("abc", 5));
+        Assert.Equal("ab", ExecutorText.Cut("abc", 2));
+        Assert.Equal(string.Empty, ExecutorText.Cut("abc", 0));
+        Assert.Equal("ab", ExecutorText.Cut("ab\U0001F600c", 3));
+        Assert.Equal("ab\U0001F600", ExecutorText.Cut("ab\U0001F600c", 4));
+    }
 }

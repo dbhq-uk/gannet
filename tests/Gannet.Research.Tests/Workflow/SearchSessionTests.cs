@@ -1,5 +1,6 @@
 using Gannet.Core.Domain;
 using Gannet.Core.Events;
+using Gannet.Core.Models;
 using Gannet.Core.Services;
 using Gannet.Research.Workflow;
 using Gannet.TestSupport;
@@ -771,13 +772,13 @@ public class SearchSessionTests
     }
 
     /// <summary>A copy of a context with something changed. RunContext has a private page store, so this builds a fresh one.</summary>
-    internal static RunContext Rebuild(RunContext source, ResearchBudget? budget = null, int? maxPageCharacters = null, ISearchProvider? search = null, ReaderChain? readers = null) =>
+    internal static RunContext Rebuild(RunContext source, ResearchBudget? budget = null, int? maxPageCharacters = null, ISearchProvider? search = null, ReaderChain? readers = null, ModelHandle? fast = null, int? concurrency = null) =>
         new()
         {
             RunId = source.RunId,
             Request = budget is null ? source.Request : source.Request with { Budget = budget },
             Main = source.Main,
-            Fast = source.Fast,
+            Fast = fast ?? source.Fast,
             Search = search ?? source.Search,
             Readers = readers ?? source.Readers,
             Credibility = source.Credibility,
@@ -785,7 +786,7 @@ public class SearchSessionTests
             CitationStyle = source.CitationStyle,
             Time = source.Time,
             MaxPageCharacters = maxPageCharacters ?? source.MaxPageCharacters,
-            Concurrency = source.Concurrency,
+            Concurrency = concurrency ?? source.Concurrency,
         };
 }
 
