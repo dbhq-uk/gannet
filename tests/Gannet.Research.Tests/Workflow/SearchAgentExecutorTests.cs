@@ -51,7 +51,7 @@ public class SearchAgentExecutorTests
         Assert.Contains(saved, c => c.Kind == ChatEntryKind.ToolCall && c.Text == "read_page(S1)");
         Assert.Contains(saved, c => c.Kind == ChatEntryKind.Instructions);
         Assert.Contains(saved, c => c.Kind == ChatEntryKind.Input);
-        Assert.Contains(saved, c => c.Kind == ChatEntryKind.Reply && c.Text == "Search finished: 1 searches run, 2 pages read.");
+        Assert.Contains(saved, c => c.Kind == ChatEntryKind.Reply && c.Text == "Search finished: 1 search run, 2 pages read.");
         Assert.DoesNotContain(saved, c => c.Text.Contains("Found how gannets dive.", StringComparison.Ordinal));
         Assert.Contains(events.OfType<ChatEntryLive>(), c => c.Kind == ChatEntryKind.Reply && c.Text == "Found how gannets dive.");
         Assert.DoesNotContain(saved, c => c.Text.Contains("Snippet for", StringComparison.Ordinal) || c.Text.Contains("Text of https://", StringComparison.Ordinal));
@@ -283,7 +283,7 @@ public class SearchAgentExecutorTests
         var (state, events) = await h.RunStepAsync(new SearchAgentExecutor(h.Context), planned);
 
         var saved = events.OfType<ChatEntry>().Where(c => c.Kind == ChatEntryKind.Reply).ToList();
-        Assert.Equal("Search finished: 1 searches run, 1 pages read.", Assert.Single(saved).Text);
+        Assert.Equal("Search finished: 1 search run, 1 page read.", Assert.Single(saved).Text);
         var live = Assert.Single(events.OfType<ChatEntryLive>(), c => c.Kind == ChatEntryKind.Reply);
         Assert.Contains(ScriptedResearch.PageSentinel, live.Text, StringComparison.Ordinal);
         Assert.Equal(live.EntryId, saved[0].EntryId);

@@ -64,7 +64,9 @@ public sealed class SearchAgentExecutor(RunContext run) : Executor<ResearchState
 
         var response = await agent.RunAsync(prompt.User, cancellationToken: cancellationToken);
         var after = session.ApplyTo(state);
-        var finished = $"Search finished: {run.Budget.MaxSearches - session.SearchesLeft} searches run, {after.PagesRead - state.PagesRead} pages read.";
+        var searches = run.Budget.MaxSearches - session.SearchesLeft;
+        var pages = after.PagesRead - state.PagesRead;
+        var finished = $"Search finished: {searches} {(searches == 1 ? "search" : "searches")} run, {pages} {(pages == 1 ? "page" : "pages")} read.";
 
         // The final reply can quote a page, so it goes out live only; the saved chat gets gannet's own summary. A reply cut
         // off at the output limit is not used at all, and a tool call cut off with it simply did not run: the step ends
