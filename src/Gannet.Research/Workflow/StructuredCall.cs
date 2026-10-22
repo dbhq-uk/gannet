@@ -51,12 +51,12 @@ public static class StructuredCall
             // A cut-off answer would only be cut off again, and a filtered one has nothing to repair.
             if (response.FinishReason == ChatFinishReason.Length)
             {
-                throw new ModelOutputException(step, $"The {step} step's model answer was cut off at its output limit.");
+                throw new ModelOutputException(step, $"The {step} step's model answer was cut off at its output limit.", input, output);
             }
 
             if (response.FinishReason == ChatFinishReason.ContentFilter)
             {
-                throw new ModelOutputException(step, $"The {step} step's model answer was blocked by the provider's content filter.");
+                throw new ModelOutputException(step, $"The {step} step's model answer was stopped by the provider, which reported a content filter or a reason gannet does not recognise.", input, output);
             }
 
             string error;
@@ -73,6 +73,8 @@ public static class StructuredCall
             }
             catch (JsonException e)
             {
+                // Safe to log in the chat: the parser's message may hold a character or a key from the model's own JSON,
+                // never page text, because page text is never part of what the model is asked to return.
                 error = CutParserError(e.Message);
             }
 
@@ -88,7 +90,7 @@ public static class StructuredCall
             }
         }
 
-        throw new ModelOutputException(step, $"The {step} step's model answer could not be read in the expected shape after one repair attempt.");
+        throw new ModelOutputException(step, $"The {step} step's model answer could not be read in the expected shape after one repair attempt.", input, output);
     }
 
     /// <summary>The parser's own message describes the model's text, so it is kept short before it goes back to the model.</summary>
@@ -112,6 +114,7 @@ public static class StructuredCall
     /// <summary>
     /// The first field that is null where its type says it never is, looking inside objects and lists, as a path such
     /// as "queries[0].purpose"; null when the shape is whole. Names the field only, never the model's text.
+    /// DTOs only: generics, dictionaries and [JsonIgnore] properties are not walked.
     /// </summary>
     internal static string? FindShapeError(object value) => Walk(value, string.Empty, new NullabilityInfoContext());
 

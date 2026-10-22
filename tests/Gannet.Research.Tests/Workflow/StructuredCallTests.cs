@@ -1,4 +1,8 @@
+using System.Text.Json;
+using System.Text.Json.Serialization;
 using Gannet.Core.Events;
+using Gannet.Core.Json;
+using Gannet.Core.Services;
 using Gannet.Research.Prompts;
 using Gannet.Research.Workflow;
 using Gannet.TestSupport;
@@ -8,6 +12,12 @@ namespace Gannet.Research.Tests.Workflow;
 
 public class StructuredCallTests
 {
+    // A property name this long makes the parser's own error message longer than the 300-character cap.
+    private const string LongName = "pppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppp";
+    private static readonly Prompt PlanPrompt = new("You are gannet's planner.", "Q");
+
+    private sealed record LongNamed([property: JsonPropertyName(LongName)] int Value);
+
     private const string Sentinel = "SENTINEL-PAGE-TEXT-7731";
     private static readonly Prompt Prompt = new("You are gannet's extractor.", "Source: T");
 
@@ -122,13 +132,14 @@ public class StructuredCallTests
     [Fact]
     public async Task A_filtered_answer_fails_at_once_with_no_repair()
     {
-        var client = new ScriptedChatClient((_, _) => ScriptedChatClient.Text(string.Empty, finishReason: ChatFinishReason.ContentFilter));
+        var client = new ScriptedChatClient((_, _) => ScriptedChatClient.Text(string.Empty, 30, 4, ChatFinishReason.ContentFilter));
 
         var error = await Assert.ThrowsAsync<ModelOutputException>(() => StructuredCall.GetAsync<FindingsResult>(client, Prompt, "plan", CancellationToken.None));
 
         Assert.Equal("plan", error.Step);
-        Assert.Equal("The plan step's model answer was blocked by the provider's content filter.", error.Message);
+        Assert.Equal("The plan step's model answer was stopped by the provider, which reported a content filter or a reason gannet does not recognise.", error.Message);
         Assert.Single(client.Calls);
+        Assert.Equal((30, 4), (error.InputTokens, error.OutputTokens));
     }
 
     [Fact]
@@ -257,5 +268,115 @@ public class StructuredCallTests
         var client = Answers("""{"findings":["a"]}""");
 
         await Assert.ThrowsAnyAsync<OperationCanceledException>(() => StructuredCall.GetAsync<FindingsResult>(client, Prompt, "extract", cts.Token));
+    }
+
+    [Fact]
+    public async Task A_cut_off_answer_reports_the_tokens_spent()
+    {
+        var client = new ScriptedChatClient((_, _) => ScriptedChatClient.Text("""{"findings":["a""", 100, 20, ChatFinishReason.Length));
+
+        var error = await Assert.ThrowsAsync<ModelOutputException>(() => StructuredCall.GetAsync<FindingsResult>(client, Prompt, "extract", CancellationToken.None));
+
+        Assert.Equal((100, 20), (error.InputTokens, error.OutputTokens));
+    }
+
+    [Fact]
+    public async Task A_failed_repair_reports_the_tokens_of_both_attempts()
+    {
+        var answers = new Queue<ChatResponse>([ScriptedChatClient.Text("nope", 100, 20), ScriptedChatClient.Text("still nope", 50, 7)]);
+        var client = new ScriptedChatClient((_, _) => answers.Dequeue());
+
+        var error = await Assert.ThrowsAsync<ModelOutputException>(() => StructuredCall.GetAsync<FindingsResult>(client, Prompt, "extract", CancellationToken.None));
+
+        Assert.Equal((150, 27), (error.InputTokens, error.OutputTokens));
+    }
+
+    [Fact]
+    public async Task A_cut_off_repair_answer_reports_the_tokens_of_both_attempts()
+    {
+        var answers = new Queue<ChatResponse>([ScriptedChatClient.Text("nope", 100, 20), ScriptedChatClient.Text("""{"findings":["a""", 50, 7, ChatFinishReason.Length)]);
+        var client = new ScriptedChatClient((_, _) => answers.Dequeue());
+
+        var error = await Assert.ThrowsAsync<ModelOutputException>(() => StructuredCall.GetAsync<FindingsResult>(client, Prompt, "extract", CancellationToken.None));
+
+        Assert.Equal((150, 27), (error.InputTokens, error.OutputTokens));
+    }
+
+    [Fact]
+    public async Task A_service_error_from_the_model_passes_through_untouched()
+    {
+        var thrown = new RateLimitedException("model", TimeSpan.FromSeconds(3), "The model is rate limited.");
+        var client = new ScriptedChatClient((_, _) => throw thrown);
+
+        var caught = await Assert.ThrowsAsync<RateLimitedException>(() => StructuredCall.GetAsync<FindingsResult>(client, Prompt, "extract", CancellationToken.None));
+
+        Assert.Same(thrown, caught);
+    }
+
+    [Fact]
+    public async Task A_service_error_from_the_repair_call_passes_through_untouched()
+    {
+        var thrown = new QuotaExhaustedException("model", "The model's quota is used up.");
+        var calls = 0;
+        var client = new ScriptedChatClient((_, _) => ++calls == 1 ? ScriptedChatClient.Text("nope") : throw thrown);
+
+        var caught = await Assert.ThrowsAsync<QuotaExhaustedException>(() => StructuredCall.GetAsync<FindingsResult>(client, Prompt, "extract", CancellationToken.None));
+
+        Assert.Same(thrown, caught);
+    }
+
+    [Fact]
+    public async Task Cancellation_during_the_model_call_passes_through()
+    {
+        using var cts = new CancellationTokenSource();
+        var client = new ScriptedChatClient(async (_, _, ct) =>
+        {
+            await cts.CancelAsync();
+            ct.ThrowIfCancellationRequested();
+            return ScriptedChatClient.Text("""{"findings":["a"]}""");
+        });
+
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => StructuredCall.GetAsync<FindingsResult>(client, Prompt, "extract", cts.Token));
+        Assert.Single(client.Calls);
+    }
+
+    [Fact]
+    public async Task Cancellation_during_the_repair_call_passes_through()
+    {
+        using var cts = new CancellationTokenSource();
+        var calls = 0;
+        var client = new ScriptedChatClient(async (_, _, ct) =>
+        {
+            if (++calls == 1)
+            {
+                return ScriptedChatClient.Text("nope");
+            }
+
+            await cts.CancelAsync();
+            ct.ThrowIfCancellationRequested();
+            return ScriptedChatClient.Text("""{"findings":["a"]}""");
+        });
+
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => StructuredCall.GetAsync<FindingsResult>(client, Prompt, "extract", cts.Token));
+        Assert.Equal(2, client.Calls.Count);
+    }
+
+    [Fact]
+    public async Task A_long_parser_error_is_capped_at_300_characters_in_the_repair_message()
+    {
+        var bad = $$"""{"{{LongName}}":"x"}""";
+        var parserMessage = Assert.Throws<JsonException>(() => JsonSerializer.Deserialize<LongNamed>(bad, GannetJson.Options)).Message;
+        Assert.True(parserMessage.Length > 300, "the test needs a parser message longer than the cap");
+        var client = Answers(bad, $$"""{"{{LongName}}":1}""");
+
+        var result = await StructuredCall.GetAsync<LongNamed>(client, PlanPrompt, "plan", CancellationToken.None);
+
+        Assert.Equal(1, result.Value.Value);
+        var repair = client.Calls[1][^1].Text;
+        const string Before = "That reply was not valid JSON for the requested shape (";
+        const string After = "). Reply with the JSON object only.";
+        Assert.StartsWith(Before, repair, StringComparison.Ordinal);
+        Assert.EndsWith(After, repair, StringComparison.Ordinal);
+        Assert.Equal(300, repair.Length - Before.Length - After.Length);
     }
 }

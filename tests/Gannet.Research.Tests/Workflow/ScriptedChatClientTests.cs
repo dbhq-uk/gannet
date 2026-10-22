@@ -32,15 +32,26 @@ public class ScriptedChatClientTests
     }
 
     [Fact]
-    public async Task A_strict_client_refuses_a_prompt_with_no_known_role()
+    public async Task A_client_refuses_a_prompt_with_no_known_role_unless_told_otherwise()
     {
-        var client = new ScriptedChatClient((_, _) => ScriptedChatClient.Text("x")) { RequireKnownRole = true };
+        var client = new ScriptedChatClient((_, _) => ScriptedChatClient.Text("x"));
+        Assert.True(client.RequireKnownRole);
 
         await Assert.ThrowsAsync<InvalidOperationException>(() => client.GetResponseAsync([new ChatMessage(ChatRole.User, "hi")]));
         Assert.Empty(client.Calls);
 
         var ok = await client.GetResponseAsync([new ChatMessage(ChatRole.System, "You are gannet's writer."), new ChatMessage(ChatRole.User, "hi")]);
         Assert.Equal("x", ok.Text);
+    }
+
+    [Fact]
+    public async Task A_client_set_to_accept_any_prompt_answers_a_bare_one()
+    {
+        var client = new ScriptedChatClient((_, _) => ScriptedChatClient.Text("x")) { RequireKnownRole = false };
+
+        var response = await client.GetResponseAsync([new ChatMessage(ChatRole.User, "hi")]);
+
+        Assert.Equal("x", response.Text);
     }
 
     [Fact]
@@ -51,7 +62,8 @@ public class ScriptedChatClientTests
         {
             await gate.Task;
             return ScriptedChatClient.Text("late");
-        });
+        })
+        { RequireKnownRole = false };
 
         var pending = client.GetResponseAsync([new ChatMessage(ChatRole.User, "hi")]);
         Assert.False(pending.IsCompleted);
@@ -68,7 +80,7 @@ public class ScriptedChatClientTests
         Assert.Equal(ChatFinishReason.Stop, response.FinishReason);
         Assert.Equal(ChatFinishReason.Length, ScriptedChatClient.Text("a", finishReason: ChatFinishReason.Length).FinishReason);
 
-        var client = new ScriptedChatClient((_, _) => response);
+        var client = new ScriptedChatClient((_, _) => response) { RequireKnownRole = false };
         var updates = new List<ChatResponseUpdate>();
         await foreach (var update in client.GetStreamingResponseAsync([new ChatMessage(ChatRole.User, "hi")]))
         {

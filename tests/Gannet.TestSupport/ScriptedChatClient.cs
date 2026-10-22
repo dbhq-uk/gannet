@@ -27,9 +27,9 @@ public sealed partial class ScriptedChatClient : IChatClient
     /// <summary>
     /// When true, a call whose prompt names no known role throws instead of reaching the script. A prompt wording
     /// change that stops <see cref="RoleOf"/> matching then fails the test at once, instead of the script quietly
-    /// taking its "unknown" branch. Off by default, so a test that uses its own prompt text still works.
+    /// taking its "unknown" branch. On by default; a test that deliberately uses a bare prompt sets it to false.
     /// </summary>
-    public bool RequireKnownRole { get; init; }
+    public bool RequireKnownRole { get; init; } = true;
 
     /// <summary>Every call's messages, in order. Read it after the run, not while calls are in flight.</summary>
     public List<IReadOnlyList<ChatMessage>> Calls { get; } = [];
