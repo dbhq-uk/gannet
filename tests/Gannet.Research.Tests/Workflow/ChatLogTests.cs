@@ -27,6 +27,23 @@ public class ChatLogTests
     }
 
     [Fact]
+    public async Task A_reply_twin_is_live_first_then_saved_redacted_under_one_id()
+    {
+        var (chat, events) = Make(ChatLane.Search, "search-0", "Search");
+
+        await chat.ReplyWithResultTextAsync("The page says SECRET.", "Search finished.");
+
+        var live = Assert.IsType<ChatEntryLive>(events[0]);
+        var saved = Assert.IsType<ChatEntry>(events[1]);
+        Assert.Equal(live.EntryId, saved.EntryId);
+        Assert.Equal(ChatEntryKind.Reply, live.Kind);
+        Assert.Equal(ChatEntryKind.Reply, saved.Kind);
+        Assert.Equal("Search finished.", saved.Text);
+        await Assert.ThrowsAsync<ArgumentException>(async () => await chat.ReplyWithResultTextAsync("same", "same"));
+        await Assert.ThrowsAsync<ArgumentException>(async () => await chat.ReplyWithResultTextAsync("page text", " "));
+    }
+
+    [Fact]
     public void The_standard_redaction_phrase_is_page_text_not_kept()
     {
         Assert.Equal("(page text not kept)", ChatLog.NotKept);

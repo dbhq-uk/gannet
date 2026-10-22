@@ -44,7 +44,11 @@ public sealed class SearchAgentExecutor(RunContext run) : Executor<ResearchState
         var client = new ChatClientBuilder(usage)
             .UseFunctionInvocation(configure: loop =>
             {
-                loop.MaximumIterationsPerRequest = run.Budget.MaxSearches + run.Budget.MaxPages + ExtraIterations;
+                loop.MaximumIterationsPerRequest = session.SearchesLeft + session.PagesLeft + ExtraIterations;
+
+                // A call with malformed arguments is answered with an error the model can read. The default of three in a
+                // row would rethrow and lose the step's sources, so the iteration cap is made the only stop.
+                loop.MaximumConsecutiveErrorsPerRequest = loop.MaximumIterationsPerRequest;
                 loop.AllowConcurrentInvocation = true;
             })
             .Build();
@@ -59,25 +63,35 @@ public sealed class SearchAgentExecutor(RunContext run) : Executor<ResearchState
             ]);
 
         var response = await agent.RunAsync(prompt.User, cancellationToken: cancellationToken);
-        if (response.Text.Length > 0)
+        var after = session.ApplyTo(state);
+        var finished = $"Search finished: {run.Budget.MaxSearches - session.SearchesLeft} searches run, {after.PagesRead - state.PagesRead} pages read.";
+
+        // The final reply can quote a page, so it goes out live only; the saved chat gets gannet's own summary. A reply cut
+        // off at the output limit (with no tool call left unanswered) is not used at all: the sources are what the step is for.
+        var finish = usage.LastFinishReason;
+        if (response.Text.Length > 0 && finish != ChatFinishReason.Length)
         {
-            await chat.ReplyAsync(response.Text);
+            await chat.ReplyWithResultTextAsync(response.Text, finished);
+        }
+        else
+        {
+            await chat.ReplyAsync(finished);
         }
 
         // Tokens are counted per call, as each call completes, so the exception's totals are the same tokens and the
         // run does not add them again.
         var spent = usage.Totals;
-        if (usage.LastFinishReason == ChatFinishReason.Length)
+        if (finish == ChatFinishReason.Length && usage.LastHadToolCalls)
         {
-            throw new ModelOutputException("search", "The search step's model answer was cut off at its output limit.", spent.InputTokens, spent.OutputTokens);
+            throw new ModelOutputException("search", "The search step's model answer was cut off at its output limit, in the middle of a tool call.", spent.InputTokens, spent.OutputTokens);
         }
 
-        if (usage.LastFinishReason == ChatFinishReason.ContentFilter)
+        if (finish == ChatFinishReason.ContentFilter)
         {
             throw new ModelOutputException("search", "The search step's model answer was stopped by the provider, which reported a content filter or a reason gannet does not recognise.", spent.InputTokens, spent.OutputTokens);
         }
 
-        return session.ApplyTo(state) with
+        return after with
         {
             PendingQueries = [],
             SearchAgain = false,

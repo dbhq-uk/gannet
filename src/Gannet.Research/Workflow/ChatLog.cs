@@ -38,6 +38,9 @@ public sealed class ChatLog(Func<RunEvent, ValueTask> emit, ChatLane lane, strin
     /// <summary>A tool result holding page text or snippets: the full text live, the redacted copy saved. The redacted copy is required and must differ from the full text.</summary>
     public ValueTask ToolResultWithResultTextAsync(string full, string redacted) => TwinAsync(ChatEntryKind.ToolResult, full, redacted);
 
+    /// <summary>A reply that may quote page text: the full text live, the redacted copy saved. The redacted copy is required and must differ from the full text.</summary>
+    public ValueTask ReplyWithResultTextAsync(string full, string redacted) => TwinAsync(ChatEntryKind.Reply, full, redacted);
+
     private ValueTask SavedAsync(ChatEntryKind kind, string text) => emit(new ChatEntry(NextId(), lane, chat, title, kind, text));
 
     private async ValueTask TwinAsync(ChatEntryKind kind, string full, string redacted)

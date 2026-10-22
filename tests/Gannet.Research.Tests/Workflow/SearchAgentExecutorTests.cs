@@ -51,7 +51,9 @@ public class SearchAgentExecutorTests
         Assert.Contains(saved, c => c.Kind == ChatEntryKind.ToolCall && c.Text == "read_page(S1)");
         Assert.Contains(saved, c => c.Kind == ChatEntryKind.Instructions);
         Assert.Contains(saved, c => c.Kind == ChatEntryKind.Input);
-        Assert.Contains(saved, c => c.Kind == ChatEntryKind.Reply && c.Text == "Found how gannets dive.");
+        Assert.Contains(saved, c => c.Kind == ChatEntryKind.Reply && c.Text == "Search finished: 1 searches run, 2 pages read.");
+        Assert.DoesNotContain(saved, c => c.Text.Contains("Found how gannets dive.", StringComparison.Ordinal));
+        Assert.Contains(events.OfType<ChatEntryLive>(), c => c.Kind == ChatEntryKind.Reply && c.Text == "Found how gannets dive.");
         Assert.DoesNotContain(saved, c => c.Text.Contains("Snippet for", StringComparison.Ordinal) || c.Text.Contains("Text of https://", StringComparison.Ordinal));
         Assert.Contains(events.OfType<ChatEntryLive>(), c => c.Text.Contains("Snippet for", StringComparison.Ordinal));
         Assert.Contains(events.OfType<ChatEntryLive>(), c => c.Text.Contains("Text of https://", StringComparison.Ordinal));
@@ -208,6 +210,180 @@ public class SearchAgentExecutorTests
     }
 
     [Fact]
+    public async Task The_saved_read_page_call_holds_at_most_forty_characters_of_the_models_text()
+    {
+        using var h = new Harness(ResearchMode.Agent);
+        var chat = new ChatLog(h.Recording(), ChatLane.Search, "search-0", "Search");
+        using var tools = new SearchTools(h.Session(), chat);
+
+        await tools.ReadPageAsync(new string('a', 100), CancellationToken.None);
+
+        var call = Assert.Single(h.AllEvents.OfType<ChatEntry>(), c => c.Kind == ChatEntryKind.ToolCall);
+        Assert.Equal($"read_page({new string('a', 40)})", call.Text);
+    }
+
+    [Fact]
+    public async Task Reads_past_the_concurrency_limit_wait_in_the_queue()
+    {
+        using var h = new Harness(ResearchMode.Agent);
+        var reader = new GatedReader();
+        using var tools = new SearchTools(h.Session(context: h.ContextWith(reader, 2)), concurrency: 2);
+        await tools.SearchAsync("gannet diving", "r", CancellationToken.None);
+        await tools.SearchAsync("gannet colonies", "r", CancellationToken.None);
+
+        var reads = new[] { "S1", "S2", "S3" }.Select(id => tools.ReadPageAsync(id, CancellationToken.None)).ToArray();
+        await WaitUntilAsync(() => reader.Peak == 2 && tools.Queued == 1);
+
+        Assert.Equal(2, reader.Peak);
+        Assert.Equal(1, tools.Queued);
+        reader.Release();
+        await Task.WhenAll(reads);
+        Assert.Equal(2, reader.Peak);
+        Assert.Equal(0, tools.Queued);
+        Assert.Equal(3, reader.Reads);
+    }
+
+    private static async Task WaitUntilAsync(Func<bool> condition)
+    {
+        using var limit = new CancellationTokenSource(TimeSpan.FromSeconds(60));
+        while (!condition())
+        {
+            await Task.Delay(1, limit.Token);
+        }
+    }
+
+    [Fact]
+    public async Task Malformed_tool_arguments_do_not_end_the_step_or_lose_the_sources()
+    {
+        using var h = new Harness(ResearchMode.Agent);
+        h.Overrides["searcher"] = messages => ScriptedChatClient.FunctionResults(messages) == 0
+            ? Calls(Search("gannet diving"))
+            : Calls(("read_page", new Dictionary<string, object?>()));
+        var planned = await PlannedAsync(h);
+
+        var (state, events) = await h.RunStepAsync(new SearchAgentExecutor(h.Context), planned);
+
+        Assert.Equal(["S1", "S2"], state.Sources.Select(s => s.Id.ToString()));
+        Assert.Equal(["gannet diving"], state.SearchesRun);
+        Harness.AssertNoSentinelSaved(events, state);
+    }
+
+    [Fact]
+    public async Task A_final_reply_that_quotes_a_page_is_sent_live_and_never_saved()
+    {
+        using var h = new Harness(ResearchMode.Agent);
+        h.Overrides["searcher"] = messages => ScriptedChatClient.FunctionResults(messages) switch
+        {
+            0 => Calls(Search("gannet diving")),
+            1 => Calls(Read("S1")),
+            _ => ScriptedChatClient.Text($"The page says {ScriptedResearch.PageSentinel} and more."),
+        };
+        var planned = await PlannedAsync(h);
+
+        var (state, events) = await h.RunStepAsync(new SearchAgentExecutor(h.Context), planned);
+
+        var saved = events.OfType<ChatEntry>().Where(c => c.Kind == ChatEntryKind.Reply).ToList();
+        Assert.Equal("Search finished: 1 searches run, 1 pages read.", Assert.Single(saved).Text);
+        var live = Assert.Single(events.OfType<ChatEntryLive>(), c => c.Kind == ChatEntryKind.Reply);
+        Assert.Contains(ScriptedResearch.PageSentinel, live.Text, StringComparison.Ordinal);
+        Assert.Equal(live.EntryId, saved[0].EntryId);
+        Harness.AssertNoSentinelSaved(events, state);
+    }
+
+    [Fact]
+    public async Task Hundreds_of_calls_in_one_response_are_bounded_in_what_is_saved_and_sent_back()
+    {
+        using var h = new Harness(ResearchMode.Agent);
+        var context = h.ContextWith(new LargePageReader(), 4);
+        h.Overrides["searcher"] = messages => ScriptedChatClient.FunctionResults(messages) switch
+        {
+            0 => Calls(Search("gannet diving")),
+            1 => Calls([.. Enumerable.Range(0, 200).Select(_ => Read("S1"))]),
+            _ => ScriptedChatClient.Text("Done."),
+        };
+        var planned = await PlannedAsync(h);
+
+        var (state, events) = await h.RunStepAsync(new SearchAgentExecutor(context), planned);
+
+        // Allowed calls: 2 x (3 searches + 6 pages) = 18. One is the search, so 17 reads are answered. Each of those is
+        // saved as a call and a result (34), plus the search's call and result (2), plus "No tool calls left" once.
+        var saved = events.OfType<ChatEntry>().Where(c => c.Kind is ChatEntryKind.ToolCall or ChatEntryKind.ToolResult).ToList();
+        Assert.Equal(37, saved.Count);
+        Assert.Single(saved, c => c.Text.StartsWith("No tool calls left", StringComparison.Ordinal));
+
+        var answers = h.Model.Calls[^1].SelectMany(m => m.Contents).OfType<FunctionResultContent>().Select(ResultText).ToList();
+        Assert.Equal(201, answers.Count);
+        Assert.Single(answers, a => a.Contains("characters kept for the report", StringComparison.Ordinal));
+        Assert.Equal(16, answers.Count(a => a.StartsWith("S1 was read above. Its start is in that result.", StringComparison.Ordinal)));
+        Assert.Equal(183, answers.Count(a => a.StartsWith("No tool calls left. Finish with a short summary of what you found.", StringComparison.Ordinal)));
+        Assert.True(answers.Sum(a => a.Length) < 20_000, "The results sent back to the model are not bounded.");
+        Assert.Equal(1, state.PagesRead);
+    }
+
+    [Fact]
+    public async Task A_page_already_shown_in_this_step_is_not_shown_again()
+    {
+        using var h = new Harness(ResearchMode.Agent);
+        using var tools = new SearchTools(h.Session());
+        await tools.SearchAsync("gannet diving", "r", CancellationToken.None);
+
+        var first = await tools.ReadPageAsync("S1", CancellationToken.None);
+        var second = await tools.ReadPageAsync("S1", CancellationToken.None);
+
+        Assert.Contains("characters kept for the report", first, StringComparison.Ordinal);
+        Assert.Equal("S1 was read above. Its start is in that result.", second);
+    }
+
+    [Fact]
+    public async Task A_failed_read_can_be_tried_again()
+    {
+        using var h = new Harness(ResearchMode.Agent);
+        var reader = new FailingOnceReader();
+        using var tools = new SearchTools(h.Session(context: h.ContextWith(reader, 2)));
+        await tools.SearchAsync("gannet diving", "r", CancellationToken.None);
+
+        var first = await tools.ReadPageAsync("S1", CancellationToken.None);
+        var second = await tools.ReadPageAsync("S1", CancellationToken.None);
+
+        Assert.StartsWith("Could not read S1", first, StringComparison.Ordinal);
+        Assert.Contains("characters kept for the report", second, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task A_final_answer_cut_off_without_tool_calls_ends_the_step_with_the_sources_kept()
+    {
+        using var h = new Harness(ResearchMode.Agent);
+        h.Overrides["searcher"] = messages => ScriptedChatClient.FunctionResults(messages) == 0
+            ? Calls(Search("gannet diving"))
+            : ScriptedChatClient.Text("a summary that was cut o", 21, 4, ChatFinishReason.Length);
+        var planned = await PlannedAsync(h);
+
+        var (state, events) = await h.RunStepAsync(new SearchAgentExecutor(h.Context), planned);
+
+        Assert.Equal(["S1", "S2"], state.Sources.Select(s => s.Id.ToString()));
+        Assert.Equal(2, events.OfType<ModelUsage>().Count(u => u.Step == "search"));
+        Assert.DoesNotContain(events.OfType<ChatEntryLive>(), c => c.Kind == ChatEntryKind.Reply);
+        Assert.Contains(events.OfType<ChatEntry>(), c => c.Kind == ChatEntryKind.Reply && c.Text.StartsWith("Search finished:", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public async Task An_answer_cut_off_in_the_middle_of_a_tool_call_is_a_typed_error()
+    {
+        using var h = new Harness(ResearchMode.Agent);
+        h.Overrides["searcher"] = _ =>
+        {
+            var response = Calls(Search("gannet diving"));
+            response.FinishReason = ChatFinishReason.Length;
+            return response;
+        };
+        var planned = await PlannedAsync(h);
+
+        var error = await Assert.ThrowsAsync<ModelOutputException>(() => h.RunStepAsync(new SearchAgentExecutor(h.Context), planned));
+
+        Assert.Equal("search", error.Step);
+    }
+
+    [Fact]
     public async Task Each_model_call_reports_its_own_usage()
     {
         using var h = new Harness(ResearchMode.Agent);
@@ -246,8 +422,11 @@ public class SearchAgentExecutorTests
 
         var (state, events) = await h.RunStepAsync(new SearchAgentExecutor(h.Context), planned);
 
-        // The cap is MaxSearches (3) + MaxPages (6) + 3 = 12 iterations.
-        Assert.InRange(searcherCalls, 1, 13);
+        // The cap is MaxSearches (3) + MaxPages (6) + 3 extra = 12 iterations of the tool loop. Each iteration is one model
+        // call, and the loop makes one more call after the last of them to get the model's answer to the last results,
+        // so the model is called exactly 13 times. A change in this number means the cap moved (or the framework counts
+        // differently): check which before changing it.
+        Assert.Equal(13, searcherCalls);
         Assert.Equal(3, state.SearchesRun.Count);
         Assert.Equal(["S1", "S2"], state.Sources.Select(s => s.Id.ToString()));
         Assert.Equal(searcherCalls, events.OfType<ModelUsage>().Count(u => u.Step == "search"));
@@ -293,13 +472,11 @@ public class SearchAgentExecutorTests
         Assert.StartsWith("No page reads left", answers[^1], StringComparison.Ordinal);
     }
 
-    [Theory]
-    [InlineData("Length")]
-    [InlineData("ContentFilter")]
-    public async Task A_cut_off_or_filtered_final_answer_is_a_typed_error_with_its_tokens_recorded(string reason)
+    [Fact]
+    public async Task A_filtered_final_answer_is_a_typed_error_with_its_tokens_recorded()
     {
         using var h = new Harness(ResearchMode.Agent);
-        var finish = reason == "Length" ? ChatFinishReason.Length : ChatFinishReason.ContentFilter;
+        var finish = ChatFinishReason.ContentFilter;
         h.Overrides["searcher"] = messages => ScriptedChatClient.FunctionResults(messages) == 0
             ? Calls(Search("gannet diving"))
             : ScriptedChatClient.Text("cut", 21, 4, finish);
@@ -388,6 +565,79 @@ public class SearchAgentExecutorTests
 
         var usage = Assert.Single(events.OfType<ModelUsage>());
         Assert.Equal((12L, 4L, 1), (usage.InputTokens, usage.OutputTokens, usage.Calls));
+    }
+
+    [Fact]
+    public async Task Usage_is_reported_even_when_a_stream_fails_part_way()
+    {
+        var events = new List<RunEvent>();
+        using var client = new UsageReportingChatClient(new FailingStreamClient(), "search", "scripted", e =>
+        {
+            events.Add(e);
+            return ValueTask.CompletedTask;
+        });
+
+        await Assert.ThrowsAsync<InvalidOperationException>(async () =>
+        {
+            await foreach (var update in client.GetStreamingResponseAsync([new ChatMessage(ChatRole.User, "x")]))
+            {
+                _ = update;
+            }
+        });
+
+        var usage = Assert.Single(events.OfType<ModelUsage>());
+        Assert.Equal((12L, 4L, 1), (usage.InputTokens, usage.OutputTokens, usage.Calls));
+    }
+
+    private sealed class FailingStreamClient : IChatClient
+    {
+        public Task<ChatResponse> GetResponseAsync(IEnumerable<ChatMessage> messages, ChatOptions? options = null, CancellationToken cancellationToken = default) =>
+            throw new NotSupportedException();
+
+        public async IAsyncEnumerable<ChatResponseUpdate> GetStreamingResponseAsync(IEnumerable<ChatMessage> messages, ChatOptions? options = null, [System.Runtime.CompilerServices.EnumeratorCancellation] CancellationToken cancellationToken = default)
+        {
+            await Task.Yield();
+            yield return new ChatResponseUpdate(ChatRole.Assistant, [new UsageContent(new UsageDetails { InputTokenCount = 12, OutputTokenCount = 4 })]);
+            throw new InvalidOperationException("The stream failed.");
+        }
+
+        public object? GetService(Type serviceType, object? serviceKey = null) => null;
+
+        public void Dispose()
+        {
+        }
+    }
+
+    private sealed class LargePageReader : IPageReader
+    {
+        public string Name => "large";
+
+        public string Type => "large";
+
+        public string DisplayName => "large";
+
+        public ServiceTerms Terms => new(true, "test");
+
+        public Task<PageContent> ReadAsync(Uri url, int maxCharacters, CancellationToken ct) =>
+            Task.FromResult(new PageContent(url, "Page", $"{ScriptedResearch.PageSentinel} " + new string('z', 8000), "large"));
+    }
+
+    private sealed class FailingOnceReader : IPageReader
+    {
+        private int calls;
+
+        public string Name => "flaky";
+
+        public string Type => "flaky";
+
+        public string DisplayName => "flaky";
+
+        public ServiceTerms Terms => new(true, "test");
+
+        public Task<PageContent> ReadAsync(Uri url, int maxCharacters, CancellationToken ct) =>
+            Interlocked.Increment(ref calls) == 1
+                ? throw new ServiceFailedException("flaky", "The page could not be read.")
+                : Task.FromResult(new PageContent(url, "Page", $"{ScriptedResearch.PageSentinel} Text of {url}.", "flaky"));
     }
 
     private sealed class GatedReader : IPageReader
