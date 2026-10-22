@@ -67,7 +67,8 @@ public sealed class SearchAgentExecutor(RunContext run) : Executor<ResearchState
         var finished = $"Search finished: {run.Budget.MaxSearches - session.SearchesLeft} searches run, {after.PagesRead - state.PagesRead} pages read.";
 
         // The final reply can quote a page, so it goes out live only; the saved chat gets gannet's own summary. A reply cut
-        // off at the output limit (with no tool call left unanswered) is not used at all: the sources are what the step is for.
+        // off at the output limit is not used at all, and a tool call cut off with it simply did not run: the step ends
+        // normally with the sources it has, because they are what the step is for.
         var finish = usage.LastFinishReason;
         if (response.Text.Length > 0 && finish != ChatFinishReason.Length)
         {
@@ -81,11 +82,6 @@ public sealed class SearchAgentExecutor(RunContext run) : Executor<ResearchState
         // Tokens are counted per call, as each call completes, so the exception's totals are the same tokens and the
         // run does not add them again.
         var spent = usage.Totals;
-        if (finish == ChatFinishReason.Length && usage.LastHadToolCalls)
-        {
-            throw new ModelOutputException("search", "The search step's model answer was cut off at its output limit, in the middle of a tool call.", spent.InputTokens, spent.OutputTokens);
-        }
-
         if (finish == ChatFinishReason.ContentFilter)
         {
             throw new ModelOutputException("search", "The search step's model answer was stopped by the provider, which reported a content filter or a reason gannet does not recognise.", spent.InputTokens, spent.OutputTokens);

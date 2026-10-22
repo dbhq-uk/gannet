@@ -367,7 +367,7 @@ public class SearchAgentExecutorTests
     }
 
     [Fact]
-    public async Task An_answer_cut_off_in_the_middle_of_a_tool_call_is_a_typed_error()
+    public async Task An_answer_cut_off_in_the_middle_of_a_tool_call_ends_the_step_with_the_sources_kept()
     {
         using var h = new Harness(ResearchMode.Agent);
         h.Overrides["searcher"] = _ =>
@@ -378,9 +378,11 @@ public class SearchAgentExecutorTests
         };
         var planned = await PlannedAsync(h);
 
-        var error = await Assert.ThrowsAsync<ModelOutputException>(() => h.RunStepAsync(new SearchAgentExecutor(h.Context), planned));
+        var (state, events) = await h.RunStepAsync(new SearchAgentExecutor(h.Context), planned);
 
-        Assert.Equal("search", error.Step);
+        Assert.Equal(["S1", "S2"], state.Sources.Select(s => s.Id.ToString()));
+        Assert.Contains(events.OfType<ChatEntry>(), c => c.Kind == ChatEntryKind.Reply && c.Text.StartsWith("Search finished:", StringComparison.Ordinal));
+        Assert.DoesNotContain(events.OfType<ChatEntryLive>(), c => c.Kind == ChatEntryKind.Reply);
     }
 
     [Fact]
