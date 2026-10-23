@@ -29,6 +29,44 @@ public class SearchAgentExecutorTests
     private static async Task<ResearchState> PlannedAsync(Harness h) =>
         (await h.RunStepAsync(new PlanExecutor(h.Context), h.Initial)).Output;
 
+    private static string Slug(string query) => query.Replace(' ', '-');
+
+    private static Func<string, IReadOnlyList<SearchHit>> SixHits => q =>
+        [.. Enumerable.Range(1, 6).Select(n => ScriptedResearch.Hit($"https://{Slug(q)}-{n}.example/page", $"{q} {n}"))];
+
+    // Searches once, then tries to read every source it found, then stops.
+    private static Func<IReadOnlyList<ChatMessage>, ChatResponse> ReadsEverything(string query, int firstId) => messages =>
+        ScriptedChatClient.FunctionResults(messages) switch
+        {
+            0 => Calls(Search(query)),
+            1 => Calls([.. Enumerable.Range(firstId, 6).Select(n => Read($"S{n}"))]),
+            _ => ScriptedChatClient.Text("Done."),
+        };
+
+    [Fact]
+    public async Task An_agent_round_reads_at_most_its_share_of_the_run_pages_and_the_next_round_still_has_some()
+    {
+        using var h = new Harness(ResearchMode.Agent, rounds: 1, search: SixHits);   // MaxPages 6, so a share of 3 a round
+        var context = SearchSessionTests.Rebuild(h.Context, budget: h.Context.Request.Budget with { ResultsPerSearch = 6 });
+        var planned = await PlannedAsync(h);
+
+        h.Overrides["searcher"] = ReadsEverything("first round", 1);
+        var (round0, events0) = await h.RunStepAsync(new SearchAgentExecutor(context), planned);
+
+        Assert.Equal(3, round0.PagesRead);
+        Assert.Equal(3, h.Reader.Calls);
+        var system = events0.OfType<ChatEntry>().Single(c => c.Lane == ChatLane.Search && c.Kind == ChatEntryKind.Instructions).Text;
+        Assert.Contains("read at most 3 pages in all", system, StringComparison.Ordinal);
+        var answers = h.Model.Calls[^1].SelectMany(m => m.Contents).OfType<FunctionResultContent>().Select(ResultText).ToList();
+        Assert.Equal(3, answers.Count(a => a.StartsWith("No page reads left", StringComparison.Ordinal)));
+
+        h.Overrides["searcher"] = ReadsEverything("second round", 7);
+        var (round1, _) = await h.RunStepAsync(new SearchAgentExecutor(context), round0 with { Round = 1, PendingQueries = [new PlannedQuery("second round", "p")] });
+
+        Assert.Equal(6, round1.PagesRead);
+        Assert.Equal(3, round1.Sources.Count(s => s.PageRead && s.Id.Number > 6));
+    }
+
     [Fact]
     public async Task The_agent_searches_and_reads_through_the_tools()
     {
@@ -305,17 +343,17 @@ public class SearchAgentExecutorTests
 
         var (state, events) = await h.RunStepAsync(new SearchAgentExecutor(context), planned);
 
-        // Allowed calls: 2 x (3 searches + 6 pages) = 18. One is the search, so 17 reads are answered. Each of those is
-        // saved as a call and a result (34), plus the search's call and result (2), plus "No tool calls left" once.
+        // Allowed calls: 2 x (3 searches + 3 pages, the round's share of 6) = 12. One is the search, so 11 reads are answered.
+        // Each of those is saved as a call and a result (22), plus the search's call and result (2), plus "No tool calls left" once.
         var saved = events.OfType<ChatEntry>().Where(c => c.Kind is ChatEntryKind.ToolCall or ChatEntryKind.ToolResult).ToList();
-        Assert.Equal(37, saved.Count);
+        Assert.Equal(25, saved.Count);
         Assert.Single(saved, c => c.Text.StartsWith("No tool calls left", StringComparison.Ordinal));
 
         var answers = h.Model.Calls[^1].SelectMany(m => m.Contents).OfType<FunctionResultContent>().Select(ResultText).ToList();
         Assert.Equal(201, answers.Count);
         Assert.Single(answers, a => a.Contains("characters kept for the report", StringComparison.Ordinal));
-        Assert.Equal(16, answers.Count(a => a.StartsWith("S1 was read above. Its start is in that result.", StringComparison.Ordinal)));
-        Assert.Equal(183, answers.Count(a => a.StartsWith("No tool calls left. Finish with a short summary of what you found.", StringComparison.Ordinal)));
+        Assert.Equal(10, answers.Count(a => a.StartsWith("S1 was read above. Its start is in that result.", StringComparison.Ordinal)));
+        Assert.Equal(189, answers.Count(a => a.StartsWith("No tool calls left. Finish with a short summary of what you found.", StringComparison.Ordinal)));
         Assert.True(answers.Sum(a => a.Length) < 20_000, "The results sent back to the model are not bounded.");
         Assert.Equal(1, state.PagesRead);
     }
@@ -424,11 +462,11 @@ public class SearchAgentExecutorTests
 
         var (state, events) = await h.RunStepAsync(new SearchAgentExecutor(h.Context), planned);
 
-        // The cap is MaxSearches (3) + MaxPages (6) + 3 extra = 12 iterations of the tool loop. Each iteration is one model
-        // call, and the loop makes one more call after the last of them to get the model's answer to the last results,
-        // so the model is called exactly 13 times. A change in this number means the cap moved (or the framework counts
+        // The cap is MaxSearches (3) + the round's page share (MaxPages 6 / (MaxRounds 1 + 1) = 3) + 3 extra = 9 iterations
+        // of the tool loop. Each iteration is one model call, and the loop makes one more call after the last of them to
+        // get the model's answer to the last results, so the model is called exactly 10 times. A change in this number means the cap moved (or the framework counts
         // differently): check which before changing it.
-        Assert.Equal(13, searcherCalls);
+        Assert.Equal(10, searcherCalls);
         Assert.Equal(3, state.SearchesRun.Count);
         Assert.Equal(["S1", "S2"], state.Sources.Select(s => s.Id.ToString()));
         Assert.Equal(searcherCalls, events.OfType<ModelUsage>().Count(u => u.Step == "search"));

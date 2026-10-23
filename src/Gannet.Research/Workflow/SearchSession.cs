@@ -43,6 +43,8 @@ public sealed class SearchSession
     private int nextNumber;
     private int searchesThisStep;
     private int pagesRead;
+    private int pagesAtStart;
+    private int? pageLimitThisStep;
 
     public SearchSession(RunContext run, ResearchState state, Func<RunEvent, ValueTask> emit)
     {
@@ -58,6 +60,7 @@ public sealed class SearchSession
         searchesRun = [.. state.SearchesRun];
         nextNumber = sources.Count == 0 ? 1 : sources.Max(s => s.Id.Number) + 1;
         pagesRead = state.PagesRead;
+        pagesAtStart = state.PagesRead;
     }
 
     public IReadOnlyList<Source> Sources
@@ -83,16 +86,42 @@ public sealed class SearchSession
         }
     }
 
-    /// <summary>Page reads the run may still attempt. The budget is per run, so it carries over from the state.</summary>
+    /// <summary>
+    /// Page reads this step may still attempt: what the run has left, and, when <see cref="LimitPagesThisStep"/> was called,
+    /// what is left of that limit. The budget is per run, so it carries over from the state.
+    /// </summary>
     public int PagesLeft
     {
         get
         {
             lock (gate)
             {
-                return Math.Max(0, run.Budget.MaxPages - pagesRead);
+                return PagesLeftLocked();
             }
         }
+    }
+
+    /// <summary>
+    /// The pages one round may read. Pages are per run, so each round gets an even share (MaxPages over the rounds the run
+    /// may have), at least one page while the run has any left, and never more than the run has left.
+    /// </summary>
+    public int RoundPageShare(int maxRounds) =>
+        Math.Min(PagesLeft, Math.Max(1, run.Budget.MaxPages / (Math.Max(0, maxRounds) + 1)));
+
+    /// <summary>Caps the pages this step may read, counted from now, so an agent cannot spend the whole run's pages in one round.</summary>
+    public void LimitPagesThisStep(int pages)
+    {
+        lock (gate)
+        {
+            pagesAtStart = pagesRead;
+            pageLimitThisStep = Math.Max(0, pages);
+        }
+    }
+
+    private int PagesLeftLocked()
+    {
+        var left = Math.Max(0, run.Budget.MaxPages - pagesRead);
+        return pageLimitThisStep is { } limit ? Math.Min(left, Math.Max(0, limit - (pagesRead - pagesAtStart))) : left;
     }
 
     /// <summary>The search snippet for a source, from memory; empty if there is none (it is not kept across a resume).</summary>
@@ -208,7 +237,7 @@ public sealed class SearchSession
                     var free = source.PageRead && freeTries.Add(id);
                     if (!free)
                     {
-                        if (pagesRead >= run.Budget.MaxPages)
+                        if (PagesLeftLocked() == 0)
                         {
                             throw new BudgetSpentException("pages");
                         }

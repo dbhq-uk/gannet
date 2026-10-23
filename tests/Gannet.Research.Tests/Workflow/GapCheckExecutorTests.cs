@@ -35,6 +35,13 @@ public class GapCheckExecutorTests
             followUpQueries = queries.Select(q => new { query = q, purpose = "p" }).ToArray(),
         }));
 
+    private static Func<IReadOnlyList<ChatMessage>, ChatResponse> Gaps(params string[] gaps) =>
+        _ => ScriptedChatClient.Text(System.Text.Json.JsonSerializer.Serialize(new
+        {
+            gaps,
+            followUpQueries = new[] { new { query = "gannet fresh", purpose = "p" } },
+        }));
+
     [Fact]
     public async Task Gaps_in_round_zero_loop_back_with_follow_up_searches()
     {
@@ -225,5 +232,70 @@ public class GapCheckExecutorTests
         Assert.Contains("- gannet diving", user, StringComparison.Ordinal);
         Assert.Contains("[S1] S1", user, StringComparison.Ordinal);
         Assert.Contains("Fact 2.", user, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task Gaps_are_one_line_of_at_most_300_characters_empty_ones_are_dropped_and_ten_are_kept()
+    {
+        using var h = new Harness(rounds: 1);
+        h.Overrides["gap checker"] = Gaps(["a\r\nb", "  ", new string('g', 400), .. Enumerable.Range(1, 12).Select(n => $"gap {n}")]);
+        var (_, events) = await h.RunStepAsync(new GapCheckExecutor(h.Context), Ready(h));
+
+        var gaps = events.OfType<GapChecked>().Single().Gaps;
+        Assert.Equal(10, gaps.Count);
+        Assert.Equal("a b", gaps[0]);
+        Assert.Equal(300, gaps[1].Length);
+        Assert.Equal("gap 1", gaps[2]);
+        Assert.All(gaps, g =>
+        {
+            Assert.DoesNotContain('\n', g);
+            Assert.DoesNotContain('\r', g);
+            Assert.InRange(g.Length, 1, 300);
+        });
+    }
+
+    [Fact]
+    public async Task A_follow_up_purpose_is_one_line_of_at_most_200_characters()
+    {
+        using var h = new Harness(rounds: 1);
+        h.Overrides["gap checker"] = _ => ScriptedChatClient.Text(System.Text.Json.JsonSerializer.Serialize(new
+        {
+            gaps = new[] { "g" },
+            followUpQueries = new[] { new { query = "gannet fresh", purpose = "Why\r\nnow " + new string('p', 400) } },
+        }));
+        var (state, _) = await h.RunStepAsync(new GapCheckExecutor(h.Context), Ready(h));
+
+        var purpose = Assert.Single(state.PendingQueries).Purpose;
+        Assert.Equal(200, purpose.Length);
+        Assert.StartsWith("Why now ", purpose, StringComparison.Ordinal);
+    }
+
+    [Theory]
+    [InlineData(0, "Only 0 usable sources were found; at least 2 are needed.")]
+    [InlineData(1, "Only 1 usable source was found; at least 2 are needed.")]
+    public async Task The_guard_says_source_or_sources_by_count(int usable, string expected)
+    {
+        using var h = new Harness(rounds: 0);
+        var error = await Assert.ThrowsAsync<ResearchGuardException>(() => h.RunStepAsync(new GapCheckExecutor(h.Context), Ready(h, usableSources: usable)));
+        Assert.Contains(expected, error.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task A_state_that_arrives_with_search_again_leaves_with_it_false_when_there_are_no_follow_ups()
+    {
+        using var h = new Harness(rounds: 1);
+        h.Overrides["gap checker"] = FollowUps();
+        var (state, _) = await h.RunStepAsync(new GapCheckExecutor(h.Context), Ready(h) with { SearchAgain = true });
+        Assert.False(state.SearchAgain);
+        Assert.Empty(state.PendingQueries);
+    }
+
+    [Fact]
+    public async Task Follow_ups_are_not_repeated_from_the_pending_queries()
+    {
+        using var h = new Harness(rounds: 1);
+        h.Overrides["gap checker"] = FollowUps("gannet  FRESH", "gannet other");
+        var (state, _) = await h.RunStepAsync(new GapCheckExecutor(h.Context), Ready(h) with { PendingQueries = [new PlannedQuery("gannet fresh", "p")] });
+        Assert.Equal(["gannet other"], state.PendingQueries.Select(q => q.Query));
     }
 }

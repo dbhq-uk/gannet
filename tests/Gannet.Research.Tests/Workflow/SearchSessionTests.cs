@@ -16,6 +16,40 @@ public class SearchSessionTests
         return (session, events);
     }
 
+    [Theory]
+    [InlineData(6, 0, 1, 3)]   // an even share: 6 pages over 2 rounds
+    [InlineData(6, 0, 2, 2)]   // 6 pages over 3 rounds
+    [InlineData(6, 5, 1, 1)]   // never more than the run has left
+    [InlineData(6, 6, 1, 0)]
+    [InlineData(0, 0, 1, 0)]   // no page budget gives no share
+    [InlineData(1, 0, 3, 1)]   // at least one page while the budget lasts
+    public void A_round_gets_an_even_share_of_the_page_budget(int maxPages, int pagesRead, int maxRounds, int expected)
+    {
+        using var h = new Harness(rounds: maxRounds);
+        var budget = h.Context.Request.Budget with { MaxPages = maxPages };
+        var (session, _) = Create(h, h.Initial with { PagesRead = pagesRead }, Rebuild(h.Context, budget: budget));
+        Assert.Equal(expected, session.RoundPageShare(maxRounds));
+    }
+
+    [Fact]
+    public async Task A_page_limit_for_the_step_stops_reads_and_shows_in_pages_left()
+    {
+        using var h = new Harness(search: _ => [.. Enumerable.Range(1, 5).Select(i => ScriptedResearch.Hit($"https://a.example/{i}", $"P{i}"))]);
+        var budget = h.Context.Request.Budget with { ResultsPerSearch = 5 };
+        var (session, _) = Create(h, h.Initial with { PagesRead = 1 }, Rebuild(h.Context, budget: budget));
+        session.LimitPagesThisStep(2);
+        await session.SearchAsync("q", null, CancellationToken.None);
+        Assert.Equal(2, session.PagesLeft);
+
+        await session.ReadAsync(new SourceId(1), CancellationToken.None);
+        await session.ReadAsync(new SourceId(2), CancellationToken.None);
+        var spent = await Assert.ThrowsAsync<BudgetSpentException>(() => session.ReadAsync(new SourceId(3), CancellationToken.None));
+
+        Assert.Equal("pages", spent.What);
+        Assert.Equal(0, session.PagesLeft);
+        Assert.Equal(3, session.ApplyTo(h.Initial).PagesRead);   // the run still has 3 left for other rounds
+    }
+
     [Fact]
     public async Task Sources_get_ids_in_order_and_duplicates_keep_their_first_id()
     {

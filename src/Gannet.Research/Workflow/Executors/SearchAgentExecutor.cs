@@ -26,6 +26,9 @@ public sealed class SearchAgentExecutor(RunContext run) : Executor<ResearchState
         var plan = state.Plan ?? throw new InvalidOperationException("The search step needs a plan.");
         var emit = run.EmitterFor(context, cancellationToken);
         var session = new SearchSession(run, state, emit);
+
+        // Pages are per run, so each round gets an even share. The session enforces it for the tools, and the prompt shows it.
+        session.LimitPagesThisStep(session.RoundPageShare(run.Budget.MaxRounds));
         var chat = new ChatLog(emit, ChatLane.Search, $"search-{state.Round}", state.Round == 0 ? "Search" : $"Search, round {state.Round}");
         using var tools = new SearchTools(session, chat, run.Concurrency);
 

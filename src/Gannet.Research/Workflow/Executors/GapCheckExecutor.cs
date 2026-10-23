@@ -44,6 +44,7 @@ public sealed class GapCheckExecutor(RunContext run) : Executor<ResearchState, R
 
             // Searches are budgeted per round (ResearchBudget), so a follow-up round may use the whole search budget again.
             var seen = state.SearchesRun
+                .Concat(state.PendingQueries.Select(q => q.Query))
                 .Select(s => ExecutorText.OneLine(s, PlanExecutor.MaxQueryCharacters))
                 .ToHashSet(StringComparer.OrdinalIgnoreCase);
             var followUps = result.Value.FollowUpQueries
@@ -69,7 +70,7 @@ public sealed class GapCheckExecutor(RunContext run) : Executor<ResearchState, R
         if (usable < 2)
         {
             throw new ResearchGuardException(ExecutorIds.GapCheck,
-                $"Only {usable} usable source(s) were found; at least 2 are needed. Try a broader question, another search service, or a lower minimum credibility.");
+                $"Only {usable} usable {(usable == 1 ? "source was" : "sources were")} found; at least 2 are needed. Try a broader question, another search service, or a lower minimum credibility.");
         }
 
         return state with { SearchAgain = false, PendingQueries = [], Usage = usage };

@@ -20,7 +20,7 @@ public sealed class FixedSearchExecutor(RunContext run) : Executor<ResearchState
         }
 
         // Pages are per run, so each round gets an even share, and at least one page while the budget lasts.
-        var quota = Math.Min(session.PagesLeft, Math.Max(1, run.Budget.MaxPages / (run.Budget.MaxRounds + 1)));
+        var quota = session.RoundPageShare(run.Budget.MaxRounds);
         var toRead = session.Sources.Where(s => !before.Contains(s.Id) && !s.PageRead).Take(quota).ToList();
         using var limit = new SemaphoreSlim(Math.Max(1, run.Concurrency));
         await Task.WhenAll(toRead.Select(async source =>
