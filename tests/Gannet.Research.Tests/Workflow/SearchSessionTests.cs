@@ -17,18 +17,23 @@ public class SearchSessionTests
     }
 
     [Theory]
-    [InlineData(6, 0, 1, 3)]   // an even share: 6 pages over 2 rounds
-    [InlineData(6, 0, 2, 2)]   // 6 pages over 3 rounds
-    [InlineData(6, 5, 1, 1)]   // never more than the run has left
-    [InlineData(6, 6, 1, 0)]
-    [InlineData(0, 0, 1, 0)]   // no page budget gives no share
-    [InlineData(1, 0, 3, 1)]   // at least one page while the budget lasts
-    public void A_round_gets_an_even_share_of_the_page_budget(int maxPages, int pagesRead, int maxRounds, int expected)
+    [InlineData(6, 0, 0, 1, 3)]   // the default: 6 pages over rounds 0 and 1 gives 3 ...
+    [InlineData(6, 3, 1, 1, 3)]   // ... and then 3
+    [InlineData(7, 0, 0, 1, 3)]   // 7 pages over 2 rounds gives 3 ...
+    [InlineData(7, 3, 1, 1, 4)]   // ... and then the rest, 4
+    [InlineData(6, 1, 1, 1, 5)]   // a round that read 1 of its 3 leaves the next round 5
+    [InlineData(6, 0, 0, 2, 2)]   // 6 pages over 3 rounds
+    [InlineData(6, 4, 2, 2, 2)]   // the last round takes what is left
+    [InlineData(6, 5, 0, 1, 1)]   // never more than the run has left
+    [InlineData(6, 6, 0, 1, 0)]
+    [InlineData(0, 0, 0, 1, 0)]   // no page budget gives no share
+    [InlineData(1, 0, 0, 3, 1)]   // at least one page while the budget lasts
+    public void A_round_gets_an_even_share_of_the_pages_left_so_unused_pages_roll_forward(int maxPages, int pagesRead, int round, int maxRounds, int expected)
     {
         using var h = new Harness(rounds: maxRounds);
         var budget = h.Context.Request.Budget with { MaxPages = maxPages };
-        var (session, _) = Create(h, h.Initial with { PagesRead = pagesRead }, Rebuild(h.Context, budget: budget));
-        Assert.Equal(expected, session.RoundPageShare(maxRounds));
+        var (session, _) = Create(h, h.Initial with { PagesRead = pagesRead, Round = round }, Rebuild(h.Context, budget: budget));
+        Assert.Equal(expected, session.RoundPageShare(round, maxRounds));
     }
 
     [Fact]

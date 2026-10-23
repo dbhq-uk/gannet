@@ -19,8 +19,8 @@ public sealed class FixedSearchExecutor(RunContext run) : Executor<ResearchState
             await session.SearchAsync(query.Query, query.Purpose, cancellationToken);
         }
 
-        // Pages are per run, so each round gets an even share, and at least one page while the budget lasts.
-        var quota = session.RoundPageShare(run.Budget.MaxRounds);
+        // Pages are per run: this round gets an even share of what is left, so unused pages roll forward.
+        var quota = session.RoundPageShare(state.Round, run.Budget.MaxRounds);
         var toRead = session.Sources.Where(s => !before.Contains(s.Id) && !s.PageRead).Take(quota).ToList();
         using var limit = new SemaphoreSlim(Math.Max(1, run.Concurrency));
         await Task.WhenAll(toRead.Select(async source =>

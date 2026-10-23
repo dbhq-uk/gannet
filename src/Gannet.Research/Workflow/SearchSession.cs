@@ -102,11 +102,16 @@ public sealed class SearchSession
     }
 
     /// <summary>
-    /// The pages one round may read. Pages are per run, so each round gets an even share (MaxPages over the rounds the run
-    /// may have), at least one page while the run has any left, and never more than the run has left.
+    /// The pages one round may read: an even share of what the run has left over the rounds still to run, this one
+    /// included. So pages a round does not use roll forward, and the last round takes the rest. At least one page while
+    /// the run has any left, and never more than it has left.
     /// </summary>
-    public int RoundPageShare(int maxRounds) =>
-        Math.Min(PagesLeft, Math.Max(1, run.Budget.MaxPages / (Math.Max(0, maxRounds) + 1)));
+    public int RoundPageShare(int round, int maxRounds)
+    {
+        var left = PagesLeft;
+        var roundsToGo = Math.Max(1, maxRounds - round + 1);
+        return Math.Min(left, Math.Max(1, left / roundsToGo));
+    }
 
     /// <summary>Caps the pages this step may read, counted from now, so an agent cannot spend the whole run's pages in one round.</summary>
     public void LimitPagesThisStep(int pages)
