@@ -542,11 +542,37 @@ public class RunStoreTests
         Assert.DoesNotContain(spy.Read, k => k.StartsWith("checkpoints/", StringComparison.Ordinal));
     }
 
+    [Fact]
+    public async Task A_damaged_run_file_does_not_make_every_later_list_rebuild()
+    {
+        var counting = new ReadSpy(blobs);
+        var store = new RunStore(counting, time);
+        var kept = Run("local", "Kept?", RunStatus.Completed, time.GetUtcNow());
+        await store.SaveAsync(kept, CancellationToken.None);
+        var damaged = RunIds.New();
+        await blobs.PutAsync($"runs/{damaged}/run.json", Encoding.UTF8.GetBytes("{ not json"), CancellationToken.None);
+
+        Assert.Equal([kept.Id], (await store.ListAsync("local", CancellationToken.None)).Select(s => s.Id));
+
+        counting.Read.Clear();
+        counting.Written.Clear();
+        Assert.Equal([kept.Id], (await store.ListAsync("local", CancellationToken.None)).Select(s => s.Id));
+
+        Assert.DoesNotContain(counting.Read, k => k.EndsWith("/run.json", StringComparison.Ordinal));
+        Assert.Empty(counting.Written);
+    }
+
     private sealed class ReadSpy(IBlobStore inner) : IBlobStore
     {
         public List<string> Read { get; } = [];
 
-        public Task PutAsync(string key, ReadOnlyMemory<byte> content, CancellationToken ct) => inner.PutAsync(key, content, ct);
+        public List<string> Written { get; } = [];
+
+        public Task PutAsync(string key, ReadOnlyMemory<byte> content, CancellationToken ct)
+        {
+            Written.Add(key);
+            return inner.PutAsync(key, content, ct);
+        }
 
         public Task<byte[]?> GetAsync(string key, CancellationToken ct)
         {

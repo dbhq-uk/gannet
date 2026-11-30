@@ -54,6 +54,14 @@ public class ProgressPrinterTests
     }
 
     [Fact]
+    public void Prints_the_resume_note_that_arrives_as_a_chat_note()
+    {
+        var text = Print(new ChatEntry("e1", ChatLane.Plan, "plan", "Planner", ChatEntryKind.Note, "The saved progress could not be restored, so the run started again."));
+
+        Assert.Equal("gannet: The saved progress could not be restored, so the run started again." + Environment.NewLine, text);
+    }
+
+    [Fact]
     public void Prints_search_failures_scores_citations_and_the_finish()
     {
         var text = Print(

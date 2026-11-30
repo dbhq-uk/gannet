@@ -85,6 +85,18 @@ public sealed class CliTests : IDisposable
     }
 
     [Fact]
+    public async Task Out_into_a_missing_folder_is_a_plain_message_and_a_failed_exit()
+    {
+        var file = Path.Combine(storage, "no-such-folder", "report.md");
+
+        var code = await App().RunAsync(["research", "How do gannets dive?", "--out", file]);
+
+        Assert.Equal(ExitCodes.Failed, code);
+        Assert.StartsWith("gannet: could not write the report to ", stderr.ToString().Split('\n').Last(l => l.StartsWith("gannet:", StringComparison.Ordinal)), StringComparison.Ordinal);
+        Assert.DoesNotContain("   at ", stderr.ToString(), StringComparison.Ordinal);
+    }
+
+    [Fact]
     public async Task Asking_again_mentions_the_earlier_run()
     {
         await App().RunAsync(["research", "How do gannets dive?"]);
