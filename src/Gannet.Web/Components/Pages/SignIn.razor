@@ -54,6 +54,6 @@
 
         var principal = Principals.For(entry.Name, Auth.IsAdmin(entry.Name), CookieAuthenticationDefaults.AuthenticationScheme);
         await HttpContext.SignInAsync(CookieAuthenticationDefaults.AuthenticationScheme, principal);
-        Navigation.NavigateTo(ReturnUrl is { Length: > 0 } r && r.StartsWith('/') && !r.StartsWith("//", StringComparison.Ordinal) ? r : "/");
+        Navigation.NavigateTo(ReturnUrls.Local(ReturnUrl));
     }
 }

@@ -1,7 +1,10 @@
+using System.Security.Claims;
 using Gannet.Core.Models;
 using Gannet.TestSupport;
+using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
+using Microsoft.AspNetCore.Routing;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -29,7 +32,20 @@ public sealed class GannetFactory(Dictionary<string, string?> settings) : WebApp
         builder.ConfigureTestServices(services =>
         {
             ScriptedServices.Register(services, World, new ModelCapabilities(8192, false));
+            services.AddSingleton<IStartupFilter>(new ProbeEndpoints());
         });
+    }
+
+    /// <summary>Throw-away routes under /api and /mcp, in tests only, so the sign-in rules for those prefixes can be tested before the real ones exist.</summary>
+    private sealed class ProbeEndpoints : IStartupFilter
+    {
+        public Action<IApplicationBuilder> Configure(Action<IApplicationBuilder> next) => app =>
+        {
+            next(app);
+            var routes = (IEndpointRouteBuilder)app.Properties["__EndpointRouteBuilder"]!;
+            routes.MapGet("/api/_probe", (ClaimsPrincipal user) => user.Identity?.Name);
+            routes.MapGet("/mcp/_probe", (ClaimsPrincipal user) => user.Identity?.Name);
+        };
     }
 
     protected override void Dispose(bool disposing)

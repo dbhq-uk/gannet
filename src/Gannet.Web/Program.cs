@@ -24,7 +24,7 @@ app.UseAuthentication();
 app.UseAuthorization();
 app.UseAntiforgery();
 
-app.MapHostingCheck();                 // /healthz (anonymous) and /ws-echo, until Task 44
+app.MapHostingCheck();                 // /healthz (anonymous)
 app.MapSignOut();
 
 if (endpoints.Ui)

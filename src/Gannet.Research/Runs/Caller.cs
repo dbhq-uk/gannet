@@ -10,9 +10,19 @@ public sealed record Caller(string Owner, bool IsAdmin)
 
 public static class CallerFactory
 {
-    /// <summary>The signed-in user as a Caller. No user (stdio MCP, the CLI) is the local admin.</summary>
-    public static Caller From(System.Security.Claims.ClaimsPrincipal? user) =>
-        user?.Identity is { IsAuthenticated: true, Name: { Length: > 0 } name }
+    /// <summary>
+    /// The signed-in user as a Caller. Only no user at all (stdio MCP, the CLI) is the local admin. A user who is
+    /// not authenticated is refused, never given the local admin's access.
+    /// </summary>
+    public static Caller From(System.Security.Claims.ClaimsPrincipal? user)
+    {
+        if (user is null)
+        {
+            return Caller.Local;
+        }
+
+        return user.Identity is { IsAuthenticated: true, Name: { Length: > 0 } name }
             ? new Caller(name, user.IsInRole("admin"))
-            : Caller.Local;
+            : throw new UnauthorizedAccessException("The request is not signed in.");
+    }
 }

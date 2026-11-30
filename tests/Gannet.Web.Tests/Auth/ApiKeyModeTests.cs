@@ -77,6 +77,60 @@ public sealed partial class ApiKeyModeTests : IDisposable
         Assert.Equal(HttpStatusCode.OK, (await client.GetAsync("/")).StatusCode);
     }
 
+    [Theory]
+    [InlineData("/api/_probe")]
+    [InlineData("/mcp/_probe")]
+    public async Task Api_and_mcp_without_a_key_are_401_never_a_redirect_and_with_a_key_are_200(string path)
+    {
+        var client = factory.CreateClient(new WebApplicationFactoryClientOptions { AllowAutoRedirect = false });
+        var anonymous = await client.GetAsync(path);
+        Assert.Equal(HttpStatusCode.Unauthorized, anonymous.StatusCode);
+        Assert.Null(anonymous.Headers.Location);
+
+        client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", "gnt_wrong");
+        Assert.Equal(HttpStatusCode.Unauthorized, (await client.GetAsync(path)).StatusCode);
+
+        client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", DanKey);
+        var ok = await client.GetAsync(path);
+        Assert.Equal(HttpStatusCode.OK, ok.StatusCode);
+        Assert.Equal("dan", await ok.Content.ReadAsStringAsync());
+    }
+
+    [Theory]
+    [InlineData("bearer")]
+    [InlineData("BEARER")]
+    public async Task The_bearer_scheme_name_is_case_insensitive(string scheme)
+    {
+        var client = factory.CreateClient(new WebApplicationFactoryClientOptions { AllowAutoRedirect = false });
+        client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue(scheme, DanKey);
+        Assert.Equal(HttpStatusCode.OK, (await client.GetAsync("/")).StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await client.GetAsync("/api/_probe")).StatusCode);
+    }
+
+    [Theory]
+    [InlineData("/runs/abc", "/runs/abc")]
+    [InlineData("/\\evil.example", "/")]
+    [InlineData("//evil.example", "/")]
+    [InlineData("https://evil.example", "/")]
+    public async Task Sign_in_only_returns_to_a_local_path(string returnUrl, string expected)
+    {
+        var client = factory.CreateClient(new WebApplicationFactoryClientOptions { AllowAutoRedirect = false });
+        var response = await PostSignInAsync(client, DanKey, returnUrl);
+        Assert.Equal(HttpStatusCode.Redirect, response.StatusCode);
+        Assert.Equal(new Uri("http://localhost" + expected).AbsoluteUri, response.Headers.Location!.AbsoluteUri);
+    }
+
+    [Fact]
+    public async Task The_cookie_is_http_only_and_same_site_lax_and_not_secure_on_plain_http()
+    {
+        var client = factory.CreateClient(new WebApplicationFactoryClientOptions { AllowAutoRedirect = false });
+        var response = await PostSignInAsync(client, DanKey);
+        var cookie = Assert.Single(response.Headers.GetValues("Set-Cookie"), c => c.StartsWith("gannet=", StringComparison.Ordinal));
+        Assert.Contains("samesite=lax", cookie, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("httponly", cookie, StringComparison.OrdinalIgnoreCase);
+        Assert.DoesNotContain("secure", cookie.Replace("samesite", "", StringComparison.OrdinalIgnoreCase), StringComparison.OrdinalIgnoreCase);
+    }
+
     [Fact]
     public async Task The_ui_sends_a_browser_to_sign_in_and_health_stays_open()
     {
@@ -149,7 +203,8 @@ public sealed partial class ApiKeyModeTests : IDisposable
         Assert.Equal(new Caller("dan", false), caller);
         Assert.Equal(new Caller("admin-person", true), CallerFactory.From(Principals.For("admin-person", true, "test")));
         Assert.Same(Caller.Local, CallerFactory.From(null));
-        Assert.Same(Caller.Local, CallerFactory.From(new ClaimsPrincipal(new ClaimsIdentity())));
+        Assert.Throws<UnauthorizedAccessException>(() => CallerFactory.From(new ClaimsPrincipal(new ClaimsIdentity())));
+        Assert.Throws<UnauthorizedAccessException>(() => CallerFactory.From(new ClaimsPrincipal(new ClaimsIdentity([new Claim(ClaimTypes.Name, "dan")]))));
     }
 
     [Fact]
@@ -160,9 +215,10 @@ public sealed partial class ApiKeyModeTests : IDisposable
         new AuthOptions { Mode = AuthMode.Oidc, Oidc = new OidcSettings { Authority = "https://id.example", ClientId = "gannet" } }.Validate();
     }
 
-    private static async Task<HttpResponseMessage> PostSignInAsync(HttpClient client, string key)
+    private static async Task<HttpResponseMessage> PostSignInAsync(HttpClient client, string key, string? returnUrl = null)
     {
-        var page = await client.GetAsync("/signin");
+        var url = returnUrl is null ? "/signin" : "/signin?ReturnUrl=" + Uri.EscapeDataString(returnUrl);
+        var page = await client.GetAsync(url);
         var html = await page.Content.ReadAsStringAsync();
         var cookies = page.Headers.TryGetValues("Set-Cookie", out var set) ? set.Select(s => s.Split(';')[0]) : [];
         var fields = new Dictionary<string, string> { ["Key"] = key };
@@ -171,7 +227,7 @@ public sealed partial class ApiKeyModeTests : IDisposable
             fields[input.Groups["name"].Value] = WebUtility.HtmlDecode(input.Groups["value"].Value);
         }
 
-        using var request = new HttpRequestMessage(HttpMethod.Post, "/signin") { Content = new FormUrlEncodedContent(fields) };
+        using var request = new HttpRequestMessage(HttpMethod.Post, url) { Content = new FormUrlEncodedContent(fields) };
         request.Headers.Add("Cookie", string.Join("; ", cookies));
         return await client.SendAsync(request);
     }

@@ -39,6 +39,7 @@ public static class GannetAuthentication
                     o.LoginPath = "/signin";
                     o.ExpireTimeSpan = TimeSpan.FromDays(30);
                     o.SlidingExpiration = true;
+                    ConfigureCookie(o);
                 });
                 break;
 
@@ -47,6 +48,7 @@ public static class GannetAuthentication
                     .AddCookie(CookieAuthenticationDefaults.AuthenticationScheme, o =>
                     {
                         o.Cookie.Name = "gannet";
+                        ConfigureCookie(o);
                         o.ForwardChallenge = OpenIdConnectDefaults.AuthenticationScheme;
                     })
                     .AddOpenIdConnect(o =>
@@ -56,13 +58,19 @@ public static class GannetAuthentication
                         o.ClientSecret = auth.Oidc.ClientSecret;
                         o.ResponseType = "code";
                         o.UsePkce = true;
+                        o.MapInboundClaims = false;
                         o.SignInScheme = CookieAuthenticationDefaults.AuthenticationScheme;
                         o.Scope.Add("email");
                         o.Scope.Add("profile");
                         o.Events.OnTokenValidated = context =>
                         {
-                            var principal = context.Principal!;
-                            var owner = principal.FindFirstValue("email") ?? principal.FindFirstValue("preferred_username") ?? principal.FindFirstValue("sub") ?? "unknown";
+                            var owner = OidcOwner.From(context.Principal!);
+                            if (owner is null)
+                            {
+                                context.Fail(OidcOwner.Missing);
+                                return Task.CompletedTask;
+                            }
+
                             context.Principal = Principals.For(owner, auth.IsAdmin(owner), CookieAuthenticationDefaults.AuthenticationScheme);
                             return Task.CompletedTask;
                         };
@@ -82,6 +90,16 @@ public static class GannetAuthentication
         return builder;
     }
 
+    private static void ConfigureCookie(CookieAuthenticationOptions o)
+    {
+        o.Cookie.HttpOnly = true;
+        o.Cookie.SameSite = SameSiteMode.Lax;
+
+        // SameAsRequest, not Always: Dan's copy is plain HTTP over Tailscale, and a Secure cookie would never come back.
+        // Behind HTTPS the cookie is Secure.
+        o.Cookie.SecurePolicy = CookieSecurePolicy.SameAsRequest;
+    }
+
     /// <summary>The Data Protection key folder: keys under the storage path, as the run store does.</summary>
     internal static string KeyDirectory(IConfiguration configuration)
     {
@@ -94,7 +112,7 @@ public static class GannetAuthentication
     private static string Select(HttpContext context, AuthOptions auth)
     {
         var machine = context.Request.Path.StartsWithSegments("/api") || context.Request.Path.StartsWithSegments("/mcp")
-            || context.Request.Headers.Authorization.ToString().StartsWith("Bearer ", StringComparison.Ordinal);
+            || context.Request.Headers.Authorization.ToString().StartsWith("Bearer ", StringComparison.OrdinalIgnoreCase);
         return auth.Mode switch
         {
             AuthMode.None => LocalScheme,
