@@ -21,7 +21,7 @@ public sealed class RunServiceTests : IAsyncDisposable
     // A failure test waits for a state, not for a time. The limit only ends a hung test, so it is generous.
     private static readonly TimeSpan Limit = TimeSpan.FromSeconds(120);
 
-    private readonly InMemoryBlobStore blobs = new();
+    private readonly FreezableBlobStore blobs = new(new InMemoryBlobStore());
     private readonly List<RunHost> hosts = [];
     private readonly List<Harness> harnesses = [];
 
@@ -44,8 +44,22 @@ public sealed class RunServiceTests : IAsyncDisposable
         return (service, host, h);
     }
 
-    private static ResearchRequest Request(string owner = "dan@dbhq.uk", string question = "How do gannets dive?") =>
-        new() { Question = question, Owner = owner, MainModel = "scripted", Search = "fake", Readers = ["builtin"], Budget = new ResearchBudget { MaxSearches = 3, ResultsPerSearch = 2, MaxPages = 6, MaxRounds = 0, MaxSections = 4 } };
+    private static ResearchRequest Request(string owner = "dan@dbhq.uk", string question = "How do gannets dive?", int rounds = 0) =>
+        new() { Question = question, Owner = owner, MainModel = "scripted", Search = "fake", Readers = ["builtin"], Budget = new ResearchBudget { MaxSearches = 3, ResultsPerSearch = 2, MaxPages = 6, MaxRounds = rounds, MaxSections = 4 } };
+
+    /// <summary>A blob store that can be told the process has died: while frozen, writes and deletes are silently lost.</summary>
+    private sealed class FreezableBlobStore(IBlobStore inner) : IBlobStore
+    {
+        public bool Frozen { get; set; }
+
+        public Task PutAsync(string key, ReadOnlyMemory<byte> content, CancellationToken ct) => Frozen ? Task.CompletedTask : inner.PutAsync(key, content, ct);
+
+        public Task<byte[]?> GetAsync(string key, CancellationToken ct) => inner.GetAsync(key, ct);
+
+        public Task<IReadOnlyList<string>> ListAsync(string prefix, CancellationToken ct) => inner.ListAsync(prefix, ct);
+
+        public Task DeleteAsync(string key, CancellationToken ct) => Frozen ? Task.CompletedTask : inner.DeleteAsync(key, ct);
+    }
 
     private static async Task<RunRecord> UntilAsync(RunService service, string id, Func<RunRecord, bool> done)
     {
@@ -282,6 +296,108 @@ public sealed class RunServiceTests : IAsyncDisposable
         h.Overrides.Remove("planner");
         Assert.True(await service.ResumeAsync(started.Id, Caller.Local, CancellationToken.None));
         await UntilAsync(service, started.Id, r => r.Status == RunStatus.Completed);
+    }
+
+    [Fact]
+    public async Task The_event_log_is_saved_during_the_run()
+    {
+        var gate = new TaskCompletionSource();
+        var (service, host, h) = Start(extractGate: gate);
+        await host.StartAsync(CancellationToken.None);
+        var started = await service.StartAsync(Request(), CancellationToken.None);
+        await h.World.ExtractStarted.Task.WaitAsync(Limit);
+        await service.FlushLogAsync(started.Id);
+
+        // The run is blocked in the extract step and has not finished, yet the earlier steps are already saved.
+        Assert.Equal(RunStatus.Running, (await service.GetAsync(started.Id, Caller.Local, CancellationToken.None))!.Status);
+        var saved = await SavedEventsAsync(started.Id);
+        Assert.Contains(saved, e => e is PlanReady);
+        Assert.Contains(saved, e => e is ModelUsage { Step: "plan" });
+        Assert.Contains(saved, e => e is SourceScored);
+        Assert.DoesNotContain(saved, e => e is ITransientEvent or RunFinished);
+
+        var log = await TextAsync($"runs/{started.Id}/events.jsonl");
+        Assert.DoesNotContain("section-delta", log, StringComparison.Ordinal);
+        Assert.DoesNotContain("chat-entry-live", log, StringComparison.Ordinal);
+        Assert.DoesNotContain(ScriptedResearch.PageSentinel, log, StringComparison.Ordinal);
+        Assert.DoesNotContain("Text of https://", log, StringComparison.Ordinal);
+        Assert.DoesNotContain("Snippet for", log, StringComparison.Ordinal);
+        gate.TrySetResult();
+        await UntilAsync(service, started.Id, r => r.Status == RunStatus.Completed);
+    }
+
+    [Fact]
+    public async Task A_run_killed_without_the_interrupt_path_resumes_with_its_whole_history()
+    {
+        var gate = new TaskCompletionSource();
+        var (firstService, firstHost, first) = Start(extractGate: gate);
+        await firstHost.StartAsync(CancellationToken.None);
+        var started = await firstService.StartAsync(Request(), CancellationToken.None);
+        await first.World.ExtractStarted.Task.WaitAsync(Limit);
+        await firstService.FlushLogAsync(started.Id);
+
+        // The process dies here: nothing it tries to save from now on reaches storage.
+        blobs.Frozen = true;
+        await firstHost.StopAsync(CancellationToken.None);
+        hosts.Remove(firstHost);
+        blobs.Frozen = false;
+
+        Assert.Equal(RunStatus.Running, (await firstService.GetAsync(started.Id, Caller.Local, CancellationToken.None))!.Status);
+        var before = await SavedEventsAsync(started.Id);
+        Assert.Contains(before, e => e is ModelUsage { Step: "plan" });
+        Assert.DoesNotContain(before, e => e is RunFinished);
+
+        var (secondService, secondHost, second) = Start();
+        await secondHost.StartAsync(CancellationToken.None);
+        var done = await UntilAsync(secondService, started.Id, r => r.Status == RunStatus.Completed);
+
+        Assert.Empty(second.Search.Queries);   // resumed from its checkpoint
+        var after = await SavedEventsAsync(started.Id);
+        Assert.Equal(2, after.Count(e => e is RunStarted));
+        Assert.Equal(1, after.Count(e => e is ModelUsage { Step: "plan" }));   // the pre-crash plan call is kept, not repeated
+        foreach (var e in before.OfType<ModelUsage>())
+        {
+            Assert.Contains(after, a => a == e);
+        }
+
+        var usage = after.OfType<ModelUsage>().ToList();
+        Assert.Equal(usage.Sum(u => u.Calls), done.Usage.Calls);
+        Assert.Equal(usage.Sum(u => u.InputTokens), done.Usage.InputTokens);
+        Assert.Equal(usage.Sum(u => u.OutputTokens), done.Usage.OutputTokens);
+        gate.TrySetResult();
+    }
+
+    [Fact]
+    public async Task A_resumed_run_that_was_still_queued_resumes_from_its_checkpoint_after_a_restart()
+    {
+        var (firstService, firstHost, first) = Start(maxConcurrent: 1);
+        first.Overrides["gap checker"] = _ => ScriptedChatClient.Text("not json");
+        await firstHost.StartAsync(CancellationToken.None);
+        var failedRun = await firstService.StartAsync(Request(rounds: 1), CancellationToken.None);
+        await UntilAsync(firstService, failedRun.Id, r => r.Status == RunStatus.Failed);
+        Assert.NotEmpty(await blobs.ListAsync($"checkpoints/{failedRun.Id}/", CancellationToken.None));
+
+        // Keep the only worker busy, then resume the failed run: it waits in the queue.
+        var gate = new TaskCompletionSource();
+        first.ExtractGate = gate;
+        first.Overrides.Remove("gap checker");
+        var busy = await firstService.StartAsync(Request(question: "Where do gannets nest?"), CancellationToken.None);
+        await UntilAsync(firstService, busy.Id, r => r.Status == RunStatus.Running);
+        Assert.True(await firstService.ResumeAsync(failedRun.Id, Caller.Local, CancellationToken.None));
+        Assert.Equal(RunStatus.Queued, (await firstService.GetAsync(failedRun.Id, Caller.Local, CancellationToken.None))!.Status);
+
+        await firstHost.StopAsync(CancellationToken.None);
+        hosts.Remove(firstHost);
+        Assert.Equal(RunStatus.Queued, (await firstService.GetAsync(failedRun.Id, Caller.Local, CancellationToken.None))!.Status);
+
+        var (secondService, secondHost, _) = Start(maxConcurrent: 2);
+        await secondHost.StartAsync(CancellationToken.None);
+        await UntilAsync(secondService, failedRun.Id, r => r.Status == RunStatus.Completed);
+
+        var events = await SavedEventsAsync(failedRun.Id);
+        Assert.Equal(1, events.Count(e => e is ModelUsage { Step: "plan" }));   // the plan step did not run again
+        Assert.Contains(events, e => e is RunStarted { Resumed: true });
+        gate.TrySetResult();
     }
 
     [Fact]

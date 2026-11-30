@@ -16,7 +16,13 @@ public sealed partial class RunService(IRunStore store, ResearchRunner runner, I
     private readonly Channel<(string Id, bool Resume)> queue = Channel.CreateUnbounded<(string, bool)>();
     private readonly ConcurrentDictionary<string, LiveRun> live = new(StringComparer.Ordinal);
 
+    /// <summary>How often a running run's event log is rewritten, besides at each new step.</summary>
+    internal static readonly TimeSpan LogSaveInterval = TimeSpan.FromSeconds(5);
+
     internal ChannelReader<(string Id, bool Resume)> Queue => queue.Reader;
+
+    /// <summary>Completes when every mid-run log save asked for so far is written. For tests.</summary>
+    internal Task FlushLogAsync(string id) => live.TryGetValue(id, out var running) && running.Saver is { } saver ? saver.FlushAsync() : Task.CompletedTask;
 
     public bool HasActiveRuns => !live.IsEmpty;
 
@@ -120,8 +126,9 @@ public sealed partial class RunService(IRunStore store, ResearchRunner runner, I
         await store.SaveAsync(record with { Status = RunStatus.Cancelled, FinishedAt = time.GetUtcNow(), Usage = UsageOf(events) }, CancellationToken.None);
         if (running is not null)
         {
-            running.Finish();
+            // Remove first: Finish releases anyone waiting on the run, and they must find no stale entry.
             live.TryRemove(new KeyValuePair<string, LiveRun>(id, running));
+            running.Finish();
         }
 
         return true;
@@ -130,9 +137,16 @@ public sealed partial class RunService(IRunStore store, ResearchRunner runner, I
     public async Task<bool> ResumeAsync(string id, Caller caller, CancellationToken ct)
     {
         var record = await GetAsync(id, caller, ct);
-        if (record is null || record.Status is not (RunStatus.Failed or RunStatus.Interrupted) || live.ContainsKey(id))
+        if (record is null || record.Status is not (RunStatus.Failed or RunStatus.Interrupted))
         {
             return false;
+        }
+
+        // The record reads Failed or Interrupted a moment before the run's worker lets go of it. Wait for that, so a
+        // resume straight after the status changes is not refused.
+        if (live.TryGetValue(id, out var finishing))
+        {
+            await finishing.Completion.WaitAsync(ct);
         }
 
         await store.SaveAsync(record with { Status = RunStatus.Queued, Error = null, FinishedAt = null }, ct);
@@ -192,6 +206,7 @@ public sealed partial class RunService(IRunStore store, ResearchRunner runner, I
                 running.Seed(await store.GetEventsAsync(id, CancellationToken.None));
             }
 
+            running.Saver = new EventLogSaver(store, running, time, LogSaveInterval, e => LogEventSaveFailed(log, id, e));
             record = record with { Status = RunStatus.Running, StartedAt = record.StartedAt ?? time.GetUtcNow(), FinishedAt = null, Error = null };
             await store.SaveAsync(record, CancellationToken.None);
             await RunToEndAsync(record, resume, running, cts, hostStopping);
@@ -199,8 +214,8 @@ public sealed partial class RunService(IRunStore store, ResearchRunner runner, I
         finally
         {
             // However the run ended, nobody may be left watching it, and the next Resume must find no stale entry.
-            running.Finish();
             live.TryRemove(new KeyValuePair<string, LiveRun>(id, running));
+            running.Finish();
         }
     }
 
@@ -208,7 +223,7 @@ public sealed partial class RunService(IRunStore store, ResearchRunner runner, I
     {
         try
         {
-            var outcome = await runner.RunAsync(record, resume, running.Publish, cts.Token);
+            var outcome = await runner.RunAsync(record, resume, e => { running.Publish(e); running.Saver?.OnEvent(e); }, cts.Token);
             var final = outcome.Final;
             running.Publish(new RunFinished(RunStatus.Completed, null) { At = time.GetUtcNow() });
             await SaveFinishedAsync(running, record with
@@ -250,6 +265,12 @@ public sealed partial class RunService(IRunStore store, ResearchRunner runner, I
     /// </summary>
     private async Task SaveFinishedAsync(LiveRun running, RunRecord record, bool deleteCheckpoints)
     {
+        // The last mid-run save must land before the final one, or it could overwrite it.
+        if (running.Saver is { } saver)
+        {
+            await saver.CloseAsync();
+        }
+
         var events = running.Snapshot();
         await store.SaveEventsAsync(record.Id, events, CancellationToken.None);
         if (deleteCheckpoints)
@@ -312,6 +333,9 @@ public sealed partial class RunService(IRunStore store, ResearchRunner runner, I
 
         return e;
     }
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Saving the event log of run {RunId} failed; the next save will try again")]
+    private static partial void LogEventSaveFailed(ILogger logger, string runId, Exception exception);
 
     [LoggerMessage(Level = LogLevel.Warning, Message = "Run {RunId} failed")]
     private static partial void LogRunFailed(ILogger logger, string runId, Exception exception);

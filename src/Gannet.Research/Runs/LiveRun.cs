@@ -30,6 +30,9 @@ internal sealed class LiveRun(string id)
     /// <summary>Completes when <see cref="Finish"/> has run: the run is saved and its watchers are told.</summary>
     public Task Completion => completed.Task;
 
+    /// <summary>Saves the log during the run. Set by the worker that starts it.</summary>
+    public EventLogSaver? Saver { get; set; }
+
     public ResearchPlan? LastPlan { get; private set; }
 
     /// <summary>The mode the run started in, from its RunStarted event.</summary>

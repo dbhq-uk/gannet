@@ -19,7 +19,7 @@ public sealed partial class RunHost(RunService service, IRunStore store, IOption
                 if (run.Status is RunStatus.Queued or RunStatus.Running or RunStatus.Interrupted)
                 {
                     LogRequeue(log, run.Id, run.Status);
-                    await service.EnqueueAsync(run.Id, resume: run.Status != RunStatus.Queued, stoppingToken);
+                    await service.EnqueueAsync(run.Id, resume: true, stoppingToken);
                 }
             }
         }
@@ -38,6 +38,12 @@ public sealed partial class RunHost(RunService service, IRunStore store, IOption
         {
             await foreach (var (id, resume) in service.Queue.ReadAllAsync(stoppingToken))
             {
+                if (stoppingToken.IsCancellationRequested)
+                {
+                    // Shutting down: leave the run Queued for the next process, rather than start it just to interrupt it.
+                    break;
+                }
+
                 try
                 {
                     await service.ExecuteAsync(id, resume, stoppingToken);
