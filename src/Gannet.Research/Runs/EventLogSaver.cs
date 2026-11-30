@@ -4,8 +4,9 @@ using Gannet.Core.Storage;
 namespace Gannet.Research.Runs;
 
 /// <summary>
-/// Rewrites a running run's saved event log as it goes, so a hard kill (out of memory, power loss) loses at most the
-/// last few events. It saves when a new step starts, and otherwise at most once per interval. Saves never overlap: a
+/// Rewrites a running run's saved event log as it goes, so a hard kill (out of memory, power loss) loses little. It
+/// saves when a new step starts, and otherwise at most once per interval. There is no trailing save, so a hard kill can
+/// lose the events of the last quiet spell, up to the interval (5 seconds). Saves never overlap: a
 /// request that arrives during a save is folded into one more save straight after it. The log is the same redacted,
 /// non-transient log the final save writes.
 /// </summary>

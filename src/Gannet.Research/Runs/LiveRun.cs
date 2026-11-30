@@ -94,11 +94,15 @@ internal sealed class LiveRun(string id)
         return true;
     }
 
+    /// <summary>
+    /// Fills the log with a resumed run's saved events. The earlier attempt's RunFinished is left out: a resumed log
+    /// holds one, the new run's, at its end.  Call it before the run is visible to watchers.
+    /// </summary>
     public void Seed(IEnumerable<RunEvent> history)
     {
         lock (gate)
         {
-            events.AddRange(history.Where(e => e is not ITransientEvent));
+            events.AddRange(history.Where(e => e is not (ITransientEvent or RunFinished)));
             LastPlan = events.OfType<PlanReady>().LastOrDefault()?.Plan ?? LastPlan;
         }
     }

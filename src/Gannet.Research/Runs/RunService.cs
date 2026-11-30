@@ -45,7 +45,14 @@ public sealed partial class RunService(IRunStore store, ResearchRunner runner, I
     /// <summary>Queues a run. A run already queued or running in this process is left alone, so no run is worked twice.</summary>
     internal async Task EnqueueAsync(string id, bool resume, CancellationToken ct)
     {
-        if (!live.TryAdd(id, new LiveRun(id)))
+        var running = new LiveRun(id);
+        if (resume)
+        {
+            // Seed before the run is visible, so a watcher that attaches while it waits in the queue gets its history.
+            running.Seed(await store.GetEventsAsync(id, CancellationToken.None));
+        }
+
+        if (!live.TryAdd(id, running))
         {
             return;
         }
@@ -201,11 +208,6 @@ public sealed partial class RunService(IRunStore store, ResearchRunner runner, I
 
         try
         {
-            if (resume)
-            {
-                running.Seed(await store.GetEventsAsync(id, CancellationToken.None));
-            }
-
             running.Saver = new EventLogSaver(store, running, time, LogSaveInterval, e => LogEventSaveFailed(log, id, e));
             record = record with { Status = RunStatus.Running, StartedAt = record.StartedAt ?? time.GetUtcNow(), FinishedAt = null, Error = null };
             await store.SaveAsync(record, CancellationToken.None);

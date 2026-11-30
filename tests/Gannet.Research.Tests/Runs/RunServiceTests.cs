@@ -401,6 +401,74 @@ public sealed class RunServiceTests : IAsyncDisposable
     }
 
     [Fact]
+    public async Task A_resumed_run_keeps_one_run_finished_event_the_new_one_at_the_end()
+    {
+        var (service, host, h) = Start();
+        h.Overrides["gap checker"] = _ => ScriptedChatClient.Text("not json");
+        await host.StartAsync(CancellationToken.None);
+        var started = await service.StartAsync(Request(rounds: 1), CancellationToken.None);
+        await UntilAsync(service, started.Id, r => r.Status == RunStatus.Failed);
+        Assert.Single(await SavedEventsAsync(started.Id), e => e is RunFinished { Status: RunStatus.Failed });
+
+        h.Overrides.Remove("gap checker");
+        Assert.True(await service.ResumeAsync(started.Id, Caller.Local, CancellationToken.None));
+        await UntilAsync(service, started.Id, r => r.Status == RunStatus.Completed);
+
+        var saved = await SavedEventsAsync(started.Id);
+        Assert.Single(saved, e => e is RunFinished);
+        Assert.IsType<RunFinished>(saved[^1]);
+        Assert.Equal(RunStatus.Completed, ((RunFinished)saved[^1]).Status);
+        Assert.Single(await service.WatchAsync(started.Id, Caller.Local, CancellationToken.None).ToListAsync(), e => e is RunFinished);
+    }
+
+    [Fact]
+    public async Task A_resumed_run_waiting_in_the_queue_gives_its_earlier_events_to_a_watcher()
+    {
+        var (service, host, first) = Start(maxConcurrent: 1);
+        first.Overrides["gap checker"] = _ => ScriptedChatClient.Text("not json");
+        await host.StartAsync(CancellationToken.None);
+        var failedRun = await service.StartAsync(Request(rounds: 1), CancellationToken.None);
+        await UntilAsync(service, failedRun.Id, r => r.Status == RunStatus.Failed);
+
+        var gate = new TaskCompletionSource();
+        first.ExtractGate = gate;
+        first.Overrides.Remove("gap checker");
+        var busy = await service.StartAsync(Request(question: "Where do gannets nest?"), CancellationToken.None);
+        await UntilAsync(service, busy.Id, r => r.Status == RunStatus.Running);
+        Assert.True(await service.ResumeAsync(failedRun.Id, Caller.Local, CancellationToken.None));
+
+        // The run is still queued. A watcher that joins now gets the events saved before, and not the old RunFinished.
+        var seen = new List<RunEvent>();
+        var gotPlan = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var watched = Task.Run(async () =>
+        {
+            await foreach (var e in service.WatchAsync(failedRun.Id, Caller.Local, CancellationToken.None))
+            {
+                lock (seen)
+                {
+                    seen.Add(e);
+                }
+
+                if (e is PlanReady)
+                {
+                    gotPlan.TrySetResult();
+                }
+            }
+        });
+        await gotPlan.Task.WaitAsync(Limit);
+        Assert.Equal(RunStatus.Queued, (await service.GetAsync(failedRun.Id, Caller.Local, CancellationToken.None))!.Status);
+        lock (seen)
+        {
+            Assert.DoesNotContain(seen, e => e is RunFinished);
+        }
+
+        gate.TrySetResult();
+        await watched.WaitAsync(Limit);
+        Assert.Single(seen, e => e is RunFinished);
+        Assert.IsType<RunFinished>(seen[^1]);
+    }
+
+    [Fact]
     public async Task A_failed_runs_usage_is_the_sum_of_its_model_usage_events()
     {
         var (service, host, h) = Start();
