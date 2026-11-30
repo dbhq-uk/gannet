@@ -169,7 +169,21 @@ public sealed class RunStore(IBlobStore blobs, TimeProvider time) : IRunStore
     {
         if (await TryReadIndexAsync(ct) is { } index)
         {
-            return index;
+            if (!await LostARunAsync(index, ct))
+            {
+                return index;
+            }
+
+            // Another process saved a run this index never saw. The run files are the truth: rebuild under the lock.
+            await indexLock.WaitAsync(ct);
+            try
+            {
+                return await RebuildLockedAsync(ct);
+            }
+            finally
+            {
+                indexLock.Release();
+            }
         }
 
         // The index is missing or damaged: rebuild it once, under the lock, and read what the rebuild wrote.
@@ -201,6 +215,22 @@ public sealed class RunStore(IBlobStore blobs, TimeProvider time) : IRunStore
         {
             return null;
         }
+    }
+
+    /// <summary>True when a run file exists whose ID the index lacks. Only lists keys; it reads no run files.</summary>
+    private async Task<bool> LostARunAsync(List<RunSummary> index, CancellationToken ct)
+    {
+        var known = index.Select(s => s.Id).ToHashSet(StringComparer.Ordinal);
+        foreach (var key in await blobs.ListAsync("runs/", ct))
+        {
+            var parts = key.Split('/');
+            if (parts.Length == 3 && parts[2] == "run.json" && RunIds.IsValid(parts[1]) && !known.Contains(parts[1]))
+            {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     private async Task<List<RunSummary>> RebuildLockedAsync(CancellationToken ct)

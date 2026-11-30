@@ -56,6 +56,9 @@ public sealed class RunsOptions
 
     /// <summary>How many model calls one run makes at once (extraction, writing). Raise it on big local machines.</summary>
     public int ModelConcurrency { get; set; } = 4;
+
+    /// <summary>Pick up runs left queued, running or interrupted by a previous process. The CLI turns this off.</summary>
+    public bool ResumeOnStart { get; set; } = true;
 }
 
 public sealed class StorageOptions

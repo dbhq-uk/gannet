@@ -37,12 +37,16 @@ public sealed class LocalDiskBlobStore(string root) : IBlobStore
     public Task<IReadOnlyList<string>> ListAsync(string prefix, CancellationToken ct)
     {
         BlobKeys.ValidatePrefix(prefix);
-        if (!Directory.Exists(root))
+
+        // Start the walk at the folder the prefix names, so listing "runs/" never walks "checkpoints/".
+        var folder = prefix.Contains('/', StringComparison.Ordinal) ? prefix[..prefix.LastIndexOf('/')] : string.Empty;
+        var start = folder.Length == 0 ? root : Path.Combine(root, Path.Combine(folder.Split('/')));
+        if (!Directory.Exists(start) || PassesThroughLink(folder))
         {
             return Task.FromResult<IReadOnlyList<string>>([]);
         }
 
-        IReadOnlyList<string> keys = [.. Directory.EnumerateFiles(root, "*", SearchOption.AllDirectories)
+        IReadOnlyList<string> keys = [.. Directory.EnumerateFiles(start, "*", SearchOption.AllDirectories)
             .Where(p => !Path.GetFileName(p).Contains(".tmp-", StringComparison.Ordinal))
             .Select(p => Path.GetRelativePath(root, p).Replace(Path.DirectorySeparatorChar, '/'))
             .Where(k => k.StartsWith(prefix, StringComparison.Ordinal))
@@ -71,6 +75,22 @@ public sealed class LocalDiskBlobStore(string root) : IBlobStore
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
         }
+    }
+
+    /// <summary>A link on the way to the start folder could lead outside the root, so nothing under it is listed.</summary>
+    private bool PassesThroughLink(string folder)
+    {
+        var current = root;
+        foreach (var segment in folder.Split('/', StringSplitOptions.RemoveEmptyEntries))
+        {
+            current = Path.Combine(current, segment);
+            if (IsLink(current))
+            {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     private static bool IsLink(string path)

@@ -3,6 +3,7 @@
     <OutputType>Exe</OutputType>
     <AssemblyName>gannet</AssemblyName>
     <RootNamespace>Gannet.Cli</RootNamespace>
+    <UserSecretsId>gannet</UserSecretsId>
   </PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="../Gannet.Research/Gannet.Research.csproj" />

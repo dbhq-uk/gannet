@@ -427,7 +427,6 @@ const UNSHIPPED = [
   "gannet is available",
   "download gannet",
   "try gannet",
-  'gannet research "',
   "gannet can now",
   "dotnet run --project src/gannet",
 ];

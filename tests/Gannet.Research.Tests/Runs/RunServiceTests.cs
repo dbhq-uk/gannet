@@ -26,13 +26,13 @@ public sealed class RunServiceTests : IAsyncDisposable
     private readonly List<RunHost> hosts = [];
     private readonly List<Harness> harnesses = [];
 
-    private (RunService Service, RunHost Host, Harness Harness) Start(int maxConcurrent = 2, int rounds = 0, TaskCompletionSource? extractGate = null, bool agentCapable = false)
+    private (RunService Service, RunHost Host, Harness Harness) Start(int maxConcurrent = 2, int rounds = 0, TaskCompletionSource? extractGate = null, bool agentCapable = false, bool resumeOnStart = true)
     {
         var h = new Harness(ResearchMode.Fixed, rounds) { ExtractGate = extractGate };
         harnesses.Add(h);
         var options = Options.Create(new GannetOptions
         {
-            Runs = new RunsOptions { MaxConcurrent = maxConcurrent },
+            Runs = new RunsOptions { MaxConcurrent = maxConcurrent, ResumeOnStart = resumeOnStart },
             Budget = new ResearchBudget { MaxSearches = 3, ResultsPerSearch = 2, MaxPages = 6, MaxRounds = rounds, MaxSections = 4 },
         });
         var store = new RunStore(blobs, TimeProvider.System);
@@ -774,5 +774,27 @@ public sealed class RunServiceTests : IAsyncDisposable
         Assert.Same(provider.GetRequiredService<RunService>(), provider.GetRequiredService<IRunService>());
         Assert.Contains(provider.GetServices<IHostedService>(), s => s is RunHost);
         Assert.NotNull(provider.GetRequiredService<RequestBuilder>());
+    }
+
+    [Fact]
+    public async Task A_host_that_does_not_resume_leaves_interrupted_runs_alone()
+    {
+        var gate = new TaskCompletionSource();
+        var (firstService, firstHost, first) = Start(extractGate: gate);
+        await firstHost.StartAsync(CancellationToken.None);
+        var started = await firstService.StartAsync(Request(), CancellationToken.None);
+        await first.World.ExtractStarted.Task.WaitAsync(Limit);
+        await firstHost.StopAsync(CancellationToken.None);
+        hosts.Remove(firstHost);
+
+        var (secondService, secondHost, _) = Start(resumeOnStart: false);
+        await secondHost.StartAsync(CancellationToken.None);
+
+        // Workers start only after the resume step, so a new run finishing proves the step has passed.
+        var fresh = await secondService.StartAsync(Request(question: "A different question?"), CancellationToken.None);
+        await UntilAsync(secondService, fresh.Id, r => r.Status == RunStatus.Completed);
+
+        Assert.Equal(RunStatus.Interrupted, (await secondService.GetAsync(started.Id, Caller.Local, CancellationToken.None))!.Status);
+        gate.TrySetResult();
     }
 }

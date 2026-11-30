@@ -167,4 +167,20 @@ public sealed class LocalDiskBlobStoreTests : IDisposable
 
         Assert.Empty(Directory.EnumerateFiles(root, "*", SearchOption.AllDirectories));
     }
+
+    [Fact]
+    public async Task List_by_folder_prefix_and_by_partial_prefix_find_the_same_keys_as_a_full_walk()
+    {
+        var store = new LocalDiskBlobStore(root);
+        foreach (var key in new[] { "runs/r_a/run.json", "runs/index.json", "checkpoints/r_a/state.json", "runs-other/x.json" })
+        {
+            await store.PutAsync(key, new byte[] { 1 }, CancellationToken.None);
+        }
+
+        Assert.Equal(["runs/index.json", "runs/r_a/run.json"], await store.ListAsync("runs/", CancellationToken.None));
+        Assert.Equal(["runs/r_a/run.json"], await store.ListAsync("runs/r_", CancellationToken.None));
+        Assert.Equal(["runs-other/x.json", "runs/index.json", "runs/r_a/run.json"], await store.ListAsync("runs", CancellationToken.None));
+        Assert.Equal(4, (await store.ListAsync(string.Empty, CancellationToken.None)).Count);
+        Assert.Empty(await store.ListAsync("nothing/", CancellationToken.None));
+    }
 }
