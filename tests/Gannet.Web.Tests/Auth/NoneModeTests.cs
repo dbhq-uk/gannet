@@ -18,7 +18,7 @@ public sealed class NoneModeTests : IDisposable
         Assert.Equal(HttpStatusCode.OK, (await client.GetAsync("/")).StatusCode);
     }
 
-    [Fact(Skip = "Needs the REST API from Task 35")]
+    [Fact]
     public async Task The_api_answers_on_loopback_without_credentials()
     {
         var client = factory.CreateClient();

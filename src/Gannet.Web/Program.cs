@@ -2,6 +2,7 @@ using Gannet.Core;
 using Gannet.Providers;
 using Gannet.Research;
 using Gannet.Web;
+using Gannet.Web.Api;
 using Gannet.Web.Auth;
 using Gannet.Web.Components;
 
@@ -15,6 +16,7 @@ builder.AddGannetAuthentication();
 
 var endpoints = builder.Configuration.GetSection("Gannet:Endpoints").Get<EndpointOptions>() ?? new EndpointOptions();
 builder.Services.AddRazorComponents().AddInteractiveServerComponents();
+builder.Services.AddOpenApi();
 
 var app = builder.Build();
 app.UseWebSockets();
@@ -26,6 +28,12 @@ app.UseAntiforgery();
 
 app.MapHostingCheck();                 // /healthz (anonymous)
 app.MapSignOut();
+
+if (endpoints.Api)
+{
+    app.MapGannetApi(endpoints);
+    app.MapOpenApi().AllowAnonymous();
+}
 
 if (endpoints.Ui)
 {

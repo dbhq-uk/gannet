@@ -1,0 +1,188 @@
+using System.Net;
+using System.Net.Http.Headers;
+using System.Security.Claims;
+using System.Text.Json;
+using Gannet.Research.Runs;
+using Gannet.TestSupport;
+using Gannet.Web.Api;
+using Gannet.Web.Tests.Auth;
+using Microsoft.AspNetCore.Http;
+
+namespace Gannet.Web.Tests.Api;
+
+public sealed class RunsApiTests : IDisposable
+{
+    private readonly GannetFactory factory = new(ApiKeyModeTests.Settings());
+
+    public void Dispose() => factory.Dispose();
+
+    private HttpClient Client(string key)
+    {
+        var client = factory.CreateClient();
+        client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", key);
+        return client;
+    }
+
+    private static async Task<JsonElement> JsonAsync(HttpResponseMessage response) =>
+        JsonDocument.Parse(await response.Content.ReadAsStringAsync()).RootElement;
+
+    private static async Task<JsonElement> StartAndFinishAsync(HttpClient client, string question = "How do gannets dive?")
+    {
+        var created = await client.PostAsJsonAsync("/api/runs", new { question });
+        Assert.Equal(HttpStatusCode.Created, created.StatusCode);
+        var id = (await JsonAsync(created)).GetProperty("id").GetString();
+        for (var i = 0; i < 20; i++)
+        {
+            var run = await JsonAsync(await client.GetAsync($"/api/runs/{id}?wait=10"));
+            if (run.GetProperty("status").GetString() is "completed" or "failed")
+            {
+                return run;
+            }
+        }
+
+        throw new TimeoutException();
+    }
+
+    [Fact]
+    public async Task Start_then_wait_returns_the_completed_report()
+    {
+        var run = await StartAndFinishAsync(Client(ApiKeyModeTests.DanKey));
+
+        Assert.Equal("completed", run.GetProperty("status").GetString());
+        Assert.Contains("## References", run.GetProperty("report").GetProperty("markdown").GetString(), StringComparison.Ordinal);
+        Assert.True(run.GetProperty("report").GetProperty("citationCoverage").GetDouble() > 0.9);
+        Assert.EndsWith($"/api/runs/{run.GetProperty("id").GetString()}/events", run.GetProperty("links").GetProperty("events").GetString(), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task Get_run_of_other_owner_returns_404()
+    {
+        var run = await StartAndFinishAsync(Client(ApiKeyModeTests.DanKey));
+        var id = run.GetProperty("id").GetString();
+        var other = Client(ApiKeyModeTests.OtherKey);
+
+        Assert.Equal(HttpStatusCode.NotFound, (await other.GetAsync($"/api/runs/{id}")).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await other.GetAsync($"/api/runs/{id}?wait=1")).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await other.GetAsync($"/api/runs/{id}/events")).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await other.GetAsync($"/api/runs/{id}/report")).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await other.PostAsync($"/api/runs/{id}/cancel", null)).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await other.PostAsync($"/api/runs/{id}/resume", null)).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await other.DeleteAsync($"/api/runs/{id}")).StatusCode);
+        Assert.Empty((await JsonAsync(await other.GetAsync("/api/runs?all=true"))).EnumerateArray());
+        Assert.Equal(HttpStatusCode.OK, (await Client(ApiKeyModeTests.DanKey).GetAsync($"/api/runs/{id}")).StatusCode);
+    }
+
+    [Theory]
+    [InlineData("""{"question":"hi"}""", "3 to 2,000 characters")]
+    [InlineData("""{"question":"How do gannets dive?","model":"gpt-9"}""", "There is no model called 'gpt-9'")]
+    [InlineData("""{"question":"How do gannets dive?","citationStyle":"harvard"}""", "Unknown citation style")]
+    public async Task Bad_input_is_400_with_the_reason(string body, string reason)
+    {
+        var response = await Client(ApiKeyModeTests.DanKey).PostAsync("/api/runs", new StringContent(body, System.Text.Encoding.UTF8, "application/json"));
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        Assert.Contains(reason, (await JsonAsync(response)).GetProperty("detail").GetString(), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task An_unknown_report_format_is_400()
+    {
+        var client = Client(ApiKeyModeTests.DanKey);
+        var run = await StartAndFinishAsync(client);
+        var response = await client.GetAsync($"/api/runs/{run.GetProperty("id").GetString()}/report?format=pdf");
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        Assert.Contains("Unknown export format", (await JsonAsync(response)).GetProperty("detail").GetString(), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task Events_stream_as_server_sent_events_and_end()
+    {
+        var client = Client(ApiKeyModeTests.DanKey);
+        var run = await StartAndFinishAsync(client);
+        var text = await client.GetStringAsync($"/api/runs/{run.GetProperty("id").GetString()}/events");
+
+        Assert.Contains("event: plan-ready", text, StringComparison.Ordinal);
+        Assert.Contains("event: run-finished", text, StringComparison.Ordinal);
+        Assert.Contains("data: {\"type\":\"run-finished\"", text, StringComparison.Ordinal);
+        Assert.DoesNotContain(ScriptedResearch.PageSentinel, text, StringComparison.Ordinal);
+    }
+
+    [Theory]
+    [InlineData("md", "text/markdown")]
+    [InlineData("html", "text/html")]
+    [InlineData("txt", "text/plain")]
+    public async Task Report_exports_in_three_formats(string format, string mediaType)
+    {
+        var client = Client(ApiKeyModeTests.DanKey);
+        var run = await StartAndFinishAsync(client);
+        var response = await client.GetAsync($"/api/runs/{run.GetProperty("id").GetString()}/report?format={format}");
+        Assert.Equal(mediaType, response.Content.Headers.ContentType!.MediaType);
+    }
+
+    [Fact]
+    public async Task Asking_again_says_so()
+    {
+        var client = Client(ApiKeyModeTests.DanKey);
+        var first = await StartAndFinishAsync(client);
+        var second = await JsonAsync(await client.PostAsJsonAsync("/api/runs", new { question = "how do GANNETS dive" }));
+        Assert.Equal(first.GetProperty("id").GetString(), second.GetProperty("askedBefore").GetProperty("id").GetString());
+    }
+
+    [Fact]
+    public async Task Services_and_the_openapi_document_are_served()
+    {
+        var client = Client(ApiKeyModeTests.DanKey);
+        var response = await client.GetAsync("/api/services");
+        var text = await response.Content.ReadAsStringAsync();
+        var services = JsonDocument.Parse(text).RootElement;
+        Assert.Equal("fake", services.GetProperty("search")[0].GetProperty("name").GetString());
+        Assert.DoesNotContain("apiKey", text, StringComparison.OrdinalIgnoreCase);
+        Assert.DoesNotContain(ApiKeyModeTests.DanKey, text, StringComparison.Ordinal);
+        Assert.Equal(HttpStatusCode.OK, (await client.GetAsync("/openapi/v1.json")).StatusCode);
+    }
+
+    [Fact]
+    public async Task Cancel_and_resume_answer_409_when_the_run_is_finished()
+    {
+        var client = Client(ApiKeyModeTests.DanKey);
+        var id = (await StartAndFinishAsync(client)).GetProperty("id").GetString();
+        Assert.Equal(HttpStatusCode.Conflict, (await client.PostAsync($"/api/runs/{id}/cancel", null)).StatusCode);
+        Assert.Equal(HttpStatusCode.Conflict, (await client.PostAsync($"/api/runs/{id}/resume", null)).StatusCode);
+        Assert.Equal(HttpStatusCode.NoContent, (await client.DeleteAsync($"/api/runs/{id}")).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await client.GetAsync($"/api/runs/{id}")).StatusCode);
+    }
+
+    [Fact]
+    public async Task Wait_returns_early_when_the_run_changes()
+    {
+        var gate = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        factory.World.ExtractGate = gate;
+        var client = Client(ApiKeyModeTests.DanKey);
+        var created = await client.PostAsJsonAsync("/api/runs", new { question = "How do gannets dive?" });
+        var id = (await JsonAsync(created)).GetProperty("id").GetString();
+        await factory.World.ExtractStarted.Task.WaitAsync(TimeSpan.FromSeconds(30));
+
+        var waiting = client.GetAsync($"/api/runs/{id}?wait=60");
+        gate.SetResult();
+        var response = await waiting.WaitAsync(TimeSpan.FromSeconds(30));
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        Assert.NotEqual("queued", (await JsonAsync(response)).GetProperty("status").GetString());
+    }
+
+    [Fact]
+    public async Task A_not_signed_in_principal_is_401_not_500()
+    {
+        var context = new DefaultHttpContext();
+        var filter = new SignedInFilter();
+        var result = await filter.InvokeAsync(
+            new DefaultEndpointFilterInvocationContext(context),
+            _ =>
+            {
+                CallerFactory.From(new ClaimsPrincipal(new ClaimsIdentity()));
+                return ValueTask.FromResult<object?>(Results.Ok());
+            });
+
+        var response = Assert.IsAssignableFrom<IStatusCodeHttpResult>(result);
+        Assert.Equal(StatusCodes.Status401Unauthorized, response.StatusCode);
+    }
+}

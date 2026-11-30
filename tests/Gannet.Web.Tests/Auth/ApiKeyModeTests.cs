@@ -36,14 +36,14 @@ public sealed partial class ApiKeyModeTests : IDisposable
 
     public void Dispose() => factory.Dispose();
 
-    [Fact(Skip = "Needs the REST API from Task 35")]
+    [Fact]
     public async Task Api_without_a_key_is_401_not_a_redirect()
     {
         var client = factory.CreateClient(new WebApplicationFactoryClientOptions { AllowAutoRedirect = false });
         Assert.Equal(HttpStatusCode.Unauthorized, (await client.GetAsync("/api/services")).StatusCode);
     }
 
-    [Fact(Skip = "Needs the REST API from Task 35")]
+    [Fact]
     public async Task A_wrong_key_is_401_and_a_right_key_works_on_the_api()
     {
         var client = factory.CreateClient();
@@ -54,7 +54,7 @@ public sealed partial class ApiKeyModeTests : IDisposable
         Assert.Equal(HttpStatusCode.OK, (await client.GetAsync("/api/services")).StatusCode);
     }
 
-    [Fact(Skip = "Needs the REST API from Task 35")]
+    [Fact]
     public async Task The_key_name_becomes_the_owner()
     {
         var client = factory.CreateClient();
