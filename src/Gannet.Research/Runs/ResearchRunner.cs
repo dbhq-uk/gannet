@@ -1,3 +1,4 @@
+using System.Text.Json;
 using Gannet.Core.Citations;
 using Gannet.Core.Configuration;
 using Gannet.Core.Credibility;
@@ -90,6 +91,18 @@ public sealed class ResearchRunner(
     }
 
     /// <summary>
+    /// True when a failure of the restore call means the saved content is bad, as against storage that failed to deliver
+    /// it. Checked against the Agent Framework 1.25.0 source and by test: unreadable or garbled JSON (JsonException,
+    /// NotSupportedException, and ArgumentNullException when valid JSON lacks the members the checkpoint needs), data
+    /// the framework cannot turn into a checkpoint (InvalidOperationException from its marshaller), a missing blob
+    /// (KeyNotFoundException from the blob store) and a checkpoint that does not fit the graph (InvalidDataException,
+    /// "not compatible with the workflow"). Anything else, such as IOException, ServiceException, TimeoutException,
+    /// HttpRequestException or cancellation, may pass on the next try, so it fails the run and keeps the checkpoints.
+    /// </summary>
+    private static bool IsBadCheckpoint(Exception e) =>
+        e is JsonException or NotSupportedException or ArgumentNullException or InvalidOperationException or InvalidDataException or KeyNotFoundException;
+
+    /// <summary>
     /// Opens the run: from the checkpoint when there is one, otherwise from the question. Restoring a checkpoint happens
     /// inside the resume call itself, before any step runs, so a failure there means the saved progress is unusable (it
     /// cannot be read, or it does not fit the graph). That is told apart from a step failing, which only shows once the
@@ -103,7 +116,7 @@ public sealed class ResearchRunner(
             {
                 return await InProcessExecution.ResumeStreamingAsync(ResearchWorkflow.Build(context), checkpoint, checkpoints, ct);
             }
-            catch (Exception) when (!ct.IsCancellationRequested)
+            catch (Exception e) when (IsBadCheckpoint(e))
             {
                 foreach (var key in await blobs.ListAsync($"checkpoints/{initial.RunId}/", CancellationToken.None))
                 {

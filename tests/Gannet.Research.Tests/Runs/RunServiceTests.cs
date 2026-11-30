@@ -4,6 +4,7 @@ using Gannet.Core.Credibility;
 using Gannet.Core.Domain;
 using Gannet.Core.Events;
 using Gannet.Core.Models;
+using Gannet.Core.Services;
 using Gannet.Core.Storage;
 using Gannet.Research.Prompts;
 using Gannet.Research.Runs;
@@ -52,9 +53,15 @@ public sealed class RunServiceTests : IAsyncDisposable
     {
         public bool Frozen { get; set; }
 
+        /// <summary>When set, reading a checkpoint blob (not its index) throws this, like a storage fault.</summary>
+        public Func<Exception>? CheckpointReadFault { get; set; }
+
         public Task PutAsync(string key, ReadOnlyMemory<byte> content, CancellationToken ct) => Frozen ? Task.CompletedTask : inner.PutAsync(key, content, ct);
 
-        public Task<byte[]?> GetAsync(string key, CancellationToken ct) => inner.GetAsync(key, ct);
+        public Task<byte[]?> GetAsync(string key, CancellationToken ct) =>
+            CheckpointReadFault is { } fault && key.StartsWith("checkpoints/", StringComparison.Ordinal) && !key.EndsWith("index.json", StringComparison.Ordinal)
+                ? throw fault()
+                : inner.GetAsync(key, ct);
 
         public Task<IReadOnlyList<string>> ListAsync(string prefix, CancellationToken ct) => inner.ListAsync(prefix, ct);
 
@@ -524,6 +531,69 @@ public sealed class RunServiceTests : IAsyncDisposable
         Assert.Single(saved, e => e is ChatEntry { Kind: ChatEntryKind.Note, Text: "The saved progress could not be restored, so the run started again." });
         Assert.Single(saved, e => e is RunFinished);
         Assert.Empty(await blobs.ListAsync($"checkpoints/{started.Id}/", CancellationToken.None));
+    }
+
+    public static TheoryData<string> StorageFaults => ["io", "service", "timeout"];
+
+    [Theory]
+    [MemberData(nameof(StorageFaults))]
+    public async Task A_storage_fault_reading_a_checkpoint_fails_the_run_and_keeps_its_checkpoints(string fault)
+    {
+        var (service, host, h) = Start();
+        h.Overrides["gap checker"] = _ => ScriptedChatClient.Text("not json");
+        await host.StartAsync(CancellationToken.None);
+        var started = await service.StartAsync(Request(rounds: 1), CancellationToken.None);
+        await UntilAsync(service, started.Id, r => r.Status == RunStatus.Failed);
+        var before = await blobs.ListAsync($"checkpoints/{started.Id}/", CancellationToken.None);
+        Assert.NotEmpty(before);
+
+        h.Overrides.Remove("gap checker");
+        blobs.CheckpointReadFault = () => fault switch
+        {
+            "io" => new IOException("The disk failed."),
+            "service" => new ServiceFailedException("store", "The store did not answer."),
+            _ => new TimeoutException(),
+        };
+        Assert.True(await service.ResumeAsync(started.Id, Caller.Local, CancellationToken.None));
+        var failed = await UntilAsync(service, started.Id, r => r.Status is RunStatus.Completed or RunStatus.Failed && r.FinishedAt is not null);
+
+        Assert.Equal(RunStatus.Failed, failed.Status);
+        Assert.Equal(before.Order().ToList(), (await blobs.ListAsync($"checkpoints/{started.Id}/", CancellationToken.None)).Order().ToList());
+        Assert.DoesNotContain(await SavedEventsAsync(started.Id), e => e is ChatEntry { Kind: ChatEntryKind.Note, Chat: "restart" });
+
+        // The fault clears and Resume tries again from the same checkpoint.
+        blobs.CheckpointReadFault = null;
+        Assert.True(await service.ResumeAsync(started.Id, Caller.Local, CancellationToken.None));
+        await UntilAsync(service, started.Id, r => r.Status == RunStatus.Completed);
+    }
+
+    [Fact]
+    public async Task A_checkpoint_from_a_graph_with_other_executors_starts_again_once_and_says_so()
+    {
+        var (service, host, h) = Start();
+        h.Overrides["gap checker"] = _ => ScriptedChatClient.Text("not json");
+        await host.StartAsync(CancellationToken.None);
+        var started = await service.StartAsync(Request(rounds: 1), CancellationToken.None);
+        await UntilAsync(service, started.Id, r => r.Status == RunStatus.Failed);
+
+        // Rename every executor in the saved checkpoints, as if the graph had been changed since.
+        foreach (var key in (await blobs.ListAsync($"checkpoints/{started.Id}/", CancellationToken.None)).Where(k => !k.EndsWith("index.json", StringComparison.Ordinal)))
+        {
+            var text = await TextAsync(key);
+            foreach (var id in new[] { "assemble", "extract", "fixed-search", "gap-check", "plan", "score", "search-agent", "write" })
+            {
+                text = text.Replace($"\"{id}\"", $"\"old-{id}\"", StringComparison.Ordinal);
+            }
+
+            await blobs.PutAsync(key, Encoding.UTF8.GetBytes(text), CancellationToken.None);
+        }
+
+        h.Overrides.Remove("gap checker");
+        Assert.True(await service.ResumeAsync(started.Id, Caller.Local, CancellationToken.None));
+        var done = await UntilAsync(service, started.Id, r => r.Status is RunStatus.Completed or RunStatus.Failed);
+
+        Assert.True(done.Status == RunStatus.Completed, done.Error);
+        Assert.Single(await SavedEventsAsync(started.Id), e => e is ChatEntry { Kind: ChatEntryKind.Note, Text: "The saved progress could not be restored, so the run started again." });
     }
 
     [Fact]
