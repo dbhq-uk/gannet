@@ -108,10 +108,11 @@ public static class GannetAuthentication
         return Path.Combine(storage, "keys");
     }
 
-    /// <summary>API and MCP calls use keys; browsers use the mode's sign-in.</summary>
+    /// <summary>API, OpenAPI and MCP calls use keys; browsers use the mode's sign-in.</summary>
     private static string Select(HttpContext context, AuthOptions auth)
     {
         var machine = context.Request.Path.StartsWithSegments("/api") || context.Request.Path.StartsWithSegments("/mcp")
+            || context.Request.Path.StartsWithSegments("/openapi")
             || context.Request.Headers.Authorization.ToString().StartsWith("Bearer ", StringComparison.OrdinalIgnoreCase);
         return auth.Mode switch
         {

@@ -57,7 +57,7 @@ public sealed record RunDto(
     RunLinks Links,
     AskedBeforeDto? AskedBefore);
 
-public sealed record RunSummaryDto(string Id, RunStatus Status, string Question, DateTimeOffset CreatedAt, DateTimeOffset? FinishedAt);
+public sealed record RunSummaryDto(string Id, string Owner, RunStatus Status, string Question, DateTimeOffset CreatedAt, DateTimeOffset? FinishedAt);
 
 public sealed record ServicesDto(IReadOnlyList<ModelDescriptor> Models, IReadOnlyList<ServiceDescriptor> Search, IReadOnlyList<ServiceDescriptor> Readers)
 {
@@ -92,5 +92,5 @@ public static class RunDtos
             askedBefore is null ? null : new AskedBeforeDto(askedBefore.Id, askedBefore.CreatedAt));
     }
 
-    public static RunSummaryDto Summary(RunSummary run) => new(run.Id, run.Status, run.Question, run.CreatedAt, run.FinishedAt);
+    public static RunSummaryDto Summary(RunSummary run) => new(run.Id, run.Owner, run.Status, run.Question, run.CreatedAt, run.FinishedAt);
 }

@@ -203,8 +203,8 @@ public sealed partial class ApiKeyModeTests : IDisposable
         Assert.Equal(new Caller("dan", false), caller);
         Assert.Equal(new Caller("admin-person", true), CallerFactory.From(Principals.For("admin-person", true, "test")));
         Assert.Same(Caller.Local, CallerFactory.From(null));
-        Assert.Throws<UnauthorizedAccessException>(() => CallerFactory.From(new ClaimsPrincipal(new ClaimsIdentity())));
-        Assert.Throws<UnauthorizedAccessException>(() => CallerFactory.From(new ClaimsPrincipal(new ClaimsIdentity([new Claim(ClaimTypes.Name, "dan")]))));
+        Assert.Throws<SignedOutCallerException>(() => CallerFactory.From(new ClaimsPrincipal(new ClaimsIdentity())));
+        Assert.Throws<SignedOutCallerException>(() => CallerFactory.From(new ClaimsPrincipal(new ClaimsIdentity([new Claim(ClaimTypes.Name, "dan")]))));
     }
 
     [Fact]

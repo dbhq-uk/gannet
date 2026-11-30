@@ -23,6 +23,9 @@ public static class CallerFactory
 
         return user.Identity is { IsAuthenticated: true, Name: { Length: > 0 } name }
             ? new Caller(name, user.IsInRole("admin"))
-            : throw new UnauthorizedAccessException("The request is not signed in.");
+            : throw new SignedOutCallerException();
     }
 }
+
+/// <summary>The request reached a handler without a signed-in user. Front ends turn it into 401.</summary>
+public sealed class SignedOutCallerException() : Exception("The request is not signed in.");

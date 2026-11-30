@@ -22,7 +22,7 @@ public sealed class SignedInFilter : IEndpointFilter
         {
             return await next(context);
         }
-        catch (UnauthorizedAccessException)
+        catch (SignedOutCallerException)
         {
             return Results.Unauthorized();
         }

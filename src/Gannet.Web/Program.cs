@@ -32,7 +32,7 @@ app.MapSignOut();
 if (endpoints.Api)
 {
     app.MapGannetApi(endpoints);
-    app.MapOpenApi().AllowAnonymous();
+    app.MapOpenApi().RequireAuthorization();
 }
 
 if (endpoints.Ui)

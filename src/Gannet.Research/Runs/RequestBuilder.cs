@@ -54,6 +54,11 @@ public sealed class RequestBuilder(IOptions<GannetOptions> options, IServiceCata
         var style = input.CitationStyle ?? defaults.CitationStyle;
         CitationStyles.Get(style);
 
+        RequireRange("Rounds", input.Rounds, 0, 3);
+        RequireRange("MaxSearches", input.MaxSearches, 1, 30);
+        RequireRange("MaxPages", input.MaxPages, 0, 40);
+        RequireRange("MaxSections", input.MaxSections, 1, 12);
+
         var budget = options.Value.Budget;
         budget = budget with
         {
@@ -74,6 +79,14 @@ public sealed class RequestBuilder(IOptions<GannetOptions> options, IServiceCata
             Budget = budget.Validated(),
             CitationStyle = style.ToLowerInvariant(),
         };
+    }
+
+    private static void RequireRange(string field, int? value, int min, int max)
+    {
+        if (value is { } v && (v < min || v > max))
+        {
+            throw new ArgumentException($"{field} must be {min} to {max}.", field);
+        }
     }
 
     private static void RequireModel(string name, IReadOnlyList<string> configured)

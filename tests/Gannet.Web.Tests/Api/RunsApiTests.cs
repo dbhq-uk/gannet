@@ -185,4 +185,53 @@ public sealed class RunsApiTests : IDisposable
         var response = Assert.IsAssignableFrom<IStatusCodeHttpResult>(result);
         Assert.Equal(StatusCodes.Status401Unauthorized, response.StatusCode);
     }
+
+    [Fact]
+    public async Task A_store_permission_fault_is_not_turned_into_401()
+    {
+        var filter = new SignedInFilter();
+        await Assert.ThrowsAsync<UnauthorizedAccessException>(async () => await filter.InvokeAsync(
+            new DefaultEndpointFilterInvocationContext(new DefaultHttpContext()),
+            _ => throw new UnauthorizedAccessException("data folder")));
+    }
+
+    [Fact]
+    public async Task The_openapi_document_needs_sign_in()
+    {
+        var anonymous = factory.CreateClient(new Microsoft.AspNetCore.Mvc.Testing.WebApplicationFactoryClientOptions { AllowAutoRedirect = false });
+        Assert.Equal(HttpStatusCode.Unauthorized, (await anonymous.GetAsync("/openapi/v1.json")).StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await Client(ApiKeyModeTests.DanKey).GetAsync("/openapi/v1.json")).StatusCode);
+    }
+
+    [Theory]
+    [InlineData("""{"question":"How do gannets dive?","rounds":-1}""", "Rounds must be 0 to 3.")]
+    [InlineData("""{"question":"How do gannets dive?","rounds":4}""", "Rounds must be 0 to 3.")]
+    [InlineData("""{"question":"How do gannets dive?","maxSearches":0}""", "MaxSearches must be 1 to 30.")]
+    [InlineData("""{"question":"How do gannets dive?","maxPages":41}""", "MaxPages must be 0 to 40.")]
+    [InlineData("""{"question":"How do gannets dive?","maxSections":13}""", "MaxSections must be 1 to 12.")]
+    public async Task Budget_values_out_of_range_are_400(string body, string reason)
+    {
+        var response = await Client(ApiKeyModeTests.DanKey).PostAsync("/api/runs", new StringContent(body, System.Text.Encoding.UTF8, "application/json"));
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        Assert.Contains(reason, (await JsonAsync(response)).GetProperty("detail").GetString(), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task An_admin_listing_all_runs_sees_their_owners()
+    {
+        const string adminKey = "gnt_testadminkeytestadminkeytestadm12";
+        var settings = ApiKeyModeTests.Settings();
+        settings["Gannet:Auth:ApiKeys:2:Name"] = "admin-person";
+        settings["Gannet:Auth:ApiKeys:2:Sha256"] = Gannet.Core.Security.ApiKeys.Hash(adminKey);
+        using var admin = new GannetFactory(settings);
+        var dan = admin.CreateClient();
+        dan.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", ApiKeyModeTests.DanKey);
+        var created = await dan.PostAsJsonAsync("/api/runs", new { question = "How do gannets dive?" });
+        Assert.Equal(HttpStatusCode.Created, created.StatusCode);
+
+        var client = admin.CreateClient();
+        client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", adminKey);
+        var list = await JsonAsync(await client.GetAsync("/api/runs?all=true"));
+        Assert.Equal("dan", list[0].GetProperty("owner").GetString());
+    }
 }
