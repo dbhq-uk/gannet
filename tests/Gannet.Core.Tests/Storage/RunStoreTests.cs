@@ -5,6 +5,9 @@ using Gannet.Core.Events;
 using Gannet.Core.Json;
 using Gannet.Core.Storage;
 using Gannet.TestSupport;
+using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Time.Testing;
 
 namespace Gannet.Core.Tests.Storage;
@@ -560,6 +563,65 @@ public class RunStoreTests
 
         Assert.DoesNotContain(counting.Read, k => k.EndsWith("/run.json", StringComparison.Ordinal));
         Assert.Empty(counting.Written);
+    }
+
+    [Fact]
+    public async Task A_damaged_run_file_is_logged_once_with_its_id_and_none_of_its_content()
+    {
+        var log = new CapturingLogger();
+        var store = new RunStore(blobs, time, log);
+        var damaged = RunIds.New();
+        await blobs.PutAsync($"runs/{damaged}/run.json", Encoding.UTF8.GetBytes("{ SECRET-FILE-CONTENT"), CancellationToken.None);
+
+        await store.ListAsync("local", CancellationToken.None);
+        await store.ListAsync("local", CancellationToken.None);
+
+        var line = Assert.Single(log.Lines);
+        Assert.Contains(damaged, line, StringComparison.Ordinal);
+        Assert.Contains("could not be read", line, StringComparison.Ordinal);
+        Assert.DoesNotContain("SECRET-FILE-CONTENT", line, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task The_run_store_resolved_from_the_container_gets_the_logger()
+    {
+        var log = new CapturingLogger();
+        var services = new ServiceCollection();
+        services.AddSingleton<ILogger<RunStore>>(log);
+        services.AddGannetCore(new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string, string?> { ["Gannet:Storage:Path"] = Path.Combine(Path.GetTempPath(), "gannet-di-" + Guid.NewGuid().ToString("N")) }).Build());
+        services.AddSingleton<IBlobStore>(blobs);
+        using var provider = services.BuildServiceProvider();
+        var damaged = RunIds.New();
+        await blobs.PutAsync($"runs/{damaged}/run.json", Encoding.UTF8.GetBytes("{ bad"), CancellationToken.None);
+
+        await provider.GetRequiredService<IRunStore>().ListAsync("local", CancellationToken.None);
+
+        Assert.Contains(damaged, Assert.Single(log.Lines), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task The_run_store_works_when_no_logging_is_registered()
+    {
+        var services = new ServiceCollection();
+        services.AddGannetCore(new ConfigurationBuilder().Build());
+        services.AddSingleton<IBlobStore>(blobs);
+        using var provider = services.BuildServiceProvider();
+        await blobs.PutAsync($"runs/{RunIds.New()}/run.json", Encoding.UTF8.GetBytes("{ bad"), CancellationToken.None);
+
+        Assert.Empty(await provider.GetRequiredService<IRunStore>().ListAsync("local", CancellationToken.None));
+    }
+
+    private sealed class CapturingLogger : ILogger<RunStore>
+    {
+        public List<string> Lines { get; } = [];
+
+        public IDisposable? BeginScope<TState>(TState state)
+            where TState : notnull => null;
+
+        public bool IsEnabled(LogLevel logLevel) => true;
+
+        public void Log<TState>(LogLevel logLevel, EventId eventId, TState state, Exception? exception, Func<TState, Exception?, string> formatter) =>
+            Lines.Add(formatter(state, exception));
     }
 
     private sealed class ReadSpy(IBlobStore inner) : IBlobStore

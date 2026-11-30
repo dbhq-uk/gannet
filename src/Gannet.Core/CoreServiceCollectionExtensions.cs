@@ -3,6 +3,7 @@ using Gannet.Core.Credibility;
 using Gannet.Core.Storage;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 
 namespace Gannet.Core;
@@ -33,7 +34,7 @@ public static class CoreServiceCollectionExtensions
             return new LocalDiskBlobStore(path);
         });
 
-        services.AddSingleton<IRunStore>(sp => new RunStore(sp.GetRequiredService<IBlobStore>(), sp.GetRequiredService<TimeProvider>()));
+        services.AddSingleton<IRunStore>(sp => new RunStore(sp.GetRequiredService<IBlobStore>(), sp.GetRequiredService<TimeProvider>(), sp.GetService<ILogger<RunStore>>()));
         return services;
     }
 }
