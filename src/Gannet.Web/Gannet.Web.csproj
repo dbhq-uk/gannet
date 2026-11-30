@@ -1,6 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk.Web">
   <PropertyGroup>
     <RootNamespace>Gannet.Web</RootNamespace>
+    <UserSecretsId>gannet</UserSecretsId>
   </PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="../Gannet.Research/Gannet.Research.csproj" />

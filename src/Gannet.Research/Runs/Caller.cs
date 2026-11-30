@@ -7,3 +7,12 @@ public sealed record Caller(string Owner, bool IsAdmin)
 
     public bool CanSee(string owner) => IsAdmin || string.Equals(owner, Owner, StringComparison.Ordinal);
 }
+
+public static class CallerFactory
+{
+    /// <summary>The signed-in user as a Caller. No user (stdio MCP, the CLI) is the local admin.</summary>
+    public static Caller From(System.Security.Claims.ClaimsPrincipal? user) =>
+        user?.Identity is { IsAuthenticated: true, Name: { Length: > 0 } name }
+            ? new Caller(name, user.IsInRole("admin"))
+            : Caller.Local;
+}

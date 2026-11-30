@@ -1,0 +1,59 @@
+@page "/signin"
+@attribute [AllowAnonymous]
+@attribute [ExcludeFromInteractiveRouting]
+@using System.Security.Claims
+@using Gannet.Core.Security
+@using Gannet.Web.Auth
+@using Microsoft.AspNetCore.Authentication
+@using Microsoft.AspNetCore.Authentication.Cookies
+@using Microsoft.AspNetCore.Authorization
+@inject AuthOptions Auth
+@inject NavigationManager Navigation
+
+<PageTitle>Sign in - gannet</PageTitle>
+
+<main class="signin">
+    <h1>Sign in to gannet</h1>
+    @if (Auth.Mode != AuthMode.ApiKey)
+    {
+        <p>This gannet does not use API key sign-in.</p>
+    }
+    else
+    {
+        <form method="post" @formname="signin" @onsubmit="SignInAsync">
+            <AntiforgeryToken />
+            <label for="key">API key</label>
+            <input id="key" name="Key" type="password" autocomplete="current-password" required />
+            <button type="submit">Sign in</button>
+            @if (refused)
+            {
+                <p role="alert">That key was not accepted.</p>
+            }
+        </form>
+    }
+</main>
+
+@code {
+    [CascadingParameter] private HttpContext HttpContext { get; set; } = default!;
+
+    [SupplyParameterFromForm] private string? Key { get; set; }
+
+    [SupplyParameterFromQuery] private string? ReturnUrl { get; set; }
+
+    private bool refused;
+
+    private async Task SignInAsync()
+    {
+        var entry = Auth.ApiKeys.FirstOrDefault(e => Key is not null && ApiKeys.Matches(Key, e.Sha256));
+        if (entry is null)
+        {
+            refused = true;
+            HttpContext.Response.StatusCode = StatusCodes.Status401Unauthorized;
+            return;
+        }
+
+        var principal = Principals.For(entry.Name, Auth.IsAdmin(entry.Name), CookieAuthenticationDefaults.AuthenticationScheme);
+        await HttpContext.SignInAsync(CookieAuthenticationDefaults.AuthenticationScheme, principal);
+        Navigation.NavigateTo(ReturnUrl is { Length: > 0 } r && r.StartsWith('/') && !r.StartsWith("//", StringComparison.Ordinal) ? r : "/");
+    }
+}

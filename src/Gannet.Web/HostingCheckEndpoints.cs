@@ -10,7 +10,7 @@ internal static class HostingCheckEndpoints
 {
     public static void MapHostingCheck(this WebApplication app)
     {
-        app.MapGet("/healthz", () => Results.Text("{\"status\":\"ok\"}", "application/json"));
+        app.MapGet("/healthz", () => Results.Text("{\"status\":\"ok\"}", "application/json")).AllowAnonymous();
 
         app.Map("/ws-echo", async (HttpContext context) =>
         {
@@ -33,6 +33,6 @@ internal static class HostingCheckEndpoints
 
                 await socket.SendAsync(buffer.AsMemory(0, result.Count), result.MessageType, result.EndOfMessage, context.RequestAborted);
             }
-        });
+        }).AllowAnonymous();
     }
 }
