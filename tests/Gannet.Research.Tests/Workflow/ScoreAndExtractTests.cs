@@ -377,7 +377,7 @@ public class ScoreAndExtractTests
         Assert.Equal(2, state.Findings.Count);
         Assert.True(state.Sources.Single(s => s.Id == new SourceId(1)).Extracted);
         Assert.Empty(events.OfType<FindingsExtracted>().Single(e => e.Source == new SourceId(1)).Findings);
-        Assert.Contains(events.OfType<ChatEntry>(), c => c.Chat == "read-S1" && c.Text.Contains("no findings", StringComparison.Ordinal));
+        Assert.Contains(events.OfType<ChatEntry>(), c => c.Chat == "read-S1" && c.Kind == ChatEntryKind.Note && c.Text.Contains("no findings", StringComparison.Ordinal));
         Harness.AssertNoSentinelSaved(events, state);
     }
 

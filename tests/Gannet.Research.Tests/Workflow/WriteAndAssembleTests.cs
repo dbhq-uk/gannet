@@ -191,7 +191,9 @@ public class WriteAndAssembleTests
 
         Assert.Equal(["Diving", "Colonies"], state.Sections.Select(s => s.Title));
         Assert.Contains("[S1]", state.Sections[0].Markdown, StringComparison.Ordinal);
-        Assert.Contains(events.OfType<ChatEntry>(), c => c.Chat == "write-0" && c.Text.Contains("cut off at the model's output limit", StringComparison.Ordinal));
+        Assert.Contains(events.OfType<ChatEntry>(), c => c.Chat == "write-0" && c.Kind == ChatEntryKind.Note && c.Text.Contains("cut off at the model's output limit", StringComparison.Ordinal));
+        Assert.DoesNotContain(events.OfType<ChatEntry>(), c => c.Chat == "write-0" && c.Kind == ChatEntryKind.Reply && c.Text.Contains("cut off", StringComparison.Ordinal));
+        Assert.Contains(events.OfType<ChatEntry>(), c => c.Chat == "write-0" && c.Kind == ChatEntryKind.Reply && c.Text.Contains("[S1]", StringComparison.Ordinal));
         Assert.DoesNotContain(events.OfType<ChatEntry>(), c => c.Chat == "write-1" && c.Text.Contains("cut off", StringComparison.Ordinal));
     }
 
@@ -204,7 +206,8 @@ public class WriteAndAssembleTests
         var (state, events) = await h.RunStepAsync(new WriteExecutor(h.Context), Ready(h));
 
         Assert.Equal(["Colonies"], state.Sections.Select(s => s.Title));
-        Assert.Contains(events.OfType<ChatEntry>(), c => c.Chat == "write-0" && c.Text.Contains("stopped by the provider", StringComparison.Ordinal) && c.Text.Contains("dropped", StringComparison.Ordinal));
+        Assert.Contains(events.OfType<ChatEntry>(), c => c.Chat == "write-0" && c.Kind == ChatEntryKind.Note && c.Text.Contains("stopped by the provider", StringComparison.Ordinal) && c.Text.Contains("dropped", StringComparison.Ordinal));
+        Assert.DoesNotContain(events.OfType<ChatEntry>(), c => c.Chat == "write-0" && c.Kind == ChatEntryKind.Reply);
         Assert.DoesNotContain(events.OfType<ChatEntry>(), c => c.Chat == "write-0" && c.Kind == ChatEntryKind.Reply && c.Text.Contains("Northern gannets", StringComparison.Ordinal));
     }
 
@@ -217,7 +220,7 @@ public class WriteAndAssembleTests
         var (state, events) = await h.RunStepAsync(new WriteExecutor(h.Context), Ready(h));
 
         Assert.Equal(["Colonies"], state.Sections.Select(s => s.Title));
-        Assert.Contains(events.OfType<ChatEntry>(), c => c.Chat == "write-0" && c.Text.Contains("ended without finishing; the section was dropped", StringComparison.Ordinal));
+        Assert.Contains(events.OfType<ChatEntry>(), c => c.Chat == "write-0" && c.Kind == ChatEntryKind.Note && c.Text.Contains("ended without finishing; the section was dropped", StringComparison.Ordinal));
     }
 
     [Fact]

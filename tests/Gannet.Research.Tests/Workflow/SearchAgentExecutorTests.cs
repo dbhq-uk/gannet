@@ -401,7 +401,7 @@ public class SearchAgentExecutorTests
         Assert.Equal(["S1", "S2"], state.Sources.Select(s => s.Id.ToString()));
         Assert.Equal(2, events.OfType<ModelUsage>().Count(u => u.Step == "search"));
         Assert.DoesNotContain(events.OfType<ChatEntryLive>(), c => c.Kind == ChatEntryKind.Reply);
-        Assert.Contains(events.OfType<ChatEntry>(), c => c.Kind == ChatEntryKind.Reply && c.Text.StartsWith("Search finished:", StringComparison.Ordinal));
+        Assert.Contains(events.OfType<ChatEntry>(), c => c.Kind == ChatEntryKind.Note && c.Text.StartsWith("Search finished:", StringComparison.Ordinal));
     }
 
     [Fact]
@@ -419,7 +419,7 @@ public class SearchAgentExecutorTests
         var (state, events) = await h.RunStepAsync(new SearchAgentExecutor(h.Context), planned);
 
         Assert.Equal(["S1", "S2"], state.Sources.Select(s => s.Id.ToString()));
-        Assert.Contains(events.OfType<ChatEntry>(), c => c.Kind == ChatEntryKind.Reply && c.Text.StartsWith("Search finished:", StringComparison.Ordinal));
+        Assert.Contains(events.OfType<ChatEntry>(), c => c.Kind == ChatEntryKind.Note && c.Text.StartsWith("Search finished:", StringComparison.Ordinal));
         Assert.DoesNotContain(events.OfType<ChatEntryLive>(), c => c.Kind == ChatEntryKind.Reply);
     }
 

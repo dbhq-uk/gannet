@@ -53,6 +53,17 @@ public class RunEventJsonTests
     }
 
     [Fact]
+    public void The_chat_entry_kinds_keep_their_numbers_and_a_note_is_last()
+    {
+        Assert.Equal(
+            [("Instructions", 0), ("Input", 1), ("Reply", 2), ("ToolCall", 3), ("ToolResult", 4), ("Note", 5)],
+            Enum.GetValues<ChatEntryKind>().Select(k => (k.ToString(), (int)k)).ToArray());
+
+        var json = JsonSerializer.Serialize<RunEvent>(new ChatEntry("write-0#3", ChatLane.Write, "write-0", "Diving", ChatEntryKind.Note, "A note."), GannetJson.Options);
+        Assert.Contains("\"kind\":\"note\"", json, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public void A_saved_model_usage_event_without_a_call_count_reads_as_one_call()
     {
         const string old = """{"type":"model-usage","step":"plan","model":"m","inputTokens":3,"outputTokens":4,"at":"2026-10-21T09:00:00+00:00"}""";

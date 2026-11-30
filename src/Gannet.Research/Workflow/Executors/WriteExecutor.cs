@@ -142,7 +142,7 @@ public sealed class WriteExecutor(RunContext run) : Executor<ResearchState, Rese
 
         if (dropped is not null)
         {
-            await chat.ReplyAsync(dropped);
+            await chat.NoteAsync(dropped);
             await emit(new SectionWritten(index, title, 0));
             return null;
         }
@@ -156,7 +156,7 @@ public sealed class WriteExecutor(RunContext run) : Executor<ResearchState, Rese
         await chat.ReplyAsync(ExecutorText.SavedReply(check.Markdown));
         if (note is not null)
         {
-            await chat.ReplyAsync(note);
+            await chat.NoteAsync(note);
         }
 
         await emit(new SectionWritten(index, title, check.Markdown.Length));

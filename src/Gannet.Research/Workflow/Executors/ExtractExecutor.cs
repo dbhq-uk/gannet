@@ -80,7 +80,7 @@ public sealed class ExtractExecutor(RunContext run) : Executor<ResearchState, Re
         var (text, isPage) = await TextForAsync(source, session, ct);
         if (string.IsNullOrWhiteSpace(text))
         {
-            await chat.ReplyAsync("This source has no text to read, so it has no findings.");
+            await chat.NoteAsync("This source has no text to read, so it has no findings.");
             await emit(new FindingsExtracted(source.Id, []));
             return [];
         }
@@ -113,12 +113,12 @@ public sealed class ExtractExecutor(RunContext run) : Executor<ResearchState, Re
         catch (ModelOutputException)
         {
             // Its tokens were reported call by call, so they are not added again.
-            await chat.ReplyAsync("The extractor's answer could not be read, so this source has no findings.");
+            await chat.NoteAsync("The extractor's answer could not be read, so this source has no findings.");
             findings = [];
         }
         catch (ServiceException e) when (e is not (AuthRequiredException or QuotaExhaustedException))
         {
-            await chat.ReplyAsync($"The model service reported '{e.ErrorKind}', so this source has no findings.");
+            await chat.NoteAsync($"The model service reported '{e.ErrorKind}', so this source has no findings.");
             findings = [];
         }
 

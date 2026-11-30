@@ -81,7 +81,7 @@ public sealed class SearchAgentExecutor(RunContext run) : Executor<ResearchState
         }
         else
         {
-            await chat.ReplyAsync(finished);
+            await chat.NoteAsync(finished);
         }
 
         // Tokens are counted per call, as each call completes, so the exception's totals are the same tokens and the

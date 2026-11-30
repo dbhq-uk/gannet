@@ -26,6 +26,9 @@ public sealed class ChatLog(Func<RunEvent, ValueTask> emit, ChatLane lane, strin
     /// <summary>Saved as it is. Pass only the model's own words, never search or reader result text.</summary>
     public ValueTask ReplyAsync(string text) => SavedAsync(ChatEntryKind.Reply, text);
 
+    /// <summary>Gannet's own words about what happened (a dropped section, a cut-off), saved as it is under the kind Note, never as the model's Reply. Pass nothing from the model, a page or a server.</summary>
+    public ValueTask NoteAsync(string text) => SavedAsync(ChatEntryKind.Note, text);
+
     /// <summary>Saved as it is. Pass only the model's call (tool name and arguments), never a result.</summary>
     public ValueTask ToolCallAsync(string text) => SavedAsync(ChatEntryKind.ToolCall, text);
 

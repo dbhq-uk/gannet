@@ -94,6 +94,9 @@ public enum ChatEntryKind
     Reply,
     ToolCall,
     ToolResult,
+
+    /// <summary>Gannet's own words (a section dropped, a source with no findings), never the model's. Added last so the saved values before it keep their numbers.</summary>
+    Note,
 }
 
 /// <summary>One message in a stage's chat, as saved. Never holds page text or snippets: where the live message did, this is its redacted copy.</summary>
