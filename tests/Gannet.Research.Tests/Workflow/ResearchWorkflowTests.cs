@@ -28,7 +28,7 @@ public class ResearchWorkflowTests
     }
 
     [Fact]
-    public async Task Usage_events_add_up_to_the_scripted_models_usage_and_saved_chat_splits_notes_from_replies()
+    public async Task Usage_events_add_up_to_the_scripted_models_usage()
     {
         using var h = new Harness(ResearchMode.Fixed, rounds: 1);
         var result = await WorkflowRunner.RunAsync(ResearchWorkflow.Build(h.Context), h.Initial);
@@ -38,9 +38,27 @@ public class ResearchWorkflowTests
         Assert.Equal(h.Model.Calls.Count, usage.Sum(u => u.Calls));
         Assert.Equal(10L * h.Model.Calls.Count, usage.Sum(u => u.InputTokens));
         Assert.Equal(5L * h.Model.Calls.Count, usage.Sum(u => u.OutputTokens));
-        var chat = result.Events.OfType<ChatEntry>().ToList();
-        Assert.Contains(chat, c => c.Kind == ChatEntryKind.Reply);
-        Assert.DoesNotContain(chat, c => c.Kind == ChatEntryKind.Reply && c.Text.StartsWith("gannet", StringComparison.OrdinalIgnoreCase) && c.Chat.StartsWith("read", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public async Task Saved_chat_keeps_gannets_own_lines_as_notes_and_the_models_text_as_replies()
+    {
+        const string note = "The extractor's answer could not be read, so this source has no findings.";
+        using var h = new Harness(ResearchMode.Fixed, rounds: 0);
+        // The extractor's answer for one source is not JSON, so Extract saves its own note for that source.
+        h.Overrides["extractor"] = messages => ScriptedChatClient.UserText(messages).Contains("Source: Colonies", StringComparison.Ordinal)
+            ? ScriptedChatClient.Text("not json at all")
+            : ScriptedChatClient.Text("""{"findings":["A finding."]}""");
+        var result = await WorkflowRunner.RunAsync(ResearchWorkflow.Build(h.Context), h.Initial);
+
+        Assert.Null(result.Error);
+        var chat = result.Events.Where(e => e is not ITransientEvent).OfType<ChatEntry>().ToList();
+        Assert.Contains(chat, c => c.Kind == ChatEntryKind.Note && c.Text == note);
+        Assert.DoesNotContain(chat, c => c.Kind == ChatEntryKind.Reply && c.Text.Contains(note, StringComparison.Ordinal));
+        Assert.Contains(chat, c => c.Kind == ChatEntryKind.Reply && c.Text.Contains("dive into the sea", StringComparison.Ordinal));
+        var notes = chat.Where(c => c.Kind == ChatEntryKind.Note).Select(c => c.Text).Distinct().ToList();
+        Assert.NotEmpty(notes);
+        Assert.DoesNotContain(chat, c => c.Kind == ChatEntryKind.Reply && notes.Any(n => c.Text.Contains(n, StringComparison.Ordinal)));
     }
 
     [Fact]
