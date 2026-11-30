@@ -811,12 +811,12 @@ public class SearchSessionTests
     }
 
     /// <summary>A copy of a context with something changed. RunContext has a private page store, so this builds a fresh one.</summary>
-    internal static RunContext Rebuild(RunContext source, ResearchBudget? budget = null, int? maxPageCharacters = null, ISearchProvider? search = null, ReaderChain? readers = null, ModelHandle? fast = null, int? concurrency = null) =>
+    internal static RunContext Rebuild(RunContext source, ResearchBudget? budget = null, int? maxPageCharacters = null, ISearchProvider? search = null, ReaderChain? readers = null, ModelHandle? fast = null, int? concurrency = null, ModelHandle? main = null) =>
         new()
         {
             RunId = source.RunId,
             Request = budget is null ? source.Request : source.Request with { Budget = budget },
-            Main = source.Main,
+            Main = main ?? source.Main,
             Fast = fast ?? source.Fast,
             Search = search ?? source.Search,
             Readers = readers ?? source.Readers,

@@ -31,6 +31,12 @@ public sealed partial class ScriptedChatClient : IChatClient
     /// </summary>
     public bool RequireKnownRole { get; init; } = true;
 
+    /// <summary>
+    /// When set, a streamed call is answered by this instead of by the response script, so a test can make a stream end
+    /// with a chosen finish reason, end without one, or fail part-way. A call is still recorded and still needs a known role.
+    /// </summary>
+    public Func<IReadOnlyList<ChatMessage>, ChatOptions?, CancellationToken, IAsyncEnumerable<ChatResponseUpdate>>? Streamer { get; set; }
+
     /// <summary>Every call's messages, in order. Read it after the run, not while calls are in flight.</summary>
     public List<IReadOnlyList<ChatMessage>> Calls { get; } = [];
 
@@ -68,6 +74,34 @@ public sealed partial class ScriptedChatClient : IChatClient
     public Task<ChatResponse> GetResponseAsync(IEnumerable<ChatMessage> messages, ChatOptions? options = null, CancellationToken cancellationToken = default)
     {
         cancellationToken.ThrowIfCancellationRequested();
+        var list = Record(messages, options);
+        return respond(list, options, cancellationToken);
+    }
+
+    public async IAsyncEnumerable<ChatResponseUpdate> GetStreamingResponseAsync(IEnumerable<ChatMessage> messages, ChatOptions? options = null, [EnumeratorCancellation] CancellationToken cancellationToken = default)
+    {
+        var streamer = Streamer;
+        if (streamer is not null)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            var list = Record(messages, options);
+            await foreach (var update in streamer(list, options, cancellationToken).WithCancellation(cancellationToken))
+            {
+                yield return update;
+            }
+
+            yield break;
+        }
+
+        var response = await GetResponseAsync(messages, options, cancellationToken);
+        foreach (var update in response.ToChatResponseUpdates())
+        {
+            yield return update;
+        }
+    }
+
+    private List<ChatMessage> Record(IEnumerable<ChatMessage> messages, ChatOptions? options)
+    {
         var list = messages.ToList();
         if (RequireKnownRole && RoleOf(list, options) == "unknown")
         {
@@ -79,16 +113,7 @@ public sealed partial class ScriptedChatClient : IChatClient
             Calls.Add(list);
         }
 
-        return respond(list, options, cancellationToken);
-    }
-
-    public async IAsyncEnumerable<ChatResponseUpdate> GetStreamingResponseAsync(IEnumerable<ChatMessage> messages, ChatOptions? options = null, [EnumeratorCancellation] CancellationToken cancellationToken = default)
-    {
-        var response = await GetResponseAsync(messages, options, cancellationToken);
-        foreach (var update in response.ToChatResponseUpdates())
-        {
-            yield return update;
-        }
+        return list;
     }
 
     public object? GetService(Type serviceType, object? serviceKey = null) => serviceType.IsInstanceOfType(this) ? this : null;
