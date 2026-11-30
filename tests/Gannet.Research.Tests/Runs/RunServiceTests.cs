@@ -1,4 +1,5 @@
 using System.Text;
+using System.Text.Json;
 using Gannet.Core.Configuration;
 using Gannet.Core.Credibility;
 using Gannet.Core.Domain;
@@ -250,6 +251,36 @@ public sealed class RunServiceTests : IAsyncDisposable
         Assert.Empty(second.Search.Queries);   // resumed from a checkpoint, not started again
         Assert.Equal(ResearchMode.Fixed, done.Mode);
         gate.TrySetResult();
+    }
+
+    [Fact]
+    public async Task A_second_stop_keeps_the_plan_when_the_saved_log_never_read_it_back()
+    {
+        var (firstService, firstHost, first) = Start(extractGate: new TaskCompletionSource());
+        await firstHost.StartAsync(CancellationToken.None);
+        var started = await firstService.StartAsync(Request(), CancellationToken.None);
+        await first.World.ExtractStarted.Task.WaitAsync(Limit);
+        await firstHost.StopAsync(CancellationToken.None);
+        hosts.Remove(firstHost);
+        var plan = (await firstService.GetAsync(started.Id, Caller.Local, CancellationToken.None))!.Plan;
+        Assert.NotNull(plan);
+
+        // The first stop came in the stream's lag: the plan is on the record, but its PlanReady never reached the log.
+        var store = new RunStore(blobs, TimeProvider.System);
+        var events = await store.GetEventsAsync(started.Id, CancellationToken.None);
+        await store.SaveEventsAsync(started.Id, [.. events.Where(e => e is not PlanReady)], CancellationToken.None);
+
+        // The run resumes past the plan step, so nothing makes the plan again. It blocks in extract and is stopped again.
+        var (secondService, secondHost, second) = Start(extractGate: new TaskCompletionSource());
+        await secondHost.StartAsync(CancellationToken.None);
+        await second.World.ExtractStarted.Task.WaitAsync(Limit);
+        await secondHost.StopAsync(CancellationToken.None);
+        hosts.Remove(secondHost);
+
+        var stopped = (await secondService.GetAsync(started.Id, Caller.Local, CancellationToken.None))!;
+        Assert.Equal(RunStatus.Interrupted, stopped.Status);
+        Assert.NotNull(stopped.Plan);
+        Assert.Equal(JsonSerializer.Serialize(plan), JsonSerializer.Serialize(stopped.Plan));
     }
 
     [Fact]

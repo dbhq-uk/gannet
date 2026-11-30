@@ -49,7 +49,7 @@ public sealed partial class RunService(IRunStore store, ResearchRunner runner, I
         if (resume)
         {
             // Seed before the run is visible, so a watcher that attaches while it waits in the queue gets its history.
-            running.Seed(await store.GetEventsAsync(id, CancellationToken.None));
+            running.Seed(await store.GetEventsAsync(id, CancellationToken.None), (await store.GetAsync(id, CancellationToken.None))?.Plan);
         }
 
         if (!live.TryAdd(id, running))
