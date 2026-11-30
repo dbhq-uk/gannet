@@ -209,7 +209,8 @@ public sealed partial class RunService(IRunStore store, ResearchRunner runner, I
         try
         {
             running.Saver = new EventLogSaver(store, running, time, LogSaveInterval, e => LogEventSaveFailed(log, id, e));
-            record = record with { Status = RunStatus.Running, StartedAt = record.StartedAt ?? time.GetUtcNow(), FinishedAt = null, Error = null };
+            // A resumed run keeps the mode it started in: the graph routes by the checkpointed state, not by the model today.
+            record = record with { Mode = record.Mode ?? running.Mode, Status = RunStatus.Running, StartedAt = record.StartedAt ?? time.GetUtcNow(), FinishedAt = null, Error = null };
             await store.SaveAsync(record, CancellationToken.None);
             await RunToEndAsync(record, resume, running, cts, hostStopping);
         }

@@ -9,6 +9,7 @@ using Gannet.Core.Storage;
 using Gannet.Research.Prompts;
 using Gannet.Research.Workflow;
 using Microsoft.Agents.AI.Workflows;
+using Microsoft.Agents.AI.Workflows.Checkpointing;
 using Microsoft.Extensions.Options;
 
 namespace Gannet.Research.Runs;
@@ -58,14 +59,12 @@ public sealed class ResearchRunner(
             RunCancellation = ct,
         };
 
-        var workflow = ResearchWorkflow.Build(context);
         var checkpoint = resume ? await checkpoints.GetLatestCheckpointAsync(record.Id, ct) : null;
 
         publish(new RunStarted(mode, main.Name, fast.Name, request.Search, request.Readers, checkpoint is not null) { At = time.GetUtcNow() });
 
-        await using var run = checkpoint is not null
-            ? await InProcessExecution.ResumeStreamingAsync(workflow, checkpoint, checkpoints, ct)
-            : await InProcessExecution.RunStreamingAsync(workflow, new ResearchState { RunId = record.Id, Question = request.Question, Mode = mode }, checkpoints, record.Id, ct);
+        var initial = new ResearchState { RunId = record.Id, Question = request.Question, Mode = mode };
+        await using var run = await OpenAsync(context, checkpoint, initial, publish, ct);
 
         // Cancelling the watch alone does not stop the workflow; stop it explicitly.
         await using var stop = ct.Register(() => _ = run.CancelRunAsync().AsTask());
@@ -78,7 +77,7 @@ public sealed class ResearchRunner(
                     publish(g.RunEvent);
                     break;
                 case WorkflowOutputEvent { Data: ResearchState final }:
-                    return new RunOutcome(final, mode);
+                    return new RunOutcome(final, final.Mode);
                 case ExecutorFailedEvent failed:
                     throw failed.Data as Exception ?? new InvalidOperationException($"The {failed.ExecutorId} step failed.");
                 case WorkflowErrorEvent error:
@@ -88,5 +87,35 @@ public sealed class ResearchRunner(
 
         ct.ThrowIfCancellationRequested();
         throw new InvalidOperationException("The research workflow ended without a report.");
+    }
+
+    /// <summary>
+    /// Opens the run: from the checkpoint when there is one, otherwise from the question. Restoring a checkpoint happens
+    /// inside the resume call itself, before any step runs, so a failure there means the saved progress is unusable (it
+    /// cannot be read, or it does not fit the graph). That is told apart from a step failing, which only shows once the
+    /// run is being watched. When it happens the checkpoints are deleted and the run starts again, once.
+    /// </summary>
+    private async Task<StreamingRun> OpenAsync(RunContext context, CheckpointInfo? checkpoint, ResearchState initial, Action<RunEvent> publish, CancellationToken ct)
+    {
+        if (checkpoint is not null)
+        {
+            try
+            {
+                return await InProcessExecution.ResumeStreamingAsync(ResearchWorkflow.Build(context), checkpoint, checkpoints, ct);
+            }
+            catch (Exception) when (!ct.IsCancellationRequested)
+            {
+                foreach (var key in await blobs.ListAsync($"checkpoints/{initial.RunId}/", CancellationToken.None))
+                {
+                    await blobs.DeleteAsync(key, CancellationToken.None);
+                }
+
+                var chat = new ChatLog(e => { publish(e with { At = time.GetUtcNow() }); return default; }, ChatLane.Plan, "restart", "Run");
+                await chat.NoteAsync("The saved progress could not be restored, so the run started again.");
+            }
+        }
+
+        // A new graph: the one the failed restore used stays owned by that attempt and cannot be used again.
+        return await InProcessExecution.RunStreamingAsync(ResearchWorkflow.Build(context), initial, checkpoints, initial.RunId, ct);
     }
 }

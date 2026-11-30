@@ -103,6 +103,7 @@ internal sealed class LiveRun(string id)
         lock (gate)
         {
             events.AddRange(history.Where(e => e is not (ITransientEvent or RunFinished)));
+            Mode = events.OfType<RunStarted>().FirstOrDefault()?.Mode ?? Mode;
             LastPlan = events.OfType<PlanReady>().LastOrDefault()?.Plan ?? LastPlan;
         }
     }

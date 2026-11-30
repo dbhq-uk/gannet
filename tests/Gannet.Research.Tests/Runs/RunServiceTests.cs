@@ -25,7 +25,7 @@ public sealed class RunServiceTests : IAsyncDisposable
     private readonly List<RunHost> hosts = [];
     private readonly List<Harness> harnesses = [];
 
-    private (RunService Service, RunHost Host, Harness Harness) Start(int maxConcurrent = 2, int rounds = 0, TaskCompletionSource? extractGate = null)
+    private (RunService Service, RunHost Host, Harness Harness) Start(int maxConcurrent = 2, int rounds = 0, TaskCompletionSource? extractGate = null, bool agentCapable = false)
     {
         var h = new Harness(ResearchMode.Fixed, rounds) { ExtractGate = extractGate };
         harnesses.Add(h);
@@ -35,7 +35,7 @@ public sealed class RunServiceTests : IAsyncDisposable
             Budget = new ResearchBudget { MaxSearches = 3, ResultsPerSearch = 2, MaxPages = 6, MaxRounds = rounds, MaxSections = 4 },
         });
         var store = new RunStore(blobs, TimeProvider.System);
-        var factory = new FakeChatClientFactory(h.Model, new ModelCapabilities(8192, false)); // fixed mode
+        var factory = new FakeChatClientFactory(h.Model, agentCapable ? new ModelCapabilities(32768, true) : new ModelCapabilities(8192, false)); // fixed mode unless asked
         var catalog = new FakeServiceCatalog(h.Search, h.Reader);
         var runner = new ResearchRunner(factory, catalog, new CredibilityScorer(CredibilityRules.LoadDefault()), new PromptLibrary(null), blobs, options, TimeProvider.System);
         var service = new RunService(store, runner, blobs, TimeProvider.System, NullLogger<RunService>.Instance);
@@ -422,6 +422,33 @@ public sealed class RunServiceTests : IAsyncDisposable
     }
 
     [Fact]
+    public async Task A_resumed_run_keeps_the_mode_it_started_in_even_if_the_model_would_now_choose_another()
+    {
+        var gate = new TaskCompletionSource();
+        var (firstService, firstHost, first) = Start(extractGate: gate);
+        await firstHost.StartAsync(CancellationToken.None);
+        var started = await firstService.StartAsync(Request(), CancellationToken.None);
+        await first.World.ExtractStarted.Task.WaitAsync(Limit);
+        await firstService.FlushLogAsync(started.Id);
+
+        // The process dies mid-run: the record still reads Running, with no mode saved on it.
+        blobs.Frozen = true;
+        await firstHost.StopAsync(CancellationToken.None);
+        hosts.Remove(firstHost);
+        blobs.Frozen = false;
+        Assert.Null((await firstService.GetAsync(started.Id, Caller.Local, CancellationToken.None))!.Mode);
+
+        // The next process has a model that would choose agent mode.
+        var (secondService, secondHost, _) = Start(agentCapable: true);
+        await secondHost.StartAsync(CancellationToken.None);
+        var done = await UntilAsync(secondService, started.Id, r => r.Status == RunStatus.Completed);
+
+        Assert.Equal(ResearchMode.Fixed, done.Mode);
+        Assert.All((await SavedEventsAsync(started.Id)).OfType<RunStarted>(), e => Assert.Equal(ResearchMode.Fixed, e.Mode));
+        gate.TrySetResult();
+    }
+
+    [Fact]
     public async Task A_resumed_run_waiting_in_the_queue_gives_its_earlier_events_to_a_watcher()
     {
         var (service, host, first) = Start(maxConcurrent: 1);
@@ -466,6 +493,37 @@ public sealed class RunServiceTests : IAsyncDisposable
         await watched.WaitAsync(Limit);
         Assert.Single(seen, e => e is RunFinished);
         Assert.IsType<RunFinished>(seen[^1]);
+    }
+
+    [Theory]
+    [InlineData("not json at all")]
+    [InlineData("{\"x\":1}")]
+    public async Task A_run_whose_checkpoint_cannot_be_restored_starts_again_once_and_says_so(string corruption)
+    {
+        var (service, host, h) = Start();
+        h.Overrides["gap checker"] = _ => ScriptedChatClient.Text("not json");
+        await host.StartAsync(CancellationToken.None);
+        var started = await service.StartAsync(Request(rounds: 1), CancellationToken.None);
+        await UntilAsync(service, started.Id, r => r.Status == RunStatus.Failed);
+
+        var checkpointKeys = (await blobs.ListAsync($"checkpoints/{started.Id}/", CancellationToken.None)).Where(k => !k.EndsWith("index.json", StringComparison.Ordinal)).ToList();
+        Assert.NotEmpty(checkpointKeys);
+        foreach (var key in checkpointKeys)
+        {
+            await blobs.PutAsync(key, Encoding.UTF8.GetBytes(corruption), CancellationToken.None);
+        }
+
+        h.Overrides.Remove("gap checker");
+        var searchesBefore = h.Search.Queries.Count;
+        Assert.True(await service.ResumeAsync(started.Id, Caller.Local, CancellationToken.None));
+        var done = await UntilAsync(service, started.Id, r => r.Status is RunStatus.Completed or RunStatus.Failed);
+
+        Assert.True(done.Status == RunStatus.Completed, done.Error);
+        Assert.True(h.Search.Queries.Count > searchesBefore);   // it started again from the question
+        var saved = await SavedEventsAsync(started.Id);
+        Assert.Single(saved, e => e is ChatEntry { Kind: ChatEntryKind.Note, Text: "The saved progress could not be restored, so the run started again." });
+        Assert.Single(saved, e => e is RunFinished);
+        Assert.Empty(await blobs.ListAsync($"checkpoints/{started.Id}/", CancellationToken.None));
     }
 
     [Fact]
