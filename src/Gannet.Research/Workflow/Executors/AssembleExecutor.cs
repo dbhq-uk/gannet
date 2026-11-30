@@ -10,8 +10,10 @@ public sealed class AssembleExecutor(RunContext run) : Executor<ResearchState>(E
 {
     private const int MinimumReportCharacters = 500;
 
-    public override async ValueTask HandleAsync(ResearchState state, IWorkflowContext context, CancellationToken cancellationToken = default)
+    public override async ValueTask HandleAsync(ResearchState state, IWorkflowContext context, CancellationToken handlerToken = default)
     {
+        using var runLink = run.LinkCancellation(handlerToken);
+        var cancellationToken = runLink.Token;
         var emit = run.EmitterFor(context, cancellationToken);
         var plan = state.Plan ?? throw new InvalidOperationException("The report needs a plan.");
         var accessed = DateOnly.FromDateTime(run.Time.GetUtcNow().UtcDateTime);

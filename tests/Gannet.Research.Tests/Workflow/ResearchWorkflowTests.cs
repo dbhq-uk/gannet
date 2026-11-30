@@ -1,0 +1,138 @@
+using Gannet.Core.Domain;
+using Gannet.Core.Events;
+using Gannet.Research.Workflow;
+using Gannet.TestSupport;
+using Microsoft.Agents.AI.Workflows;
+using Microsoft.Extensions.AI;
+
+namespace Gannet.Research.Tests.Workflow;
+
+public class ResearchWorkflowTests
+{
+    [Fact]
+    public async Task Fixed_mode_with_one_follow_up_round_produces_a_cited_report()
+    {
+        using var h = new Harness(ResearchMode.Fixed, rounds: 1);
+        var result = await WorkflowRunner.RunAsync(ResearchWorkflow.Build(h.Context), h.Initial);
+
+        Assert.Null(result.Error);
+        var report = result.Output!.Report!;
+        Assert.DoesNotContain("[S", report.Markdown, StringComparison.Ordinal);
+        Assert.Contains("[1]", report.Markdown, StringComparison.Ordinal);
+        Assert.Contains("gannet nesting sites", h.Search.Queries);
+        Assert.Contains(result.Events, e => e is GapChecked { SearchingAgain: true });
+        Assert.Contains(result.Events, e => e is CitationRemoved { Citation: "[S99]" });
+        Assert.Equal(4, result.Output.Sources.Count);
+        Assert.True(report.CitationCoverage > 0.9);
+        Harness.AssertNoSentinelSaved(result.Events, result.Output);
+    }
+
+    [Fact]
+    public async Task Usage_events_add_up_to_the_scripted_models_usage_and_saved_chat_splits_notes_from_replies()
+    {
+        using var h = new Harness(ResearchMode.Fixed, rounds: 1);
+        var result = await WorkflowRunner.RunAsync(ResearchWorkflow.Build(h.Context), h.Initial);
+
+        Assert.Null(result.Error);
+        var usage = result.Events.OfType<ModelUsage>().ToList();
+        Assert.Equal(h.Model.Calls.Count, usage.Sum(u => u.Calls));
+        Assert.Equal(10L * h.Model.Calls.Count, usage.Sum(u => u.InputTokens));
+        Assert.Equal(5L * h.Model.Calls.Count, usage.Sum(u => u.OutputTokens));
+        var chat = result.Events.OfType<ChatEntry>().ToList();
+        Assert.Contains(chat, c => c.Kind == ChatEntryKind.Reply);
+        Assert.DoesNotContain(chat, c => c.Kind == ChatEntryKind.Reply && c.Text.StartsWith("gannet", StringComparison.OrdinalIgnoreCase) && c.Chat.StartsWith("read", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public async Task Agent_mode_runs_the_search_agent_once_per_round()
+    {
+        using var h = new Harness(ResearchMode.Agent, rounds: 1);
+        var result = await WorkflowRunner.RunAsync(ResearchWorkflow.Build(h.Context), h.Initial);
+
+        Assert.Null(result.Error);
+        Assert.NotNull(result.Output!.Report);
+        // One ModelUsage per model call (Task 24 ruling): each round's agent makes 4 calls (3 tool calls, then the answer).
+        Assert.Equal(2 * 4, result.Events.Count(e => e is ModelUsage { Step: "search" }));
+        Assert.DoesNotContain(result.Events, e => e is SearchStarted { Query: "gannet colonies" }); // the agent chose its own search
+    }
+
+    [Fact]
+    public async Task Zero_rounds_never_runs_the_gap_model()
+    {
+        using var h = new Harness(ResearchMode.Fixed, rounds: 0);
+        var result = await WorkflowRunner.RunAsync(ResearchWorkflow.Build(h.Context), h.Initial);
+
+        Assert.Null(result.Error);
+        Assert.DoesNotContain(h.Model.Calls, c => ScriptedChatClient.RoleOf(c, null) == "gap checker");
+        Assert.DoesNotContain("gannet nesting sites", h.Search.Queries);
+    }
+
+    [Fact]
+    public async Task No_results_anywhere_stops_with_the_guard_message()
+    {
+        using var h = new Harness(ResearchMode.Fixed, rounds: 1, search: _ => []);
+        var result = await WorkflowRunner.RunAsync(ResearchWorkflow.Build(h.Context), h.Initial);
+
+        var guard = Assert.IsType<ResearchGuardException>(result.Error);
+        Assert.Contains("at least 2 are needed", guard.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task Cancelling_the_run_stops_a_blocked_writer_without_output()
+    {
+        using var cts = new CancellationTokenSource();
+        using var h = new Harness(ResearchMode.Fixed, rounds: 0, runCancellation: cts.Token);
+        var writerStarted = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        h.Model.Streamer = (_, _, ct) => Blocked(writerStarted, ct);
+
+        var running = WorkflowRunner.RunAsync(ResearchWorkflow.Build(h.Context), h.Initial);
+        await writerStarted.Task.WaitAsync(TimeSpan.FromSeconds(60));
+        await cts.CancelAsync();
+        var result = await running.WaitAsync(TimeSpan.FromSeconds(60));
+
+        Assert.Null(result.Output);
+        Assert.IsAssignableFrom<OperationCanceledException>(result.Error);
+    }
+
+    private static async IAsyncEnumerable<ChatResponseUpdate> Blocked(TaskCompletionSource started, [System.Runtime.CompilerServices.EnumeratorCancellation] CancellationToken ct)
+    {
+        started.TrySetResult();
+        await Task.Delay(Timeout.Infinite, ct);
+        yield break;
+    }
+
+    [Fact]
+    public async Task Parallel_chat_logs_through_the_real_workflow_lose_no_entries()
+    {
+        using var h = new Harness();
+        var step = new ParallelEmitter(h.Context);
+        var workflow = new WorkflowBuilder(step).WithOutputFrom(step).Build();
+        var result = await WorkflowRunner.RunAsync(workflow, h.Initial);
+
+        Assert.Null(result.Error);
+        var entries = result.Events.OfType<ChatEntry>().ToList();
+        Assert.Equal(ParallelEmitter.Logs * ParallelEmitter.Entries, entries.Count);
+        Assert.Equal(ParallelEmitter.Logs * ParallelEmitter.Entries, entries.Select(e => e.EntryId).Distinct().Count());
+    }
+
+    private sealed class ParallelEmitter(RunContext run) : Executor<ResearchState, ResearchState>("parallel-emitter")
+    {
+        public const int Logs = 4;
+        public const int Entries = 200;
+
+        public override async ValueTask<ResearchState> HandleAsync(ResearchState state, IWorkflowContext context, CancellationToken cancellationToken = default)
+        {
+            var emit = run.EmitterFor(context, cancellationToken);
+            await Task.WhenAll(Enumerable.Range(0, Logs).Select(async n =>
+            {
+                var log = new ChatLog(emit, ChatLane.Read, $"read-S{n}", $"S{n}");
+                for (var i = 0; i < Entries; i++)
+                {
+                    await Task.Yield();
+                    await log.NoteAsync($"note {i}");
+                }
+            }));
+            return state;
+        }
+    }
+}

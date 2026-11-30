@@ -16,8 +16,10 @@ public sealed class SearchAgentExecutor(RunContext run) : Executor<ResearchState
     /// <summary>Iterations of the tool loop allowed beyond one per search and one per page read.</summary>
     internal const int ExtraIterations = 3;
 
-    public override async ValueTask<ResearchState> HandleAsync(ResearchState state, IWorkflowContext context, CancellationToken cancellationToken = default)
+    public override async ValueTask<ResearchState> HandleAsync(ResearchState state, IWorkflowContext context, CancellationToken handlerToken = default)
     {
+        using var runLink = run.LinkCancellation(handlerToken);
+        var cancellationToken = runLink.Token;
         if (!run.Main.Capabilities.CanRunAgentMode)
         {
             throw new ResearchGuardException(ExecutorIds.SearchAgent, "The main model cannot call tools, or its context is too small, so it cannot drive the search. Use fixed mode or pick another model.");

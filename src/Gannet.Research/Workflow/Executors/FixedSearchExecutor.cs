@@ -8,8 +8,10 @@ namespace Gannet.Research.Workflow.Executors;
 /// </summary>
 public sealed class FixedSearchExecutor(RunContext run) : Executor<ResearchState, ResearchState>(ExecutorIds.FixedSearch)
 {
-    public override async ValueTask<ResearchState> HandleAsync(ResearchState state, IWorkflowContext context, CancellationToken cancellationToken = default)
+    public override async ValueTask<ResearchState> HandleAsync(ResearchState state, IWorkflowContext context, CancellationToken handlerToken = default)
     {
+        using var runLink = run.LinkCancellation(handlerToken);
+        var cancellationToken = runLink.Token;
         var emit = run.EmitterFor(context, cancellationToken);
         var session = new SearchSession(run, state, emit);
         var before = state.Sources.Select(s => s.Id).ToHashSet();

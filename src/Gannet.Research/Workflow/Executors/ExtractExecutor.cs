@@ -17,8 +17,10 @@ public sealed class ExtractExecutor(RunContext run) : Executor<ResearchState, Re
     internal const int MaxFindingCharacters = 300;
     private const int ReserveTokens = 1500;
 
-    public override async ValueTask<ResearchState> HandleAsync(ResearchState state, IWorkflowContext context, CancellationToken cancellationToken = default)
+    public override async ValueTask<ResearchState> HandleAsync(ResearchState state, IWorkflowContext context, CancellationToken handlerToken = default)
     {
+        using var runLink = run.LinkCancellation(handlerToken);
+        var cancellationToken = runLink.Token;
         var targets = state.Sources.Where(s => s.Included && !s.Extracted).ToList();
         if (targets.Count == 0)
         {

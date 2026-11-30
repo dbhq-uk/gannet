@@ -13,8 +13,10 @@ public sealed class GapCheckExecutor(RunContext run) : Executor<ResearchState, R
     internal const int MaxGaps = 10;
     internal const int MaxGapCharacters = 300;
 
-    public override async ValueTask<ResearchState> HandleAsync(ResearchState state, IWorkflowContext context, CancellationToken cancellationToken = default)
+    public override async ValueTask<ResearchState> HandleAsync(ResearchState state, IWorkflowContext context, CancellationToken handlerToken = default)
     {
+        using var runLink = run.LinkCancellation(handlerToken);
+        var cancellationToken = runLink.Token;
         var usage = state.Usage;
 
         if (state.Round < run.Budget.MaxRounds)

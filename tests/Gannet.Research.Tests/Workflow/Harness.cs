@@ -29,10 +29,12 @@ internal sealed class Harness : IDisposable
     private readonly List<(SearchSession Session, ResearchState Start)> sessions = [];
     private readonly List<ResearchState> outputs = [];
     private readonly int rounds;
+    private readonly CancellationToken runCancellation;
 
-    public Harness(ResearchMode mode = ResearchMode.Fixed, int rounds = 1, Func<string, IReadOnlyList<SearchHit>>? search = null, ModelCapabilities? capabilities = null)
+    public Harness(ResearchMode mode = ResearchMode.Fixed, int rounds = 1, Func<string, IReadOnlyList<SearchHit>>? search = null, ModelCapabilities? capabilities = null, CancellationToken runCancellation = default)
     {
         this.rounds = rounds;
+        this.runCancellation = runCancellation;
         World = new ScriptedResearch(search);
         Handle = new ModelHandle("scripted", World.Model, capabilities ?? new ModelCapabilities(32768, true));
         Context = Build(new ReaderChain([World.Reader]), 4);
@@ -84,6 +86,7 @@ internal sealed class Harness : IDisposable
         CitationStyle = CitationStyles.Get("apa"),
         Time = TimeProvider.System,
         Concurrency = concurrency,
+        RunCancellation = runCancellation,
     };
 
     /// <summary>

@@ -56,6 +56,13 @@ public sealed class RunContext
 
     public bool TryGetSnippet(SourceId id, [NotNullWhen(true)] out string? text) => snippets.TryGetValue(id, out text);
 
+    /// <summary>Cancels the whole run. RunService sets it. Agent Framework does not pass the caller's token into an executor, so every executor links this with its own.</summary>
+    public CancellationToken RunCancellation { get; init; }
+
+    /// <summary>A token source that cancels when either the handler's token or the run's token does.</summary>
+    public CancellationTokenSource LinkCancellation(CancellationToken handlerToken) =>
+        CancellationTokenSource.CreateLinkedTokenSource(handlerToken, RunCancellation);
+
     public ResearchBudget Budget => Request.Budget;
 
     /// <summary>An emitter that raises each run event through the workflow's own event stream, stamped with the run clock.</summary>

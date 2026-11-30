@@ -15,8 +15,10 @@ public sealed class PlanExecutor(RunContext run) : Executor<ResearchState, Resea
     internal const int MaxPurposeCharacters = 200;
     internal const int MaxSectionTitleCharacters = 120;
 
-    public override async ValueTask<ResearchState> HandleAsync(ResearchState state, IWorkflowContext context, CancellationToken cancellationToken = default)
+    public override async ValueTask<ResearchState> HandleAsync(ResearchState state, IWorkflowContext context, CancellationToken handlerToken = default)
     {
+        using var runLink = run.LinkCancellation(handlerToken);
+        var cancellationToken = runLink.Token;
         if (state.Plan is not null)
         {
             return state;

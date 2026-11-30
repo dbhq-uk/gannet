@@ -9,8 +9,10 @@ namespace Gannet.Research.Workflow.Executors;
 /// </summary>
 public sealed class ScoreExecutor(RunContext run) : Executor<ResearchState, ResearchState>(ExecutorIds.Score)
 {
-    public override async ValueTask<ResearchState> HandleAsync(ResearchState state, IWorkflowContext context, CancellationToken cancellationToken = default)
+    public override async ValueTask<ResearchState> HandleAsync(ResearchState state, IWorkflowContext context, CancellationToken handlerToken = default)
     {
+        using var runLink = run.LinkCancellation(handlerToken);
+        var cancellationToken = runLink.Token;
         var emit = run.EmitterFor(context, cancellationToken);
         var sources = state.Sources.ToList();
         for (var i = 0; i < sources.Count; i++)

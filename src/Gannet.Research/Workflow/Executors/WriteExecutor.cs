@@ -23,8 +23,10 @@ public sealed class WriteExecutor(RunContext run) : Executor<ResearchState, Rese
     private const int ReserveTokens = 3000;
     private const int MaxParallelSections = 3;
 
-    public override async ValueTask<ResearchState> HandleAsync(ResearchState state, IWorkflowContext context, CancellationToken cancellationToken = default)
+    public override async ValueTask<ResearchState> HandleAsync(ResearchState state, IWorkflowContext context, CancellationToken handlerToken = default)
     {
+        using var runLink = run.LinkCancellation(handlerToken);
+        var cancellationToken = runLink.Token;
         var emit = run.EmitterFor(context, cancellationToken);
         var outline = (state.Plan?.Outline ?? ["Findings"]).Take(run.Budget.MaxSections).ToList();
 
