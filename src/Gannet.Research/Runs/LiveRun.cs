@@ -108,6 +108,15 @@ internal sealed class LiveRun(string id)
         }
     }
 
+    /// <summary>The plan as soon as a step has made it, ahead of its event in the stream, so a stop never saves a run without it.</summary>
+    public void NotePlan(ResearchPlan plan)
+    {
+        lock (gate)
+        {
+            LastPlan = plan;
+        }
+    }
+
     public void Publish(RunEvent e)
     {
         lock (gate)
