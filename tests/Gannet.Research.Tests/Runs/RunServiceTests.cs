@@ -91,6 +91,28 @@ public sealed class RunServiceTests : IAsyncDisposable
         }
     }
 
+    /// <summary>
+    /// Waits until the stream has delivered everything the run emitted before it blocked in the extract step. The model's
+    /// call can start before the events ahead of it are read back, and the stream keeps its order, so the last of them
+    /// is each included source's read chat input (there are fewer sources than the model concurrency, so all of them start).
+    /// </summary>
+    private static async Task SettledAtExtractAsync(RunService service, string id)
+    {
+        var seen = new List<RunEvent>();
+        using var limit = new CancellationTokenSource(Limit);
+        await foreach (var e in service.WatchAsync(id, Caller.Local, limit.Token))
+        {
+            seen.Add(e);
+            var included = seen.OfType<SourceScored>().Where(s => s.Included).Select(s => s.Source).ToList();
+            if (included.Count > 0 && included.All(source => seen.Any(x => x is ChatEntry { Kind: ChatEntryKind.Input } entry && entry.Chat == $"read-{source}")))
+            {
+                return;
+            }
+        }
+
+        throw new InvalidOperationException($"Run {id} ended before it reached the extract step.");
+    }
+
     private async Task<string> TextAsync(string key) => Encoding.UTF8.GetString((await blobs.GetAsync(key, CancellationToken.None))!);
 
     private Task<IReadOnlyList<RunEvent>> SavedEventsAsync(string id) => new RunStore(blobs, TimeProvider.System).GetEventsAsync(id, CancellationToken.None);
@@ -152,6 +174,7 @@ public sealed class RunServiceTests : IAsyncDisposable
         await host.StartAsync(CancellationToken.None);
         var started = await service.StartAsync(Request(), CancellationToken.None);
         await h.World.ExtractStarted.Task.WaitAsync(Limit);
+        await SettledAtExtractAsync(service, started.Id);
 
         // The run is blocked in the extract step, so nothing changes until the gate opens: the wait must still be waiting.
         var waiting = service.WaitAsync(started.Id, Caller.Local, Limit, CancellationToken.None);
@@ -344,6 +367,7 @@ public sealed class RunServiceTests : IAsyncDisposable
         await host.StartAsync(CancellationToken.None);
         var started = await service.StartAsync(Request(), CancellationToken.None);
         await h.World.ExtractStarted.Task.WaitAsync(Limit);
+        await SettledAtExtractAsync(service, started.Id);
         await service.FlushLogAsync(started.Id);
 
         // The run is blocked in the extract step and has not finished, yet the earlier steps are already saved.
@@ -372,6 +396,7 @@ public sealed class RunServiceTests : IAsyncDisposable
         await firstHost.StartAsync(CancellationToken.None);
         var started = await firstService.StartAsync(Request(), CancellationToken.None);
         await first.World.ExtractStarted.Task.WaitAsync(Limit);
+        await SettledAtExtractAsync(firstService, started.Id);
         await firstService.FlushLogAsync(started.Id);
 
         // The process dies here: nothing it tries to save from now on reaches storage.
