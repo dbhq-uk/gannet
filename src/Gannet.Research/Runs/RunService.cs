@@ -1,0 +1,318 @@
+using System.Collections.Concurrent;
+using System.Reflection;
+using System.Runtime.CompilerServices;
+using System.Threading.Channels;
+using Gannet.Core.Domain;
+using Gannet.Core.Events;
+using Gannet.Core.Services;
+using Gannet.Core.Storage;
+using Gannet.Research.Workflow;
+using Microsoft.Extensions.Logging;
+
+namespace Gannet.Research.Runs;
+
+public sealed partial class RunService(IRunStore store, ResearchRunner runner, IBlobStore blobs, TimeProvider time, ILogger<RunService> log) : IRunService
+{
+    private readonly Channel<(string Id, bool Resume)> queue = Channel.CreateUnbounded<(string, bool)>();
+    private readonly ConcurrentDictionary<string, LiveRun> live = new(StringComparer.Ordinal);
+
+    internal ChannelReader<(string Id, bool Resume)> Queue => queue.Reader;
+
+    public bool HasActiveRuns => !live.IsEmpty;
+
+    public async Task<RunRecord> StartAsync(ResearchRequest request, CancellationToken ct)
+    {
+        var record = new RunRecord
+        {
+            Id = RunIds.New(),
+            Owner = request.Owner,
+            Question = request.Question,
+            Request = request,
+            Status = RunStatus.Queued,
+            CreatedAt = time.GetUtcNow(),
+        };
+        await store.SaveAsync(record, ct);
+        await EnqueueAsync(record.Id, resume: false, ct);
+        return record;
+    }
+
+    /// <summary>Queues a run. A run already queued or running in this process is left alone, so no run is worked twice.</summary>
+    internal async Task EnqueueAsync(string id, bool resume, CancellationToken ct)
+    {
+        if (!live.TryAdd(id, new LiveRun(id)))
+        {
+            return;
+        }
+
+        await queue.Writer.WriteAsync((id, resume), ct);
+    }
+
+    public async Task<RunRecord?> GetAsync(string id, Caller caller, CancellationToken ct)
+    {
+        var record = await store.GetAsync(id, ct);
+        return record is not null && caller.CanSee(record.Owner) ? record : null;
+    }
+
+    public async Task<IReadOnlyList<RunSummary>> ListAsync(Caller caller, bool all, CancellationToken ct) =>
+        await store.ListAsync(caller.IsAdmin && all ? null : caller.Owner, ct);
+
+    public async IAsyncEnumerable<RunEvent> WatchAsync(string id, Caller caller, [EnumeratorCancellation] CancellationToken ct)
+    {
+        if (await GetAsync(id, caller, ct) is null)
+        {
+            yield break;
+        }
+
+        if (live.TryGetValue(id, out var running))
+        {
+            await foreach (var e in running.WatchAsync(ct))
+            {
+                yield return e;
+            }
+
+            yield break;
+        }
+
+        foreach (var e in await store.GetEventsAsync(id, ct))
+        {
+            yield return e;
+        }
+    }
+
+    public async Task<RunView?> WaitAsync(string id, Caller caller, TimeSpan wait, CancellationToken ct)
+    {
+        if (await GetAsync(id, caller, ct) is null)
+        {
+            return null;
+        }
+
+        if (live.TryGetValue(id, out var running))
+        {
+            await running.WaitForChangeAsync(wait, ct);
+        }
+
+        var record = await store.GetAsync(id, ct);
+        var events = live.TryGetValue(id, out running) ? running.Snapshot() : await store.GetEventsAsync(id, ct);
+        return record is null ? null : new RunView(record, RunProgress.From(events));
+    }
+
+    public async Task<bool> CancelAsync(string id, Caller caller, CancellationToken ct)
+    {
+        var record = await GetAsync(id, caller, ct);
+        if (record is null || record.Status is RunStatus.Completed or RunStatus.Cancelled or RunStatus.Failed)
+        {
+            return false;
+        }
+
+        live.TryGetValue(id, out var running);
+        if (running is not null && await running.RequestCancelAsync())
+        {
+            // A worker has the run and its token is cancelled; the worker saves the run as Cancelled.
+            return true;
+        }
+
+        // Not started (queued, or left unfinished by an earlier process): nothing is running, so finish it here.
+        var finished = new RunFinished(RunStatus.Cancelled, null) { At = time.GetUtcNow() };
+        running?.Publish(finished);
+        var events = running?.Snapshot() ?? [.. await store.GetEventsAsync(id, ct), finished];
+        await store.SaveEventsAsync(id, events, CancellationToken.None);
+        await DeleteCheckpointsAsync(id);
+        await store.SaveAsync(record with { Status = RunStatus.Cancelled, FinishedAt = time.GetUtcNow(), Usage = UsageOf(events) }, CancellationToken.None);
+        if (running is not null)
+        {
+            running.Finish();
+            live.TryRemove(new KeyValuePair<string, LiveRun>(id, running));
+        }
+
+        return true;
+    }
+
+    public async Task<bool> ResumeAsync(string id, Caller caller, CancellationToken ct)
+    {
+        var record = await GetAsync(id, caller, ct);
+        if (record is null || record.Status is not (RunStatus.Failed or RunStatus.Interrupted) || live.ContainsKey(id))
+        {
+            return false;
+        }
+
+        await store.SaveAsync(record with { Status = RunStatus.Queued, Error = null, FinishedAt = null }, ct);
+        await EnqueueAsync(id, resume: true, ct);
+        return true;
+    }
+
+    public async Task<bool> DeleteAsync(string id, Caller caller, CancellationToken ct)
+    {
+        if (await GetAsync(id, caller, ct) is null)
+        {
+            return false;
+        }
+
+        live.TryGetValue(id, out var running);
+        await CancelAsync(id, caller, ct);
+
+        // A run still stopping would save itself again after the delete, so wait for it to finish first.
+        if (running is not null)
+        {
+            await running.Completion.WaitAsync(ct);
+        }
+
+        await store.DeleteAsync(id, ct);
+        return true;
+    }
+
+    public Task<RunSummary?> FindPreviousAsync(Caller caller, string question, CancellationToken ct) =>
+        store.FindPreviousAsync(caller.Owner, question, ct);
+
+    /// <summary>Runs one queued run to the end. Called by <see cref="RunHost"/>'s workers.</summary>
+    internal async Task ExecuteAsync(string id, bool resume, CancellationToken hostStopping)
+    {
+        var record = await store.GetAsync(id, CancellationToken.None);
+        if (record is null || record.Status is RunStatus.Completed or RunStatus.Cancelled)
+        {
+            if (live.TryRemove(id, out var stale))
+            {
+                stale.Finish();
+            }
+
+            return;
+        }
+
+        var running = live.GetOrAdd(id, _ => new LiveRun(id));
+        using var cts = CancellationTokenSource.CreateLinkedTokenSource(hostStopping);
+        if (running.Begin(cts) != BeginResult.Started)
+        {
+            // Cancelled while queued (Cancel finished it), or already with another worker.
+            return;
+        }
+
+        try
+        {
+            if (resume)
+            {
+                running.Seed(await store.GetEventsAsync(id, CancellationToken.None));
+            }
+
+            record = record with { Status = RunStatus.Running, StartedAt = record.StartedAt ?? time.GetUtcNow(), FinishedAt = null, Error = null };
+            await store.SaveAsync(record, CancellationToken.None);
+            await RunToEndAsync(record, resume, running, cts, hostStopping);
+        }
+        finally
+        {
+            // However the run ended, nobody may be left watching it, and the next Resume must find no stale entry.
+            running.Finish();
+            live.TryRemove(new KeyValuePair<string, LiveRun>(id, running));
+        }
+    }
+
+    private async Task RunToEndAsync(RunRecord record, bool resume, LiveRun running, CancellationTokenSource cts, CancellationToken hostStopping)
+    {
+        try
+        {
+            var outcome = await runner.RunAsync(record, resume, running.Publish, cts.Token);
+            var final = outcome.Final;
+            running.Publish(new RunFinished(RunStatus.Completed, null) { At = time.GetUtcNow() });
+            await SaveFinishedAsync(running, record with
+            {
+                Status = RunStatus.Completed,
+                FinishedAt = time.GetUtcNow(),
+                Mode = outcome.Mode,
+                Plan = final.Plan,
+                Sources = final.Sources,
+                ReportMarkdown = final.Report?.Markdown,
+                References = final.Report?.References ?? [],
+                CitationCoverage = final.Report?.CitationCoverage,
+            }, deleteCheckpoints: true);
+        }
+        catch (Exception) when (cts.IsCancellationRequested && running.CancelRequested)
+        {
+            // The person cancelled. A cancelled step arrives as a failure event, so decide by the token, not the exception.
+            running.Publish(new RunFinished(RunStatus.Cancelled, null) { At = time.GetUtcNow() });
+            await SaveFinishedAsync(running, record with { Status = RunStatus.Cancelled, FinishedAt = time.GetUtcNow(), Mode = running.Mode ?? record.Mode, Plan = running.LastPlan }, deleteCheckpoints: true);
+        }
+        catch (Exception) when (cts.IsCancellationRequested && hostStopping.IsCancellationRequested)
+        {
+            const string reason = "gannet stopped while this run was in progress; it resumes from its last checkpoint when gannet starts again.";
+            running.Publish(new RunFinished(RunStatus.Interrupted, reason) { At = time.GetUtcNow() });
+            await SaveFinishedAsync(running, record with { Status = RunStatus.Interrupted, Mode = running.Mode ?? record.Mode, Plan = running.LastPlan, Error = reason }, deleteCheckpoints: false);
+        }
+        catch (Exception e)
+        {
+            var reason = Describe(e);
+            LogRunFailed(log, record.Id, e);
+            running.Publish(new RunFinished(RunStatus.Failed, reason) { At = time.GetUtcNow() });
+            await SaveFinishedAsync(running, record with { Status = RunStatus.Failed, FinishedAt = time.GetUtcNow(), Mode = running.Mode ?? record.Mode, Plan = running.LastPlan, Error = reason }, deleteCheckpoints: false);
+        }
+    }
+
+    /// <summary>
+    /// Saves the log, then the checkpoint clean-up, then the record. The record goes last: its status is what callers
+    /// poll, so once it reads as finished the log and the checkpoints are already settled.
+    /// </summary>
+    private async Task SaveFinishedAsync(LiveRun running, RunRecord record, bool deleteCheckpoints)
+    {
+        var events = running.Snapshot();
+        await store.SaveEventsAsync(record.Id, events, CancellationToken.None);
+        if (deleteCheckpoints)
+        {
+            await DeleteCheckpointsAsync(record.Id);
+        }
+
+        // The run's usage is the sum of its model-usage events, which the log holds once for every call (Task 24 ruling).
+        await store.SaveAsync(record with { Usage = UsageOf(events) }, CancellationToken.None);
+    }
+
+    private async Task DeleteCheckpointsAsync(string id)
+    {
+        foreach (var key in await blobs.ListAsync($"checkpoints/{id}/", CancellationToken.None))
+        {
+            await blobs.DeleteAsync(key, CancellationToken.None);
+        }
+    }
+
+    private static UsageTotals UsageOf(IEnumerable<RunEvent> events)
+    {
+        var total = UsageTotals.Zero;
+        foreach (var usage in events.OfType<ModelUsage>())
+        {
+            total = total.Add(new UsageTotals(usage.Calls, usage.InputTokens, usage.OutputTokens));
+        }
+
+        return total;
+    }
+
+    private static string Describe(Exception raised)
+    {
+        var e = Unwrap(raised);
+        return e switch
+        {
+            ResearchGuardException guard => $"The run stopped at {guard.Step}: {guard.Message}",
+            ModelOutputException model => model.Message,
+            ServiceException service => service.Message,
+            UnknownServiceException unknown => unknown.Message,
+            // Never e.Message: an unexpected exception can carry server or page text, and this string is saved (Phase 3 review).
+            _ => $"The run failed ({e.GetType().Name}).",
+        };
+    }
+
+    /// <summary>The workflow may wrap a step's exception; find the one gannet wrote, if any.</summary>
+    private static Exception Unwrap(Exception e)
+    {
+        for (var current = e; current is not null; current = current is AggregateException { InnerExceptions.Count: 1 } aggregate ? aggregate.InnerExceptions[0] : current.InnerException)
+        {
+            if (current is ResearchGuardException or ModelOutputException or ServiceException or UnknownServiceException)
+            {
+                return current;
+            }
+
+            if (current is not (AggregateException or TargetInvocationException) && current.InnerException is null)
+            {
+                break;
+            }
+        }
+
+        return e;
+    }
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Run {RunId} failed")]
+    private static partial void LogRunFailed(ILogger logger, string runId, Exception exception);
+}

@@ -50,6 +50,9 @@ public sealed partial class ScriptedResearch
 
     public ScriptedChatClient Model { get; }
 
+    /// <summary>Completes the first time the extractor is asked for a reply, so a test can wait for the run to reach the extract step without sleeping.</summary>
+    public TaskCompletionSource ExtractStarted { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
+
     /// <summary>When set, the extractor waits for it, so a test can stop a run inside the extract step.</summary>
     public TaskCompletionSource? ExtractGate { get; set; }
 
@@ -69,9 +72,13 @@ public sealed partial class ScriptedResearch
     private async Task<ChatResponse> RespondAsync(IReadOnlyList<ChatMessage> messages, ChatOptions? options, CancellationToken ct)
     {
         var role = ScriptedChatClient.RoleOf(messages, options);
-        if (ExtractGate is not null && role == "extractor")
+        if (role == "extractor")
         {
-            await ExtractGate.Task.WaitAsync(ct);
+            ExtractStarted.TrySetResult();
+            if (ExtractGate is not null)
+            {
+                await ExtractGate.Task.WaitAsync(ct);
+            }
         }
 
         if (Overrides.TryGetValue(role, out var custom))
