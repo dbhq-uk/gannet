@@ -21,6 +21,7 @@ public sealed class PlanExecutor(RunContext run) : Executor<ResearchState, Resea
         var cancellationToken = runLink.Token;
         if (state.Plan is not null)
         {
+            run.PlanKnown?.Invoke(state.Plan);
             return state;
         }
 
@@ -68,6 +69,7 @@ public sealed class PlanExecutor(RunContext run) : Executor<ResearchState, Resea
             plan = plan with { Outline = ["Findings"] };
         }
 
+        run.PlanKnown?.Invoke(plan);
         await emit(new PlanReady(plan));
         return state with
         {

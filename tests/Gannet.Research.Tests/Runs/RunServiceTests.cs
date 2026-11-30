@@ -1,4 +1,5 @@
 using System.Text;
+using System.Text.Json;
 using Gannet.Core.Configuration;
 using Gannet.Core.Credibility;
 using Gannet.Core.Domain;
@@ -26,13 +27,13 @@ public sealed class RunServiceTests : IAsyncDisposable
     private readonly List<RunHost> hosts = [];
     private readonly List<Harness> harnesses = [];
 
-    private (RunService Service, RunHost Host, Harness Harness) Start(int maxConcurrent = 2, int rounds = 0, TaskCompletionSource? extractGate = null, bool agentCapable = false)
+    private (RunService Service, RunHost Host, Harness Harness) Start(int maxConcurrent = 2, int rounds = 0, TaskCompletionSource? extractGate = null, bool agentCapable = false, bool resumeOnStart = true)
     {
         var h = new Harness(ResearchMode.Fixed, rounds) { ExtractGate = extractGate };
         harnesses.Add(h);
         var options = Options.Create(new GannetOptions
         {
-            Runs = new RunsOptions { MaxConcurrent = maxConcurrent },
+            Runs = new RunsOptions { MaxConcurrent = maxConcurrent, ResumeOnStart = resumeOnStart },
             Budget = new ResearchBudget { MaxSearches = 3, ResultsPerSearch = 2, MaxPages = 6, MaxRounds = rounds, MaxSections = 4 },
         });
         var store = new RunStore(blobs, TimeProvider.System);
@@ -88,6 +89,28 @@ public sealed class RunServiceTests : IAsyncDisposable
                 throw new TimeoutException($"Run {id} did not reach the expected state (last status {run?.Status}).");
             }
         }
+    }
+
+    /// <summary>
+    /// Waits until the stream has delivered everything the run emitted before it blocked in the extract step. The model's
+    /// call can start before the events ahead of it are read back, and the stream keeps its order, so the last of them
+    /// is each included source's read chat input (there are fewer sources than the model concurrency, so all of them start).
+    /// </summary>
+    private static async Task SettledAtExtractAsync(RunService service, string id)
+    {
+        var seen = new List<RunEvent>();
+        using var limit = new CancellationTokenSource(Limit);
+        await foreach (var e in service.WatchAsync(id, Caller.Local, limit.Token))
+        {
+            seen.Add(e);
+            var included = seen.OfType<SourceScored>().Where(s => s.Included).Select(s => s.Source).ToList();
+            if (included.Count > 0 && included.All(source => seen.Any(x => x is ChatEntry { Kind: ChatEntryKind.Input } entry && entry.Chat == $"read-{source}")))
+            {
+                return;
+            }
+        }
+
+        throw new InvalidOperationException($"Run {id} ended before it reached the extract step.");
     }
 
     private async Task<string> TextAsync(string key) => Encoding.UTF8.GetString((await blobs.GetAsync(key, CancellationToken.None))!);
@@ -151,6 +174,7 @@ public sealed class RunServiceTests : IAsyncDisposable
         await host.StartAsync(CancellationToken.None);
         var started = await service.StartAsync(Request(), CancellationToken.None);
         await h.World.ExtractStarted.Task.WaitAsync(Limit);
+        await SettledAtExtractAsync(service, started.Id);
 
         // The run is blocked in the extract step, so nothing changes until the gate opens: the wait must still be waiting.
         var waiting = service.WaitAsync(started.Id, Caller.Local, Limit, CancellationToken.None);
@@ -253,6 +277,36 @@ public sealed class RunServiceTests : IAsyncDisposable
     }
 
     [Fact]
+    public async Task A_second_stop_keeps_the_plan_when_the_saved_log_never_read_it_back()
+    {
+        var (firstService, firstHost, first) = Start(extractGate: new TaskCompletionSource());
+        await firstHost.StartAsync(CancellationToken.None);
+        var started = await firstService.StartAsync(Request(), CancellationToken.None);
+        await first.World.ExtractStarted.Task.WaitAsync(Limit);
+        await firstHost.StopAsync(CancellationToken.None);
+        hosts.Remove(firstHost);
+        var plan = (await firstService.GetAsync(started.Id, Caller.Local, CancellationToken.None))!.Plan;
+        Assert.NotNull(plan);
+
+        // The first stop came in the stream's lag: the plan is on the record, but its PlanReady never reached the log.
+        var store = new RunStore(blobs, TimeProvider.System);
+        var events = await store.GetEventsAsync(started.Id, CancellationToken.None);
+        await store.SaveEventsAsync(started.Id, [.. events.Where(e => e is not PlanReady)], CancellationToken.None);
+
+        // The run resumes past the plan step, so nothing makes the plan again. It blocks in extract and is stopped again.
+        var (secondService, secondHost, second) = Start(extractGate: new TaskCompletionSource());
+        await secondHost.StartAsync(CancellationToken.None);
+        await second.World.ExtractStarted.Task.WaitAsync(Limit);
+        await secondHost.StopAsync(CancellationToken.None);
+        hosts.Remove(secondHost);
+
+        var stopped = (await secondService.GetAsync(started.Id, Caller.Local, CancellationToken.None))!;
+        Assert.Equal(RunStatus.Interrupted, stopped.Status);
+        Assert.NotNull(stopped.Plan);
+        Assert.Equal(JsonSerializer.Serialize(plan), JsonSerializer.Serialize(stopped.Plan));
+    }
+
+    [Fact]
     public async Task Cancelling_a_resumed_run_stops_it_and_removes_checkpoints()
     {
         var firstGate = new TaskCompletionSource();
@@ -313,6 +367,7 @@ public sealed class RunServiceTests : IAsyncDisposable
         await host.StartAsync(CancellationToken.None);
         var started = await service.StartAsync(Request(), CancellationToken.None);
         await h.World.ExtractStarted.Task.WaitAsync(Limit);
+        await SettledAtExtractAsync(service, started.Id);
         await service.FlushLogAsync(started.Id);
 
         // The run is blocked in the extract step and has not finished, yet the earlier steps are already saved.
@@ -341,6 +396,7 @@ public sealed class RunServiceTests : IAsyncDisposable
         await firstHost.StartAsync(CancellationToken.None);
         var started = await firstService.StartAsync(Request(), CancellationToken.None);
         await first.World.ExtractStarted.Task.WaitAsync(Limit);
+        await SettledAtExtractAsync(firstService, started.Id);
         await firstService.FlushLogAsync(started.Id);
 
         // The process dies here: nothing it tries to save from now on reaches storage.
@@ -774,5 +830,27 @@ public sealed class RunServiceTests : IAsyncDisposable
         Assert.Same(provider.GetRequiredService<RunService>(), provider.GetRequiredService<IRunService>());
         Assert.Contains(provider.GetServices<IHostedService>(), s => s is RunHost);
         Assert.NotNull(provider.GetRequiredService<RequestBuilder>());
+    }
+
+    [Fact]
+    public async Task A_host_that_does_not_resume_leaves_interrupted_runs_alone()
+    {
+        var gate = new TaskCompletionSource();
+        var (firstService, firstHost, first) = Start(extractGate: gate);
+        await firstHost.StartAsync(CancellationToken.None);
+        var started = await firstService.StartAsync(Request(), CancellationToken.None);
+        await first.World.ExtractStarted.Task.WaitAsync(Limit);
+        await firstHost.StopAsync(CancellationToken.None);
+        hosts.Remove(firstHost);
+
+        var (secondService, secondHost, _) = Start(resumeOnStart: false);
+        await secondHost.StartAsync(CancellationToken.None);
+
+        // Workers start only after the resume step, so a new run finishing proves the step has passed.
+        var fresh = await secondService.StartAsync(Request(question: "A different question?"), CancellationToken.None);
+        await UntilAsync(secondService, fresh.Id, r => r.Status == RunStatus.Completed);
+
+        Assert.Equal(RunStatus.Interrupted, (await secondService.GetAsync(started.Id, Caller.Local, CancellationToken.None))!.Status);
+        gate.TrySetResult();
     }
 }

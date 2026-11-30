@@ -33,7 +33,7 @@ public sealed class ResearchRunner(
 
     internal CheckpointManager Checkpoints => checkpoints;
 
-    public async Task<RunOutcome> RunAsync(RunRecord record, bool resume, Action<RunEvent> publish, CancellationToken ct)
+    public async Task<RunOutcome> RunAsync(RunRecord record, bool resume, Action<RunEvent> publish, CancellationToken ct, Action<ResearchPlan>? planKnown = null)
     {
         var request = record.Request;
         var main = await models.GetAsync(request.MainModel, ct);
@@ -58,6 +58,7 @@ public sealed class ResearchRunner(
             // Agent Framework does not pass the caller's token into an executor, so every executor links this one instead.
             // It is the run's own token: Cancel and host shutdown both trigger it, on fresh and resumed runs alike.
             RunCancellation = ct,
+            PlanKnown = planKnown,
         };
 
         var checkpoint = resume ? await checkpoints.GetLatestCheckpointAsync(record.Id, ct) : null;

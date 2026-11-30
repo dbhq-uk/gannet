@@ -28,6 +28,13 @@ public sealed class RunContext
     public int MaxPageCharacters { get; init; } = 8000;
     public int Concurrency { get; init; } = 4;
 
+    /// <summary>
+    /// Called, on the step's own thread, the moment the plan is known. The plan event itself reaches the run service
+    /// through the workflow's event stream, which can lag behind the steps; a run stopped in that gap would otherwise
+    /// be saved without its plan.
+    /// </summary>
+    public Action<ResearchPlan>? PlanKnown { get; init; }
+
     /// <summary>The most characters of one search snippet that are kept in memory.</summary>
     public const int MaxSnippetCharacters = 1000;
 

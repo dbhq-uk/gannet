@@ -14,12 +14,15 @@ public sealed partial class RunHost(RunService service, IRunStore store, IOption
     {
         try
         {
-            foreach (var run in await store.ListAsync(null, stoppingToken))
+            if (options.Value.Runs.ResumeOnStart)
             {
-                if (run.Status is RunStatus.Queued or RunStatus.Running or RunStatus.Interrupted)
+                foreach (var run in await store.ListAsync(null, stoppingToken))
                 {
-                    LogRequeue(log, run.Id, run.Status);
-                    await service.EnqueueAsync(run.Id, resume: true, stoppingToken);
+                    if (run.Status is RunStatus.Queued or RunStatus.Running or RunStatus.Interrupted)
+                    {
+                        LogRequeue(log, run.Id, run.Status);
+                        await service.EnqueueAsync(run.Id, resume: true, stoppingToken);
+                    }
                 }
             }
         }

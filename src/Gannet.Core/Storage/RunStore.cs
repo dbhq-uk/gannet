@@ -1,8 +1,10 @@
+using System.Collections.Concurrent;
 using System.Text;
 using System.Text.Json;
 using Gannet.Core.Domain;
 using Gannet.Core.Events;
 using Gannet.Core.Json;
+using Microsoft.Extensions.Logging;
 
 namespace Gannet.Core.Storage;
 
@@ -10,8 +12,11 @@ namespace Gannet.Core.Storage;
 /// Saves runs, their event logs and an index of summaries in a blob store. The index lock is per instance,
 /// so register this as a singleton: two instances over one store can lose index updates.
 /// </summary>
-public sealed class RunStore(IBlobStore blobs, TimeProvider time) : IRunStore
+public sealed partial class RunStore(IBlobStore blobs, TimeProvider time, ILogger<RunStore>? log = null) : IRunStore
 {
+    // Run IDs whose run.json the last scan could not index (damaged, unreadable, or an ID that differs by case).
+    // The lost-run check ignores them, so one bad file does not turn every load into a rebuild.
+    private readonly ConcurrentDictionary<string, byte> unindexable = new(StringComparer.Ordinal);
     private const string IndexKey = "runs/index.json";
     private readonly SemaphoreSlim indexLock = new(1, 1);
 
@@ -169,7 +174,21 @@ public sealed class RunStore(IBlobStore blobs, TimeProvider time) : IRunStore
     {
         if (await TryReadIndexAsync(ct) is { } index)
         {
-            return index;
+            if (!await LostARunAsync(index, ct))
+            {
+                return index;
+            }
+
+            // Another process saved a run this index never saw. The run files are the truth: rebuild under the lock.
+            await indexLock.WaitAsync(ct);
+            try
+            {
+                return await RebuildLockedAsync(ct);
+            }
+            finally
+            {
+                indexLock.Release();
+            }
         }
 
         // The index is missing or damaged: rebuild it once, under the lock, and read what the rebuild wrote.
@@ -203,6 +222,22 @@ public sealed class RunStore(IBlobStore blobs, TimeProvider time) : IRunStore
         }
     }
 
+    /// <summary>True when a run file exists whose ID the index lacks. Only lists keys; it reads no run files.</summary>
+    private async Task<bool> LostARunAsync(List<RunSummary> index, CancellationToken ct)
+    {
+        var known = index.Select(s => s.Id).ToHashSet(StringComparer.Ordinal);
+        foreach (var key in await blobs.ListAsync("runs/", ct))
+        {
+            var parts = key.Split('/');
+            if (parts.Length == 3 && parts[2] == "run.json" && RunIds.IsValid(parts[1]) && !known.Contains(parts[1]) && !unindexable.ContainsKey(parts[1]))
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
     private async Task<List<RunSummary>> RebuildLockedAsync(CancellationToken ct)
     {
         var rebuilt = await ScanRunsAsync(ct);
@@ -231,16 +266,33 @@ public sealed class RunStore(IBlobStore blobs, TimeProvider time) : IRunStore
                 if (JsonSerializer.Deserialize<RunRecord>(bytes, GannetJson.Options) is { } run && SameId(run.Id, parts[1]))
                 {
                     summaries.Add(RunSummary.From(run));
+                    unindexable.TryRemove(parts[1], out _);
+                }
+                else
+                {
+                    NoteUnindexable(parts[1]);
                 }
             }
             catch (Exception ex) when (ex is JsonException or NotSupportedException or ArgumentException)
             {
                 // An unreadable record is left out of the index rather than failing the rebuild.
+                NoteUnindexable(parts[1]);
             }
         }
 
         return summaries;
     }
+
+    private void NoteUnindexable(string id)
+    {
+        if (unindexable.TryAdd(id, 0) && log is not null)
+        {
+            LogUnindexable(log, id);
+        }
+    }
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "The saved record for run {RunId} could not be read, so it is left out of the run list")]
+    private static partial void LogUnindexable(ILogger logger, string runId);
 
     private Task WriteIndexAsync(List<RunSummary> index, CancellationToken ct) =>
         blobs.PutAsync(IndexKey, JsonSerializer.SerializeToUtf8Bytes(index, GannetJson.Options), ct);

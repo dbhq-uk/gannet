@@ -98,13 +98,23 @@ internal sealed class LiveRun(string id)
     /// Fills the log with a resumed run's saved events. The earlier attempt's RunFinished is left out: a resumed log
     /// holds one, the new run's, at its end.  Call it before the run is visible to watchers.
     /// </summary>
-    public void Seed(IEnumerable<RunEvent> history)
+    public void Seed(IEnumerable<RunEvent> history, ResearchPlan? savedPlan = null)
     {
         lock (gate)
         {
             events.AddRange(history.Where(e => e is not (ITransientEvent or RunFinished)));
             Mode = events.OfType<RunStarted>().FirstOrDefault()?.Mode ?? Mode;
-            LastPlan = events.OfType<PlanReady>().LastOrDefault()?.Plan ?? LastPlan;
+            // The saved record's plan covers a log that never read PlanReady back (a stop in the stream's lag), so a second stop keeps it.
+            LastPlan = events.OfType<PlanReady>().LastOrDefault()?.Plan ?? savedPlan ?? LastPlan;
+        }
+    }
+
+    /// <summary>The plan as soon as a step has made it, ahead of its event in the stream, so a stop never saves a run without it.</summary>
+    public void NotePlan(ResearchPlan plan)
+    {
+        lock (gate)
+        {
+            LastPlan = plan;
         }
     }
 
