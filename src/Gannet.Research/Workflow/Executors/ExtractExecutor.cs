@@ -78,14 +78,17 @@ public sealed class ExtractExecutor(RunContext run) : Executor<ResearchState, Re
 
     private async Task<IReadOnlyList<string>> ExtractOneAsync(Source source, string question, SearchSession session, Func<RunEvent, ValueTask> emit, int maxCharacters, StepState step, CancellationToken ct)
     {
-        // Done before the run was stopped: its findings are already in the event log, so use them, with no read and no model call.
+        // Done before the run was stopped and saved when it finished: use the findings with no read and no model call. The
+        // event is sent again because the saved event log can lag behind (a hard stop), and the Run page and the progress
+        // count read events. It is not a model call, so no ModelUsage.
         if (run.Progress is not null && await run.Progress.GetFindingsAsync(source) is { } saved)
         {
+            await emit(new FindingsExtracted(source.Id, saved));
             return saved;
         }
 
-        var findings = await ExtractFreshAsync(source, question, session, emit, maxCharacters, step, ct);
-        if (run.Progress is not null)
+        var (findings, final) = await ExtractFreshAsync(source, question, session, emit, maxCharacters, step, ct);
+        if (final && run.Progress is not null)
         {
             await run.Progress.SaveFindingsAsync(source, findings);
         }
@@ -93,7 +96,8 @@ public sealed class ExtractExecutor(RunContext run) : Executor<ResearchState, Re
         return findings;
     }
 
-    private async Task<IReadOnlyList<string>> ExtractFreshAsync(Source source, string question, SearchSession session, Func<RunEvent, ValueTask> emit, int maxCharacters, StepState step, CancellationToken ct)
+    /// <summary>The findings, and whether they are the final answer for this source. A failure (no text, an unreadable answer, a service error) gives none and is not final, so a resume tries the source again.</summary>
+    private async Task<(IReadOnlyList<string> Findings, bool Final)> ExtractFreshAsync(Source source, string question, SearchSession session, Func<RunEvent, ValueTask> emit, int maxCharacters, StepState step, CancellationToken ct)
     {
         var chat = new ChatLog(emit, ChatLane.Read, $"read-{source.Id}", $"{source.Id} {source.Title}");
         var (text, isPage) = await TextForAsync(source, session, ct);
@@ -101,7 +105,7 @@ public sealed class ExtractExecutor(RunContext run) : Executor<ResearchState, Re
         {
             await chat.NoteAsync("This source has no text to read, so it has no findings.");
             await emit(new FindingsExtracted(source.Id, []));
-            return [];
+            return ([], false);
         }
 
         var kept = ExecutorText.Cut(text, maxCharacters);
@@ -120,6 +124,7 @@ public sealed class ExtractExecutor(RunContext run) : Executor<ResearchState, Re
         await chat.InputWithResultTextAsync(prompt.User, redacted);
 
         IReadOnlyList<string> findings;
+        var final = true;
         try
         {
             var result = await StructuredCall.GetAsync<FindingsResult>(run.Fast.Client, prompt, "extract", ct, chat, async (input, output) =>
@@ -134,15 +139,17 @@ public sealed class ExtractExecutor(RunContext run) : Executor<ResearchState, Re
             // Its tokens were reported call by call, so they are not added again.
             await chat.NoteAsync("The extractor's answer could not be read, so this source has no findings.");
             findings = [];
+            final = false;
         }
         catch (ServiceException e) when (e is not (AuthRequiredException or QuotaExhaustedException))
         {
             await chat.NoteAsync($"The model service reported '{e.ErrorKind}', so this source has no findings.");
             findings = [];
+            final = false;
         }
 
         await emit(new FindingsExtracted(source.Id, findings));
-        return findings;
+        return (findings, final);
     }
 
     /// <summary>One clean line each, at most 300 characters, empty and repeated ones dropped, and at most eight kept.</summary>

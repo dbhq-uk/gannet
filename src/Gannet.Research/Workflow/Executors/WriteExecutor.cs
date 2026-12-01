@@ -88,10 +88,13 @@ public sealed class WriteExecutor(RunContext run) : Executor<ResearchState, Rese
             ["findings"] = findings.Length == 0 ? "(no findings)" : findings,
         });
 
-        // Written before the run was stopped: reuse the text, with no model call and no second SectionWritten.
+        // Written before the run was stopped: reuse the text, with no model call. The two events are sent again because the
+        // saved event log can lag behind (a hard stop) and the Run page and the progress count read events. No ModelUsage.
         var fingerprint = StepProgress.Fingerprint(prompt.System, prompt.User);
         if (run.Progress is not null && await run.Progress.GetSectionAsync(index, fingerprint) is { } saved)
         {
+            await emit(new SectionStarted(index, outline.Count, title));
+            await emit(new SectionWritten(index, title, saved.Markdown.Length));
             return saved;
         }
 

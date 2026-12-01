@@ -11,6 +11,7 @@ using Gannet.Research.Prompts;
 using Gannet.Research.Workflow;
 using Microsoft.Agents.AI.Workflows;
 using Microsoft.Agents.AI.Workflows.Checkpointing;
+using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 
 namespace Gannet.Research.Runs;
@@ -25,7 +26,8 @@ public sealed class ResearchRunner(
     PromptLibrary prompts,
     IBlobStore blobs,
     IOptions<GannetOptions> options,
-    TimeProvider time)
+    TimeProvider time,
+    ILogger<ResearchRunner>? log = null)
 {
     // One checkpoint store for the process, shared by every run: it serialises its index writes with a lock per instance,
     // so a store per run could lose index entries (Task 31 review).
@@ -59,7 +61,7 @@ public sealed class ResearchRunner(
             // It is the run's own token: Cancel and host shutdown both trigger it, on fresh and resumed runs alike.
             RunCancellation = ct,
             PlanKnown = planKnown,
-            Progress = new StepProgress(blobs, record.Id),
+            Progress = new StepProgress(blobs, record.Id, log),
         };
 
         var checkpoint = resume ? await checkpoints.GetLatestCheckpointAsync(record.Id, ct) : null;

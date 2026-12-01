@@ -156,6 +156,8 @@ public sealed class TimelineModel
                 (scored.Score, scored.Level, scored.Included, scored.Rules) = (s.Score, s.Level, s.Included, s.Rules);
                 break;
             case FindingsExtracted f when Sources.TryGetValue(f.Source, out var extracted):
+                // Replaced, not added: a resumed run sends a source's findings again.
+                extracted.Findings.Clear();
                 extracted.Findings.AddRange(f.Findings);
                 break;
             case GapChecked g:
