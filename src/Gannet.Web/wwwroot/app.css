@@ -236,7 +236,7 @@ details.advanced .opts { border-top: 0; padding-top: 0; }
 .srch .why { padding-left: var(--space-52px); color: var(--c-muted); font-family: var(--font-sans); font-size: var(--text-note); margin-bottom: var(--space-6px); }
 .srch .why.error { color: var(--c-red); display: block; }
 .srch .more-sp { height: var(--space-1); }
-.src { position: relative; display: grid; grid-template-columns: 52px 20px 88px minmax(0, 1fr) 150px 96px 190px; gap: 0 var(--space-1); padding: var(--space-3px) 0; align-items: baseline; border-radius: var(--radius-small); }
+.src { position: relative; display: grid; grid-template-columns: 52px 32px minmax(0, 1.1fr) minmax(0, 1fr) 150px 96px 150px; gap: 0 var(--space-1); padding: var(--space-3px) 0; align-items: baseline; border-radius: var(--radius-small); }
 .src .tree { color: var(--c-tree); grid-column: 1; text-align: right; }
 .src .sid { color: var(--c-white); }
 .src .t { color: var(--c-silver); font-family: var(--font-sans); font-size: var(--text-body); min-width: 0; overflow-wrap: anywhere; }
@@ -248,7 +248,7 @@ details.advanced .opts { border-top: 0; padding-top: 0; }
 .src .rules { color: var(--c-muted); text-align: right; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .src.left-out .t, .src.left-out .u { color: var(--c-muted); }
 .src.failed .rd { color: var(--c-red); }
-.src .findings { grid-column: 4 / -1; color: var(--c-muted); }
+.src .findings { grid-column: 3 / -1; color: var(--c-muted); }
 .src .findings summary { cursor: pointer; font-size: var(--text-label); list-style: none; }
 .src .findings summary::-webkit-details-marker { display: none; }
 .src .findings ul { list-style: none; margin: 0; padding: 0; }
@@ -428,7 +428,7 @@ details.advanced .opts { border-top: 0; padding-top: 0; }
 
 /* Medium: the strip drops its rules column and the report its fixed text width */
 @media (max-width: 1280px) {
-  .src { grid-template-columns: 52px 20px 80px minmax(0, 1fr) 130px 96px; }
+  .src { grid-template-columns: 52px 32px minmax(0, 1fr) minmax(0, 1fr) 130px 96px; }
   .src .rules { display: none; }
   .report .rp { grid-template-columns: minmax(0, 1fr) 224px; }
 }

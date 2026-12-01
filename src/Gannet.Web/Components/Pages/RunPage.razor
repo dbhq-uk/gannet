@@ -148,20 +148,31 @@ else if (run is not null)
     protected override async Task OnParametersSetAsync()
     {
         caller = await CurrentCaller.GetAsync();
-        run = await Runs.GetAsync(Id, caller, CancellationToken.None);
-        loaded = true;
-        modelLoaded = false;
-        model = new TimelineModel();
+        var found = await Runs.GetAsync(Id, caller, CancellationToken.None);
 
         // The saved events seed the timeline, so a first paint (the prerender, which never opens a watch) shows the run as far as it has got.
-        if (run is not null)
+        // They are read into a model of their own and swapped in with the run, so the old page stays on screen until the new one is ready.
+        var seeded = new TimelineModel();
+        if (found is not null)
         {
+            if (run?.Id != found.Id)
+            {
+                // A different run: show its header now, with the loading wording, rather than the previous run's timeline.
+                run = found;
+                model = new TimelineModel();
+                modelLoaded = false;
+                loaded = true;
+            }
+
             foreach (var e in await Runs.EventsAsync(Id, caller, CancellationToken.None))
             {
-                model.Apply(e);
+                seeded.Apply(e);
             }
         }
 
+        run = found;
+        model = seeded;
+        loaded = true;
         modelLoaded = true;
 
         // The subscription starts after the first render, so a page that is only prerendered never opens one.
