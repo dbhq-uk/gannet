@@ -215,7 +215,44 @@ public sealed partial class ApiKeyModeTests : IDisposable
         new AuthOptions { Mode = AuthMode.Oidc, Oidc = new OidcSettings { Authority = "https://id.example", ClientId = "gannet" } }.Validate();
     }
 
-    private static async Task<HttpResponseMessage> PostSignInAsync(HttpClient client, string key, string? returnUrl = null)
+    private static readonly string GoodHash = ApiKeys.Hash(DanKey);
+
+    private static AuthOptions Keys(params (string Name, string Sha256)[] keys) =>
+        new() { Mode = AuthMode.ApiKey, ApiKeys = [.. keys.Select(k => new ApiKeyEntry { Name = k.Name, Sha256 = k.Sha256 })] };
+
+    [Theory]
+    [InlineData("")]
+    [InlineData("   ")]
+    [InlineData("local")]
+    [InlineData("LOCAL")]
+    public void A_blank_or_local_key_name_is_refused(string name)
+    {
+        Assert.Throws<InvalidOperationException>(() => Keys((name, GoodHash)).Validate());
+    }
+
+    [Fact]
+    public void A_duplicate_key_name_is_refused_whatever_its_case()
+    {
+        Assert.Throws<InvalidOperationException>(() => Keys(("dan", GoodHash), ("Dan", ApiKeys.Hash(OtherKey))).Validate());
+    }
+
+    [Theory]
+    [InlineData("")]
+    [InlineData("abc")]
+    [InlineData("zzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzz")]
+    [InlineData("0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0")]
+    public void A_hash_that_is_not_64_hex_characters_is_refused(string hash)
+    {
+        Assert.Throws<InvalidOperationException>(() => Keys(("dan", hash)).Validate());
+    }
+
+    [Fact]
+    public void Good_keys_pass()
+    {
+        Keys(("dan", GoodHash), ("other", ApiKeys.Hash(OtherKey).ToUpperInvariant())).Validate();
+    }
+
+    internal static async Task<HttpResponseMessage> PostSignInAsync(HttpClient client, string key, string? returnUrl = null)
     {
         var url = returnUrl is null ? "/signin" : "/signin?ReturnUrl=" + Uri.EscapeDataString(returnUrl);
         var page = await client.GetAsync(url);

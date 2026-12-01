@@ -1,5 +1,5 @@
-using Gannet.Core.Storage;
 using Gannet.Core.Domain;
+using Gannet.Core.Storage;
 using Gannet.Research.Runs;
 
 namespace Gannet.Research.Tests.Runs;

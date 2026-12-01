@@ -20,6 +20,9 @@ public static class GannetAuthentication
         auth.Validate();
         builder.Services.AddSingleton(auth);
 
+        var publicUrl = builder.Configuration[$"{GannetOptions.Section}:PublicUrl"];
+        var behindHttps = publicUrl?.StartsWith("https://", StringComparison.OrdinalIgnoreCase) == true;
+
         var authentication = builder.Services
             .AddAuthentication(o =>
             {
@@ -39,7 +42,8 @@ public static class GannetAuthentication
                     o.LoginPath = "/signin";
                     o.ExpireTimeSpan = TimeSpan.FromDays(30);
                     o.SlidingExpiration = true;
-                    ConfigureCookie(o);
+                    ConfigureCookie(o, behindHttps);
+                    o.Events.OnValidatePrincipal = context => ValidateKeySession(context, auth);
                 });
                 break;
 
@@ -48,7 +52,8 @@ public static class GannetAuthentication
                     .AddCookie(CookieAuthenticationDefaults.AuthenticationScheme, o =>
                     {
                         o.Cookie.Name = "gannet";
-                        ConfigureCookie(o);
+                        ConfigureCookie(o, behindHttps);
+                        o.Events.OnValidatePrincipal = context => RefreshAdmin(context, auth);
                         o.ForwardChallenge = OpenIdConnectDefaults.AuthenticationScheme;
                     })
                     .AddOpenIdConnect(o =>
@@ -62,6 +67,25 @@ public static class GannetAuthentication
                         o.SignInScheme = CookieAuthenticationDefaults.AuthenticationScheme;
                         o.Scope.Add("email");
                         o.Scope.Add("profile");
+                        if (behindHttps)
+                        {
+                            // The proxy ended TLS, so the request looks like http. Say what the browser really used, both when
+                            // asking the provider to sign in and when swapping the code for tokens, which must send the same address.
+                            var redirectUri = publicUrl!.TrimEnd('/') + o.CallbackPath;
+                            o.NonceCookie.SecurePolicy = CookieSecurePolicy.Always;
+                            o.CorrelationCookie.SecurePolicy = CookieSecurePolicy.Always;
+                            o.Events.OnRedirectToIdentityProvider = context =>
+                            {
+                                context.ProtocolMessage.RedirectUri = redirectUri;
+                                return Task.CompletedTask;
+                            };
+                            o.Events.OnAuthorizationCodeReceived = context =>
+                            {
+                                context.TokenEndpointRequest!.RedirectUri = redirectUri;
+                                return Task.CompletedTask;
+                            };
+                        }
+
                         o.Events.OnTokenValidated = context =>
                         {
                             var owner = OidcOwner.From(context.Principal!);
@@ -87,17 +111,43 @@ public static class GannetAuthentication
         builder.Services.AddAuthorization(o => o.FallbackPolicy = new AuthorizationPolicyBuilder().RequireAuthenticatedUser().Build());
         builder.Services.AddCascadingAuthenticationState();
         builder.Services.AddHostedService<LoopbackGuard>();
+        builder.Services.AddHostedService<AuthWarnings>();
         return builder;
     }
 
-    private static void ConfigureCookie(CookieAuthenticationOptions o)
+    private static void ConfigureCookie(CookieAuthenticationOptions o, bool behindHttps)
     {
         o.Cookie.HttpOnly = true;
         o.Cookie.SameSite = SameSiteMode.Lax;
 
-        // SameAsRequest, not Always: Dan's copy is plain HTTP over Tailscale, and a Secure cookie would never come back.
-        // Behind HTTPS the cookie is Secure.
-        o.Cookie.SecurePolicy = CookieSecurePolicy.SameAsRequest;
+        // A proxy that ends TLS makes every request look like http, so SameAsRequest would never set Secure there. When
+        // Gannet:PublicUrl is https the cookie is always Secure. Otherwise it follows the request, because Dan's copy is plain
+        // HTTP over Tailscale and a Secure cookie would never come back.
+        o.Cookie.SecurePolicy = behindHttps ? CookieSecurePolicy.Always : CookieSecurePolicy.SameAsRequest;
+    }
+
+    /// <summary>A key's cookie lasts only while the key is still configured, and its admin status is the current one.</summary>
+    private static async Task ValidateKeySession(CookieValidatePrincipalContext context, AuthOptions auth)
+    {
+        var name = context.Principal?.Identity?.Name;
+        if (name is null || !auth.ApiKeys.Any(k => string.Equals(k.Name, name, StringComparison.Ordinal)))
+        {
+            context.RejectPrincipal();
+            await context.HttpContext.SignOutAsync(CookieAuthenticationDefaults.AuthenticationScheme);
+            return;
+        }
+
+        await RefreshAdmin(context, auth);
+    }
+
+    private static Task RefreshAdmin(CookieValidatePrincipalContext context, AuthOptions auth)
+    {
+        if (context.Principal?.Identity?.Name is { } name)
+        {
+            context.ReplacePrincipal(Principals.For(name, auth.IsAdmin(name), CookieAuthenticationDefaults.AuthenticationScheme));
+        }
+
+        return Task.CompletedTask;
     }
 
     /// <summary>The Data Protection key folder: keys under the storage path, as the run store does.</summary>

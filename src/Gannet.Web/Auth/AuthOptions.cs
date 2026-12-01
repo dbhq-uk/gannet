@@ -24,6 +24,31 @@ public sealed class AuthOptions
 
     public void Validate()
     {
+        var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var key in ApiKeys)
+        {
+            var name = key.Name.Trim();
+            if (name.Length == 0)
+            {
+                throw new InvalidOperationException("Every key under Gannet:Auth:ApiKeys needs a Name.");
+            }
+
+            if (string.Equals(name, "local", StringComparison.OrdinalIgnoreCase))
+            {
+                throw new InvalidOperationException("A key cannot be named 'local': that is the owner of runs started from the command line. Pick another name.");
+            }
+
+            if (!seen.Add(name))
+            {
+                throw new InvalidOperationException($"Two keys under Gannet:Auth:ApiKeys are named '{name}'. Names must be different, whatever their case.");
+            }
+
+            if (!IsSha256(key.Sha256))
+            {
+                throw new InvalidOperationException($"The key '{name}' needs a Sha256 of 64 hexadecimal characters. Make one with: gannet keys new <name>");
+            }
+        }
+
         switch (Mode)
         {
             case AuthMode.ApiKey when ApiKeys.Count == 0:
@@ -32,6 +57,8 @@ public sealed class AuthOptions
                 throw new InvalidOperationException("Oidc sign-in needs Gannet:Auth:Oidc:Authority and Gannet:Auth:Oidc:ClientId.");
         }
     }
+
+    private static bool IsSha256(string value) => value.Trim().Length == 64 && value.Trim().All(char.IsAsciiHexDigit);
 
     public bool IsAdmin(string owner) => Mode == AuthMode.None || Admins.Contains(owner, StringComparer.OrdinalIgnoreCase);
 }

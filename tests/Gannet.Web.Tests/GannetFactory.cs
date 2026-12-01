@@ -1,8 +1,11 @@
 using System.Security.Claims;
 using Gannet.Core.Models;
 using Gannet.TestSupport;
+using Gannet.Web.Auth;
+using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Hosting;
+using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.Routing;
 using Microsoft.AspNetCore.TestHost;
@@ -45,6 +48,14 @@ public sealed class GannetFactory(Dictionary<string, string?> settings) : WebApp
             var routes = (IEndpointRouteBuilder)app.Properties["__EndpointRouteBuilder"]!;
             routes.MapGet("/api/_probe", (ClaimsPrincipal user) => user.Identity?.Name);
             routes.MapGet("/mcp/_probe", (ClaimsPrincipal user) => user.Identity?.Name);
+
+            // Browser-session probes, outside /api so the sign-in cookie decides. _issue hands out a cookie as sign-in would.
+            routes.MapGet("/_whoami", (ClaimsPrincipal user) => $"{user.Identity?.Name}|{user.IsInRole("admin")}");
+            routes.MapGet("/_issue", async (HttpContext http, string name, bool admin) =>
+            {
+                await http.SignInAsync("Cookies", Principals.For(name, admin, "Cookies"));
+                return Results.Ok();
+            }).AllowAnonymous();
         };
     }
 

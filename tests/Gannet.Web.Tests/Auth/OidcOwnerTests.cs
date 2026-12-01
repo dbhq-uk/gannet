@@ -21,6 +21,25 @@ public class OidcOwnerTests
     }
 
     [Fact]
+    public void An_unverified_email_is_never_the_owner()
+    {
+        Assert.Equal("1", OidcOwner.From(With(("email", "admin@example.com"), ("email_verified", "false"), ("sub", "1"))));
+        Assert.Equal("1", OidcOwner.From(With(("email", "admin@example.com"), ("email_verified", "False"), ("sub", "1"))));
+        Assert.Null(OidcOwner.From(With(("email", "admin@example.com"), ("email_verified", "false"))));
+    }
+
+    [Theory]
+    [InlineData("true")]
+    [InlineData(null)]
+    public void A_verified_or_unstated_email_is_used(string? verified)
+    {
+        var claims = verified is null
+            ? With(("email", "dan@example.com"), ("sub", "1"))
+            : With(("email", "dan@example.com"), ("email_verified", verified), ("sub", "1"));
+        Assert.Equal("dan@example.com", OidcOwner.From(claims));
+    }
+
+    [Fact]
     public void Sub_is_last()
     {
         Assert.Equal("1", OidcOwner.From(With(("sub", "1"))));
