@@ -126,18 +126,24 @@ public sealed partial class RunService(IRunStore store, ResearchRunner runner, I
 
         // Not started (queued, or left unfinished by an earlier process): nothing is running, so finish it here.
         var finished = new RunFinished(RunStatus.Cancelled, null) { At = time.GetUtcNow() };
-        IReadOnlyList<RunEvent> events = [.. running?.Snapshot() ?? await store.GetEventsAsync(id, ct), finished];
-        await store.SaveEventsAsync(id, events, CancellationToken.None);
-        await DeleteCheckpointsAsync(id);
-        await store.SaveAsync(record with { Status = RunStatus.Cancelled, FinishedAt = time.GetUtcNow(), Usage = UsageOf(events) }, CancellationToken.None);
-        if (running is not null)
+        try
         {
-            // The record says Cancelled before the watchers are told.
-            running.Publish(finished);
+            IReadOnlyList<RunEvent> events = [.. running?.Snapshot() ?? await store.GetEventsAsync(id, ct), finished];
+            await store.SaveEventsAsync(id, events, CancellationToken.None);
+            await DeleteCheckpointsAsync(id);
+            await store.SaveAsync(record with { Status = RunStatus.Cancelled, FinishedAt = time.GetUtcNow(), Usage = UsageOf(events) }, CancellationToken.None);
 
-            // Remove first: Finish releases anyone waiting on the run, and they must find no stale entry.
-            live.TryRemove(new KeyValuePair<string, LiveRun>(id, running));
-            running.Finish();
+            // The record says Cancelled before the watchers are told.
+            running?.Publish(finished);
+        }
+        finally
+        {
+            if (running is not null)
+            {
+                // However the saves went, nobody may be left watching. Remove first: Finish releases anyone waiting on the run, and they must find no stale entry.
+                live.TryRemove(new KeyValuePair<string, LiveRun>(id, running));
+                running.Finish();
+            }
         }
 
         return true;

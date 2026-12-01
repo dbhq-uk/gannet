@@ -203,6 +203,22 @@ public sealed class RunServiceTests : IAsyncDisposable
     }
 
     [Fact]
+    public async Task A_cancel_of_a_queued_run_whose_save_fails_still_ends_its_watchers()
+    {
+        var (service, _, _) = Start();   // the host is not started, so the run stays queued
+        var started = await service.StartAsync(Request(), CancellationToken.None);
+        using var hang = new CancellationTokenSource(Limit);
+        var watcher = Task.Run(async () => await service.WatchAsync(started.Id, Caller.Local, hang.Token).ToListAsync(hang.Token), hang.Token);
+        blobs.BeforePut = (key, _) => key.EndsWith("/events.jsonl", StringComparison.Ordinal) ? throw new IOException("the store failed") : Task.CompletedTask;
+
+        await Assert.ThrowsAsync<IOException>(() => service.CancelAsync(started.Id, Caller.Local, CancellationToken.None));
+
+        var seen = await watcher;   // ends because the run is finished with, not because the guard fired
+        Assert.DoesNotContain(seen, e => e is RunFinished);
+        Assert.False(hang.IsCancellationRequested);
+    }
+
+    [Fact]
     public async Task Another_owner_sees_nothing_and_an_admin_sees_everything()
     {
         var (service, host, _) = Start();
