@@ -54,6 +54,9 @@ public sealed class RunServiceTests : IAsyncDisposable
     {
         public bool Frozen { get; set; }
 
+        /// <summary>Every step-progress key written, so a test can show there was something to clean up.</summary>
+        public System.Collections.Concurrent.ConcurrentBag<string> ProgressWrites { get; } = [];
+
         /// <summary>When set, reading a checkpoint blob (not its index) throws this, like a storage fault.</summary>
         public Func<Exception>? CheckpointReadFault { get; set; }
 
@@ -62,6 +65,11 @@ public sealed class RunServiceTests : IAsyncDisposable
 
         public async Task PutAsync(string key, ReadOnlyMemory<byte> content, CancellationToken ct)
         {
+            if (key.Contains("/progress/", StringComparison.Ordinal))
+            {
+                ProgressWrites.Add(key);
+            }
+
             if (BeforePut is { } hook)
             {
                 await hook(key, content);
@@ -158,6 +166,7 @@ public sealed class RunServiceTests : IAsyncDisposable
         Assert.NotEmpty(done.Sources);
         Assert.True(done.Usage.Calls > 0);
         Assert.Contains(await service.WatchAsync(started.Id, Caller.Local, CancellationToken.None).ToListAsync(), e => e is RunFinished { Status: RunStatus.Completed });
+        Assert.NotEmpty(blobs.ProgressWrites);   // there was step progress, and it is gone with the checkpoints
         Assert.Empty(await blobs.ListAsync($"checkpoints/{started.Id}/", CancellationToken.None));
     }
 
@@ -709,6 +718,7 @@ public sealed class RunServiceTests : IAsyncDisposable
         var saved = await SavedEventsAsync(started.Id);
         Assert.Single(saved, e => e is ChatEntry { Kind: ChatEntryKind.Note, Text: "The saved progress could not be restored, so the run started again." });
         Assert.Single(saved, e => e is RunFinished);
+        Assert.NotEmpty(blobs.ProgressWrites);
         Assert.Empty(await blobs.ListAsync($"checkpoints/{started.Id}/", CancellationToken.None));
     }
 

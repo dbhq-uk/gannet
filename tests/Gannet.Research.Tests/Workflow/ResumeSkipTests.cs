@@ -1,5 +1,6 @@
 using Gannet.Core.Domain;
 using Gannet.Core.Events;
+using Gannet.Core.Services;
 using Gannet.Core.Storage;
 using Gannet.Research.Workflow;
 using Gannet.Research.Workflow.Executors;
@@ -61,8 +62,11 @@ public class ResumeSkipTests
         var calls = second.Model.Calls.Where(c => ScriptedChatClient.RoleOf(c, null) == "writer").ToList();
         Assert.Single(calls);
         Assert.True(Mentions(calls[0], "Section: Colonies\n"));
-        Assert.DoesNotContain(events, e => e is SectionWritten { Index: 0 } or SectionStarted { Index: 0 });
-        Assert.Single(events.OfType<SectionWritten>());
+        // The finished section is announced again with its saved length, with no model call and no usage for it.
+        Assert.Single(events, e => e is SectionStarted { Index: 0 });
+        Assert.Single(events, e => e is SectionWritten { Index: 0 });
+        Assert.Equal(2, events.OfType<SectionWritten>().Count());
+        Assert.Single(events.OfType<ModelUsage>());
         Assert.Equal(["Diving", "Colonies"], output.Sections.Select(s => s.Title));
         Assert.All(output.Sections, s => Assert.DoesNotContain("[S99]", s.Markdown, StringComparison.Ordinal));
         Assert.Equal(2, output.Sections.Count);
@@ -97,7 +101,9 @@ public class ResumeSkipTests
 
         Assert.Single(second.Model.Calls);
         Assert.Equal(1, second.Reader.Calls);
-        Assert.Equal([new SourceId(2)], events.OfType<FindingsExtracted>().Select(e => e.Source));
+        // The reused source is announced again (the saved log can lag behind), and only the second source costs a model call.
+        Assert.Equal([new SourceId(1), new SourceId(2)], events.OfType<FindingsExtracted>().Select(e => e.Source.Number).Order().Select(n => new SourceId(n)));
+        Assert.Equal(["Gannets dive."], events.OfType<FindingsExtracted>().Single(e => e.Source == new SourceId(1)).Findings);
         Assert.Equal(["Gannets dive.", "Gannets nest."], output.Findings.Select(f => f.Text));
         Assert.All(output.Sources, s => Assert.True(s.Extracted));
         Assert.Single(events.OfType<ModelUsage>());
@@ -118,5 +124,105 @@ public class ResumeSkipTests
             var text = System.Text.Encoding.UTF8.GetString((await blobs.GetAsync(key, CancellationToken.None))!);
             Assert.DoesNotContain(ScriptedResearch.PageSentinel, text, StringComparison.Ordinal);
         }
+    }
+
+    private sealed class FailingBlobStore(bool failReads, bool failWrites) : IBlobStore
+    {
+        public Task PutAsync(string key, ReadOnlyMemory<byte> content, CancellationToken ct) =>
+            failWrites ? throw new IOException("disk full") : Task.CompletedTask;
+
+        public Task<byte[]?> GetAsync(string key, CancellationToken ct) =>
+            failReads ? throw new IOException("disk gone") : Task.FromResult<byte[]?>(null);
+
+        public Task<IReadOnlyList<string>> ListAsync(string prefix, CancellationToken ct) => Task.FromResult<IReadOnlyList<string>>([]);
+
+        public Task DeleteAsync(string key, CancellationToken ct) => Task.CompletedTask;
+    }
+
+    [Fact]
+    public async Task A_failed_extraction_is_not_saved_so_a_resume_tries_the_source_again()
+    {
+        var blobs = new InMemoryBlobStore();
+        using var first = new Harness(progressStore: blobs);
+        first.Overrides["extractor"] = _ => throw new RateLimitedException("fake", null, "slow down");
+        var (failed, _) = await first.RunStepAsync(new ExtractExecutor(first.Context), ExtractInput(first));
+        Assert.Empty(failed.Findings);
+        Assert.Empty(await blobs.ListAsync("checkpoints/r_testtesttest/progress/", CancellationToken.None));
+
+        using var second = new Harness(progressStore: blobs);
+        second.Overrides["extractor"] = _ => ScriptedChatClient.Text("""{"findings":["Gannets dive."]}""");
+        var (output, _) = await second.RunStepAsync(new ExtractExecutor(second.Context), ExtractInput(second));
+
+        Assert.Equal(2, second.Model.Calls.Count);
+        Assert.Equal(2, output.Findings.Count);
+    }
+
+    [Fact]
+    public async Task A_saved_finding_for_another_url_is_extracted_again()
+    {
+        var blobs = new InMemoryBlobStore();
+        using var first = new Harness(progressStore: blobs);
+        await first.RunStepAsync(new ExtractExecutor(first.Context), ExtractInput(first));
+
+        using var second = new Harness(progressStore: blobs);
+        var moved = ExtractInput(second) with { Sources = [Page(1, "https://other.example/dive", "Diving")] };
+        await second.RunStepAsync(new ExtractExecutor(second.Context), moved);
+
+        Assert.Single(second.Model.Calls);
+    }
+
+    [Fact]
+    public async Task A_corrupt_progress_blob_is_ignored()
+    {
+        var blobs = new InMemoryBlobStore();
+        using var first = new Harness(progressStore: blobs);
+        await first.RunStepAsync(new ExtractExecutor(first.Context), ExtractInput(first));
+        await first.RunStepAsync(new WriteExecutor(first.Context), WriteInput(first));
+        foreach (var key in await blobs.ListAsync("checkpoints/r_testtesttest/progress/", CancellationToken.None))
+        {
+            await blobs.PutAsync(key, "not json"u8.ToArray(), CancellationToken.None);
+        }
+
+        using var second = new Harness(progressStore: blobs);
+        var (extracted, _) = await second.RunStepAsync(new ExtractExecutor(second.Context), ExtractInput(second));
+        var (written, _) = await second.RunStepAsync(new WriteExecutor(second.Context), WriteInput(second));
+
+        Assert.Equal(2, extracted.Findings.Count);
+        Assert.Equal(2, written.Sections.Count);
+        Assert.Equal(2, second.Model.Calls.Count(c => ScriptedChatClient.RoleOf(c, null) == "extractor"));
+        Assert.Equal(2, second.Model.Calls.Count(c => ScriptedChatClient.RoleOf(c, null) == "writer"));
+    }
+
+    [Fact]
+    public async Task A_dropped_section_is_written_again_on_resume()
+    {
+        var blobs = new InMemoryBlobStore();
+        using var first = new Harness(progressStore: blobs);
+        first.Overrides["writer"] = m => Mentions(m, "Section: Colonies\n") ? throw new RateLimitedException("fake", null, "slow down") : ScriptedChatClient.Text(ScriptedResearch.SectionText);
+        var (partial, _) = await first.RunStepAsync(new WriteExecutor(first.Context), WriteInput(first));
+        Assert.Single(partial.Sections);
+
+        using var second = new Harness(progressStore: blobs);
+        var (output, _) = await second.RunStepAsync(new WriteExecutor(second.Context), WriteInput(second));
+
+        Assert.Equal(2, output.Sections.Count);
+        var calls = second.Model.Calls.Where(c => ScriptedChatClient.RoleOf(c, null) == "writer").ToList();
+        Assert.Single(calls);
+        Assert.True(Mentions(calls[0], "Section: Colonies\n"));
+    }
+
+    [Theory]
+    [InlineData(true, false)]
+    [InlineData(false, true)]
+    [InlineData(true, true)]
+    public async Task A_progress_store_that_fails_does_not_fail_the_steps(bool failReads, bool failWrites)
+    {
+        using var h = new Harness(progressStore: new FailingBlobStore(failReads, failWrites));
+
+        var (extracted, _) = await h.RunStepAsync(new ExtractExecutor(h.Context), ExtractInput(h));
+        var (written, _) = await h.RunStepAsync(new WriteExecutor(h.Context), WriteInput(h));
+
+        Assert.Equal(2, extracted.Findings.Count);
+        Assert.Equal(2, written.Sections.Count);
     }
 }

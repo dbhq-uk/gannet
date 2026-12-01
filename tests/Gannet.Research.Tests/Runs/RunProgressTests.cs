@@ -64,4 +64,24 @@ public class RunProgressTests
         Assert.Equal(2, progress.SectionsWritten);
         Assert.Equal(16, progress.Events);
     }
+
+    [Fact]
+    public void Findings_and_sections_sent_again_after_a_resume_are_counted_once()
+    {
+        var s1 = new SourceId(1);
+        RunEvent[] events =
+        [
+            new FindingsExtracted(s1, ["a", "b"]),
+            new SectionStarted(0, 2, "One"),
+            new SectionWritten(0, "One", 50),
+            new FindingsExtracted(s1, ["a", "b"]),
+            new SectionStarted(0, 2, "One"),
+            new SectionWritten(0, "One", 50),
+        ];
+
+        var progress = RunProgress.From(events);
+
+        Assert.Equal(2, progress.Findings);
+        Assert.Equal(1, progress.SectionsWritten);
+    }
 }

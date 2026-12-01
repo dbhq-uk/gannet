@@ -47,6 +47,32 @@ public class TimelineModelTests
     }
 
     [Fact]
+    public void Findings_sent_again_after_a_resume_replace_the_earlier_ones()
+    {
+        var s1 = new SourceId(1);
+        var model = new TimelineModel();
+        model.Apply(new SearchResults(0, "q", [new SourceRef(s1, "One", new Uri("https://one.example/"))]));
+        model.Apply(new FindingsExtracted(s1, ["A fact.", "Another."]));
+        model.Apply(new FindingsExtracted(s1, ["A fact.", "Another."]));
+
+        Assert.Equal(["A fact.", "Another."], model.Sources[s1].Findings);
+    }
+
+    [Fact]
+    public void A_section_sent_again_after_a_resume_shows_once_and_done()
+    {
+        var model = new TimelineModel();
+        model.Apply(new SectionStarted(0, 1, "Intro"));
+        model.Apply(new SectionWritten(0, "Intro", 40));
+        model.Apply(new SectionStarted(0, 1, "Intro"));
+        model.Apply(new SectionWritten(0, "Intro", 40));
+
+        var section = Assert.Single(model.Sections);
+        Assert.True(section.Value.Done);
+        Assert.Equal(40, section.Value.Characters);
+    }
+
+    [Fact]
     public void A_live_entry_and_its_saved_copy_show_once_with_the_live_text()
     {
         var model = new TimelineModel();
