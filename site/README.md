@@ -66,7 +66,7 @@ because they are other people's text and this repository is public.
 ```bash
 cd site
 npm install
-npm run dev        # http://100.115.72.85:4334 (Tailscale, not localhost)
+npm run dev        # port 4334, on your Tailscale address if there is one, else localhost
 npm test           # builds first, then checks the built pages
 ```
 

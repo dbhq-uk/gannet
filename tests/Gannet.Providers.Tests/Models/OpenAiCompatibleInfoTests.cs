@@ -164,12 +164,12 @@ public class OpenAiCompatibleInfoTests
     {
         var handler = Lemonade();
 
-        var context = await OpenAiCompatibleInfo.ReadContextAsync(handler.Client(), new Uri("http://100.119.115.1:13305/api/v1"), model, CancellationToken.None, ProbeKey);
+        var context = await OpenAiCompatibleInfo.ReadContextAsync(handler.Client(), new Uri("http://100.64.0.1:13305/api/v1"), model, CancellationToken.None, ProbeKey);
 
         Assert.Equal(expected, context);
         var health = Assert.Single(handler.Requests, r => r.Uri.AbsolutePath == "/api/v1/health");
         Assert.Equal($"Bearer {ProbeKey}", health.Headers["Authorization"]);
-        Assert.All(handler.Requests, r => Assert.Equal("100.119.115.1", r.Uri.Host));
+        Assert.All(handler.Requests, r => Assert.Equal("100.64.0.1", r.Uri.Host));
     }
 
     [Fact]
@@ -179,13 +179,13 @@ public class OpenAiCompatibleInfoTests
     }
 
     [Fact]
-    public async Task Lemonade_without_a_ctx_size_falls_back_to_max_context_window()
+    public async Task Lemonade_without_a_ctx_size_gives_no_answer_even_with_a_max_context_window()
     {
         var handler = Server(path => path.EndsWith("/health", StringComparison.Ordinal)
             ? StubHttpHandler.Json("""{ "all_models_loaded": [ { "model_name": "m", "max_context_window": 4096 } ] }""")
             : null);
 
-        Assert.Equal(4096, await OpenAiCompatibleInfo.ReadContextAsync(handler.Client(), new Uri("http://h:13305/api/v1"), "m", CancellationToken.None));
+        Assert.Null(await OpenAiCompatibleInfo.ReadContextAsync(handler.Client(), new Uri("http://h:13305/api/v1"), "m", CancellationToken.None));
     }
 
     [Fact]

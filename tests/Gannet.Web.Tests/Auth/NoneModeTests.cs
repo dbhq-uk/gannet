@@ -80,7 +80,7 @@ public sealed class NoneModeTests : IDisposable
     [InlineData("gannet.example")]
     [InlineData("gannet.example:8080")]
     [InlineData("localhost.evil.example")]
-    [InlineData("100.119.115.1")]
+    [InlineData("100.64.0.1")]
     public async Task A_loopback_request_for_another_host_name_is_refused(string host)
     {
         Assert.Equal(HttpStatusCode.Forbidden, await SendAsync(factory, Request(HttpMethod.Get, "/api/services", host)));

@@ -148,7 +148,7 @@ public sealed partial class ApiKeyModeTests : IDisposable
     public async Task It_starts_and_serves_from_another_address()
     {
         var remote = factory.WithWebHostBuilder(b => b.ConfigureTestServices(s =>
-            s.AddSingleton<IStartupFilter>(new RemoteAddressFilter(IPAddress.Parse("100.119.115.1")))));
+            s.AddSingleton<IStartupFilter>(new RemoteAddressFilter(IPAddress.Parse("100.64.0.1")))));
         var client = remote.CreateClient(new WebApplicationFactoryClientOptions { AllowAutoRedirect = false });
         Assert.Equal(HttpStatusCode.OK, (await client.GetAsync("/healthz")).StatusCode);
         Assert.Equal(HttpStatusCode.OK, (await client.GetAsync("/signin")).StatusCode);

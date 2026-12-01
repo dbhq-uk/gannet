@@ -68,8 +68,8 @@ notes under each are gannet's own terms notes, from the code.
   file in `deploy/searxng/settings.yml` does this. The terms of the engines
   it queries still apply.
 - `tavily` - `ApiKey`, or no key for its keyless mode. Keyless mode is rate
-  limited and best effort; add a key or run SearXNG for more. Tavily may use inputs to its AI features to
-  train models (its terms s.6.5).
+  limited and best effort; add a key or run SearXNG for more. Tavily may use
+  inputs to its AI features to train models (its terms s.6.5).
 - `brave` - `ApiKey`. Transient storage only, and results may not be used to
   train or evaluate AI models (Search API Terms, 1st September 2026).
 - `serper` - `ApiKey`. Google results collected by scraping; Serper's terms
@@ -120,9 +120,10 @@ paid reader is tried for it.
   `MaxConcurrent` (2) are optional. Self-hosted: no third party sees the
   address, but some sites' terms forbid automated access, so read gently.
   Each page starts a browser, so list it after `builtin` and before
-  `brightdata-unlocker`: `builtin`, `byparr`, `brightdata-unlocker`. To
-  report a missing page (404 or 410) it needs gannet's own Byparr build
-  (`deploy/docker/byparr/`, added in a later task); stock Byparr does not
+  `brightdata-unlocker`: `builtin`, `byparr`, `brightdata-unlocker`. A 404 or
+  410 from the built-in reader ends the chain, so a site that answers a bot
+  with 404 never reaches Byparr. To report a missing page (404 or 410) Byparr
+  needs gannet's own build (`deploy/docker/byparr/`); stock Byparr does not
   pass the page's status on. Run Byparr on a network that cannot reach
   private addresses: gannet checks the address it sends, but the browser
   follows redirects and runs page script itself.
