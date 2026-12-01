@@ -71,6 +71,14 @@ public partial class StylesheetTests
     }
 
     [Fact]
+    public void The_runs_and_services_pages_use_the_full_content_width_like_the_run_page()
+    {
+        var rule = Regex.Match(Css(), @"\.history, \.services\s*\{[^}]*\}").Value;
+        Assert.NotEmpty(rule);
+        Assert.DoesNotContain("max-width", rule, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public void The_owner_cell_stays_a_table_cell()
     {
         var rule = Regex.Match(Css(), @"\.runs-table \.owner\s*\{[^}]*\}").Value;

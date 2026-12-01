@@ -86,7 +86,6 @@
   --text-stat-lg: 30px;
   --text-hero: 40px;
   --check-size: 18px;
-  --page-max: 1100px;
   --note-measure: 46ch;
   --field-min: 280px;
   --field-max: 420px;
@@ -384,7 +383,7 @@ details.advanced .opts { border-top: 0; padding-top: 0; }
 .recent li a .s.bad, .run-status.bad { color: var(--c-red); }
 .recent li a .s.live, .run-status.live { color: var(--c-green); }
 .recent .all { margin: var(--space-2) 0 0; font-size: var(--text-note); }
-.history, .services { max-width: var(--page-max); padding-top: var(--space-5); }
+.history, .services { padding-top: var(--space-5); }
 .history h1, .services h1 { font-size: var(--text-title); line-height: 1.15; margin: var(--space-1) 0 var(--space-3); letter-spacing: -0.02em; }
 .services .lede { max-width: 66ch; color: var(--c-silver); margin: calc(-1 * var(--space-1)) 0 var(--space-3); }
 .services h2 { font-size: var(--text-label); font-family: var(--font-mono); font-weight: 500; letter-spacing: 0.06em; text-transform: uppercase; color: var(--c-muted); margin: var(--space-4) 0 var(--space-1); }
