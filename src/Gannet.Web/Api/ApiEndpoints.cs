@@ -32,14 +32,21 @@ public sealed class SignedInFilter : IEndpointFilter
 public static class ApiEndpoints
 {
     private const int MaxWaitSeconds = 60;
+    private const int MaxBodyBytes = 64 * 1024;
 
     public static void MapGannetApi(this WebApplication app, EndpointOptions endpoints)
     {
         var api = app.MapGroup("/api").RequireAuthorization().AddEndpointFilter<SignedInFilter>();
 
-        api.MapPost("/runs", async (StartRunBody body, ClaimsPrincipal user, RequestBuilder requests, IRunService runs, HttpContext http, IOptions<GannetOptions> options, CancellationToken ct) =>
+        api.MapPost("/runs", async (ClaimsPrincipal user, RequestBuilder requests, IRunService runs, HttpContext http, IOptions<GannetOptions> options, CancellationToken ct) =>
         {
             var caller = CallerFactory.From(user);
+            var (body, refusal) = await ReadBodyAsync(http.Request, ct);
+            if (body is null)
+            {
+                return refusal!;
+            }
+
             ResearchRequest request;
             try
             {
@@ -54,7 +61,7 @@ public static class ApiEndpoints
             var record = await runs.StartAsync(request, ct);
             var dto = RunDtos.From(record, null, BaseUrl(http, options), endpoints.Ui, previous);
             return Results.Json(dto, GannetJson.Options, statusCode: StatusCodes.Status201Created);
-        });
+        }).Accepts<StartRunBody>("application/json");
 
         api.MapGet("/runs", async (bool? all, ClaimsPrincipal user, IRunService runs, CancellationToken ct) =>
             Results.Json((await runs.ListAsync(CallerFactory.From(user), all ?? false, ct)).Select(RunDtos.Summary), GannetJson.Options));
@@ -126,6 +133,46 @@ public static class ApiEndpoints
             await runs.DeleteAsync(id, CallerFactory.From(user), ct) ? Results.NoContent() : Results.NotFound());
 
         api.MapGet("/services", (IServiceCatalog catalog) => Results.Json(ServicesDto.From(catalog), GannetJson.Options));
+    }
+
+    /// <summary>
+    /// The request body as a StartRunBody, or the 400 (bad or empty JSON) or 413 (over the limit) to send instead. Reads at most
+    /// the limit plus one byte, so a huge body is never held in memory.
+    /// </summary>
+    private static async Task<(StartRunBody? Body, IResult? Refusal)> ReadBodyAsync(HttpRequest request, CancellationToken ct)
+    {
+        var tooBig = Results.Problem(detail: $"The request is too large. Send at most {MaxBodyBytes / 1024} KB.", statusCode: StatusCodes.Status413PayloadTooLarge, title: "The request could not be used.");
+        if (request.ContentLength > MaxBodyBytes)
+        {
+            return (null, tooBig);
+        }
+
+        var bytes = new byte[MaxBodyBytes + 1];
+        var length = 0;
+        int read;
+        while (length < bytes.Length && (read = await request.Body.ReadAsync(bytes.AsMemory(length), ct)) > 0)
+        {
+            length += read;
+        }
+
+        if (length > MaxBodyBytes)
+        {
+            return (null, tooBig);
+        }
+
+        try
+        {
+            if (JsonSerializer.Deserialize<StartRunBody>(bytes.AsSpan(0, length), GannetJson.Options) is { } body)
+            {
+                return (body, null);
+            }
+        }
+        catch (JsonException)
+        {
+            // Falls through to the message below.
+        }
+
+        return (null, Problem("Send a JSON object like {\"question\": \"How do gannets dive?\"}."));
     }
 
     private static IResult Problem(string detail) =>

@@ -75,6 +75,7 @@ public sealed class RunsApiTests : IDisposable
 
     [Theory]
     [InlineData("""{"question":"hi"}""", "3 to 2,000 characters")]
+    [InlineData("{}", "3 to 2,000 characters")]
     [InlineData("""{"question":"How do gannets dive?","model":"gpt-9"}""", "There is no model called 'gpt-9'")]
     [InlineData("""{"question":"How do gannets dive?","citationStyle":"harvard"}""", "Unknown citation style")]
     public async Task Bad_input_is_400_with_the_reason(string body, string reason)
@@ -82,6 +83,52 @@ public sealed class RunsApiTests : IDisposable
         var response = await Client(ApiKeyModeTests.DanKey).PostAsync("/api/runs", new StringContent(body, System.Text.Encoding.UTF8, "application/json"));
         Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
         Assert.Contains(reason, (await JsonAsync(response)).GetProperty("detail").GetString(), StringComparison.Ordinal);
+    }
+
+    [Theory]
+    [InlineData("")]
+    [InlineData("   ")]
+    [InlineData("{not json")]
+    [InlineData("null")]
+    [InlineData("[]")]
+    [InlineData("""{"question":5}""")]
+    [InlineData("""{"rounds":"many","question":"How do gannets dive?"}""")]
+    public async Task An_empty_or_malformed_body_is_400_in_gannets_own_words(string body)
+    {
+        var response = await Client(ApiKeyModeTests.DanKey).PostAsync("/api/runs", new StringContent(body, System.Text.Encoding.UTF8, "application/json"));
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        var problem = await JsonAsync(response);
+        Assert.StartsWith("Send a JSON object like", problem.GetProperty("detail").GetString(), StringComparison.Ordinal);
+        Assert.DoesNotContain("System.", problem.GetProperty("detail").GetString(), StringComparison.Ordinal);
+        Assert.DoesNotContain("JSON value could not be converted", problem.GetProperty("detail").GetString(), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task A_body_over_64_kilobytes_is_refused_without_starting_a_run()
+    {
+        var client = Client(ApiKeyModeTests.DanKey);
+        var big = new StringContent("{\"question\":\"" + new string('x', 70 * 1024) + "\"}", System.Text.Encoding.UTF8, "application/json");
+
+        var response = await client.PostAsync("/api/runs", big);
+
+        Assert.Equal(HttpStatusCode.RequestEntityTooLarge, response.StatusCode);
+        Assert.Contains("64 KB", (await JsonAsync(response)).GetProperty("detail").GetString(), StringComparison.Ordinal);
+        Assert.Empty((await JsonAsync(await client.GetAsync("/api/runs"))).EnumerateArray());
+    }
+
+    [Fact]
+    public async Task A_body_over_the_limit_with_no_length_is_refused_too()
+    {
+        var client = Client(ApiKeyModeTests.DanKey);
+        var chunked = new StreamContent(new MemoryStream(System.Text.Encoding.UTF8.GetBytes("{\"question\":\"" + new string('x', 70 * 1024) + "\"}")));
+        chunked.Headers.ContentType = new MediaTypeHeaderValue("application/json");
+        using var request = new HttpRequestMessage(HttpMethod.Post, "/api/runs") { Content = chunked };
+        request.Headers.TransferEncodingChunked = true;
+
+        using var response = await client.SendAsync(request);
+
+        Assert.Equal(HttpStatusCode.RequestEntityTooLarge, response.StatusCode);
     }
 
     [Fact]
