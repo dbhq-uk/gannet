@@ -82,6 +82,9 @@ The rules are replaced in one step, so re-applying them never opens a gap. `appl
 without the unit; `remove` takes them and the unit away, and warns that Byparr and SearXNG are
 then unfiltered.
 
+After install and after a reboot, check `systemctl --failed` and
+`sudo iptables -S DOCKER-USER`. The unit does not stop Docker if it fails.
+
 If the address in `GANNET_BIND` is a Tailscale address, Docker can start before
 Tailscale after a reboot. gannet then fails to bind and Compose's restart
 policy retries until the address exists.

@@ -70,7 +70,6 @@ ExecStart=$SELF apply
 
 [Install]
 WantedBy=docker.service
-RequiredBy=docker.service
 EOF
   systemctl daemon-reload
   systemctl enable --now gannet-egress-firewall.service
