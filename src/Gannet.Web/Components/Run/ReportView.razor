@@ -1,3 +1,4 @@
+@using System.Text.RegularExpressions
 @using Gannet.Core.Domain
 @using Gannet.Core.Reports
 @using Gannet.Core.Storage
@@ -100,10 +101,12 @@
 
     protected override void OnParametersSet()
     {
-        var markdown = Run.ReportMarkdown ?? string.Empty;
+        // Only the positions the numberer recorded are citations; a run saved before it recorded them (null) reads every [n] outside code as one.
+        var token = ReportCitations.NewToken();
+        var markdown = ReportCitations.Mark(Run.ReportMarkdown ?? string.Empty, Run.CitationOffsets, token);
         var cut = markdown.IndexOf("\n## References", StringComparison.Ordinal);
         var body = cut < 0 ? markdown : markdown[..cut];
-        blocks = [.. Split(body).Select(Build)];
+        blocks = [.. Split(body).Select(block => Build(block, token))];
     }
 
     private Source? SourceOf(Reference reference) => Run.Sources.FirstOrDefault(s => s.Id == reference.Source);
@@ -122,26 +125,27 @@
     private string RemovedText() =>
         string.Join(' ', RemovedCitations.Select(c => $"{c.Citation} in \"{c.Section}\" is not a source this run fetched."));
 
-    private Block Build(string markdown)
+    private Block Build(string markdown, string token)
     {
-        var numbers = ReportPatterns.CitedNumbers().Matches(markdown).Select(m => int.Parse(m.Groups[1].Value, System.Globalization.CultureInfo.InvariantCulture)).Distinct().ToList();
-        var cited = Run.References.Where(r => numbers.Contains(r.Number)).OrderBy(r => numbers.IndexOf(r.Number)).ToList();
-
-        // Safe HTML (raw HTML escaped, only http(s) links), then link each [n] that names a reference. Tags are skipped, so an
-        // address or attribute that happens to hold "[1]" is left alone.
-        var html = ReportPatterns.Tokens().Replace(
-            ReportExporters.RenderHtmlFragment(markdown),
+        // Safe HTML (raw HTML escaped, only http(s) links, and our own citation links for this render), then each citation link
+        // becomes a cite anchor. Text that merely looks like "[n]" has no such link and stays text.
+        var cited = new List<Reference>();
+        var html = new Regex($"<a href=\"#cite-{token}-(\\d+)\">\\[\\1\\]</a>").Replace(
+            ReportExporters.RenderHtmlFragment(markdown, token),
             m =>
             {
-                if (!m.Groups["n"].Success)
+                var n = int.Parse(m.Groups[1].Value, System.Globalization.CultureInfo.InvariantCulture);
+                if (Run.References.FirstOrDefault(r => r.Number == n) is not { } reference)
                 {
-                    return m.Value;
+                    return $"[{n}]";
                 }
 
-                var n = int.Parse(m.Groups["n"].Value, System.Globalization.CultureInfo.InvariantCulture);
-                return Run.References.FirstOrDefault(r => r.Number == n) is { } reference
-                    ? $"<a class=\"cite\" href=\"#ref-{n}\" data-ref=\"{n}\" aria-label=\"{System.Net.WebUtility.HtmlEncode($"Reference {n}: {reference.Title}")}\">[{n}]</a>"
-                    : m.Value;
+                if (!cited.Contains(reference))
+                {
+                    cited.Add(reference);
+                }
+
+                return $"<a class=\"cite\" href=\"#ref-{n}\" data-ref=\"{n}\" aria-label=\"{System.Net.WebUtility.HtmlEncode($"Reference {n}: {reference.Title}")}\">[{n}]</a>";
             });
 
         return new Block(html, [.. cited.Select(r => new Note(r, SourceOf(r)))]);

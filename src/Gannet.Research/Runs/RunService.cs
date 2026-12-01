@@ -247,6 +247,7 @@ public sealed partial class RunService(IRunStore store, ResearchRunner runner, I
                 ReportMarkdown = final.Report?.Markdown,
                 References = final.Report?.References ?? [],
                 CitationCoverage = final.Report?.CitationCoverage,
+                CitationOffsets = final.Report?.CitationOffsets,
             }, deleteCheckpoints: true);
         }
         catch (Exception) when (cts.IsCancellationRequested && running.CancelRequested)

@@ -5,26 +5,23 @@ using Gannet.Core.Domain;
 
 namespace Gannet.Core.Citations;
 
-public sealed record NumberedSections(IReadOnlyList<ReportSection> Sections, IReadOnlyList<Reference> References);
+/// <summary>
+/// The numbered sections and the reference list. <paramref name="CitationOffsets"/> holds, for each section, where in that
+/// section's numbered Markdown each real citation begins (the "[" of the "[n]" the numberer wrote). It is the only record of
+/// which "[n]" are citations: a "[1]" the model typed looks the same in the text and is not in this list.
+/// </summary>
+public sealed record NumberedSections(IReadOnlyList<ReportSection> Sections, IReadOnlyList<Reference> References, IReadOnlyList<IReadOnlyList<int>> CitationOffsets);
 
 /// <summary>
-/// Turns checked [S&lt;n&gt;] citations into [1], [2], ... in order of first use, and builds the reference list.
-/// Code (fenced blocks and inline spans) is left as written, because <see cref="CitationChecker"/> never checks it.
+/// Turns checked [S&lt;n&gt;] citations into [1], [2], ... in order of first use, builds the reference list, and records
+/// the position of every citation it wrote. The text itself carries no marker, so exports stay plain; what is a citation is
+/// decided by those positions, never by finding "[n]" in text. Code (fenced blocks and inline spans) is left as written,
+/// because <see cref="CitationChecker"/> never checks it.
 /// </summary>
 public static partial class CitationNumberer
 {
     [GeneratedRegex(@"\[(?<id>S[0-9]+)\]")]
     private static partial Regex SourceCitation();
-
-    [GeneratedRegex(@"\[(?<n>[0-9]+)\]")]
-    private static partial Regex TypedNumber();
-
-    /// <summary>
-    /// A number in brackets that the model typed is not a citation. It is marked with a word joiner (U+2060, invisible)
-    /// after the bracket, so the only "[n]" left in a report is one this class wrote, and a reader of the report (the Run
-    /// page links each "[n]" to its reference) can trust that.
-    /// </summary>
-    private static string MarkTyped(string prose) => TypedNumber().Replace(prose, "[\u2060${n}]");
 
     public static NumberedSections Number(IReadOnlyList<ReportSection> sections, IReadOnlyList<Source> sources, ICitationStyle style, DateOnly accessed)
     {
@@ -32,12 +29,12 @@ public static partial class CitationNumberer
         var numbers = new Dictionary<SourceId, int>();
         var references = new List<Reference>();
 
-        string Replace(Match m)
+        // CitationChecker has already removed anything malformed or unknown; this drops it rather than throw.
+        string? Number(Match m)
         {
-            // CitationChecker has already removed anything malformed or unknown; this drops it rather than throw.
             if (!SourceId.TryParse(m.Groups["id"].Value, out var id) || !byId.TryGetValue(id, out var source))
             {
-                return string.Empty;
+                return null;
             }
 
             if (!numbers.TryGetValue(id, out var number))
@@ -50,22 +47,48 @@ public static partial class CitationNumberer
             return string.Create(CultureInfo.InvariantCulture, $"[{number}]");
         }
 
-        var renumbered = sections.Select(section => section with { Markdown = NumberProse(section.Markdown, Replace) }).ToList();
-        return new NumberedSections(renumbered, references);
+        var renumbered = new List<ReportSection>();
+        var offsets = new List<IReadOnlyList<int>>();
+        foreach (var section in sections)
+        {
+            var at = new List<int>();
+            renumbered.Add(section with { Markdown = NumberProse(section.Markdown, Number, at) });
+            offsets.Add(at);
+        }
+
+        return new NumberedSections(renumbered, references, offsets);
     }
 
-    private static string NumberProse(string markdown, MatchEvaluator replace)
+    private static string NumberProse(string markdown, Func<Match, string?> number, List<int> offsets)
     {
         var output = new StringBuilder(markdown.Length);
+
+        void Prose(string text)
+        {
+            var from = 0;
+            foreach (var m in SourceCitation().Matches(text).Cast<Match>())
+            {
+                output.Append(text, from, m.Index - from);
+                from = m.Index + m.Length;
+                if (number(m) is { } numbered)
+                {
+                    offsets.Add(output.Length);
+                    output.Append(numbered);
+                }
+            }
+
+            output.Append(text, from, text.Length - from);
+        }
+
         var last = 0;
         foreach (var code in MarkdownCode.Find(markdown))
         {
-            output.Append(SourceCitation().Replace(MarkTyped(markdown[last..code.Start]), replace));
+            Prose(markdown[last..code.Start]);
             output.Append(markdown, code.Start, code.End - code.Start);
             last = code.End;
         }
 
-        output.Append(SourceCitation().Replace(MarkTyped(markdown[last..]), replace));
+        Prose(markdown[last..]);
         return output.ToString();
     }
 }

@@ -393,16 +393,6 @@ public class RunPageTests : UiTestContext
     }
 
     [Fact]
-    public void A_number_the_model_typed_is_never_a_citation_link()
-    {
-        Finished();
-        Runs.Runs[Id] = Runs.Runs[Id] with { ReportMarkdown = Report.Replace("They dive [1].", "They dive [1] and the model wrote [\u20601].", StringComparison.Ordinal) };
-        var page = RenderRun();
-
-        Assert.Single(page.FindAll(".report a.cite"));
-    }
-
-    [Fact]
     public void Redacted_text_in_either_form_carries_the_page_text_not_kept_tag()
     {
         Finished();
