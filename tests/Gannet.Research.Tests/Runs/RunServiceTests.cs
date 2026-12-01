@@ -256,14 +256,22 @@ public sealed class RunServiceTests : IAsyncDisposable
     [Fact]
     public async Task Events_of_another_owners_run_are_empty_for_a_stranger_and_a_live_snapshot_for_the_owner()
     {
-        var (service, host, _) = Start();
+        var gate = new TaskCompletionSource();
+        var (service, host, h) = Start(extractGate: gate);
         await host.StartAsync(CancellationToken.None);
         var started = await service.StartAsync(Request(owner: "dan@dbhq.uk"), CancellationToken.None);
+        await h.World.ExtractStarted.Task.WaitAsync(Limit);
+        await SettledAtExtractAsync(service, started.Id);
 
-        var stranger = new Caller("someone@example.com", IsAdmin: false);
-        Assert.Empty(await service.EventsAsync(started.Id, stranger, CancellationToken.None));
+        // The run is held in the extract step, so it is live: the owner reads the live snapshot, which has no end yet.
+        var owner = new Caller("dan@dbhq.uk", IsAdmin: false);
+        var snapshot = await service.EventsAsync(started.Id, owner, CancellationToken.None);
+        Assert.NotEmpty(snapshot);
+        Assert.DoesNotContain(snapshot, e => e is RunFinished);
+        Assert.Empty(await service.EventsAsync(started.Id, new Caller("someone@example.com", IsAdmin: false), CancellationToken.None));
+
+        gate.TrySetResult();
         await UntilAsync(service, started.Id, r => r.Status == RunStatus.Completed);
-        Assert.NotEmpty(await service.EventsAsync(started.Id, new Caller("dan@dbhq.uk", IsAdmin: false), CancellationToken.None));
         Assert.Contains(await service.EventsAsync(started.Id, Caller.Local, CancellationToken.None), e => e is RunFinished);
     }
 
