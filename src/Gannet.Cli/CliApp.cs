@@ -1,15 +1,19 @@
 using System.CommandLine;
 using Gannet.Cli.Commands;
 using Gannet.Core.Services;
+using Gannet.Research.Runs;
 using Microsoft.Extensions.Hosting;
 
 namespace Gannet.Cli;
 
-public sealed class CliApp(TextWriter stdout, TextWriter stderr, Func<IHost> buildHost)
+public sealed class CliApp(TextWriter stdout, TextWriter stderr, Func<IHost> buildHost, Func<Uri, HttpClient>? serverClient = null)
 {
     internal TextWriter Out { get; } = stdout;
 
     internal TextWriter Err { get; } = stderr;
+
+    /// <summary>How long Ctrl+C waits for the server to confirm the cancel. Tests set it small.</summary>
+    internal TimeSpan CancelBound { get; init; } = TimeSpan.FromSeconds(10);
 
     public async Task<int> RunAsync(string[] args, CancellationToken ct = default)
     {
@@ -18,6 +22,7 @@ public sealed class CliApp(TextWriter stdout, TextWriter stderr, Func<IHost> bui
         root.Subcommands.Add(RunsCommand.Create(this));
         root.Subcommands.Add(ServicesCommand.Create(this));
         root.Subcommands.Add(KeysCommand.Create(this));
+        root.Subcommands.Add(McpCommand.Create());
         return await root.Parse(args).InvokeAsync(new InvocationConfiguration { Output = Out, Error = Err }, ct);
     }
 
@@ -32,14 +37,44 @@ public sealed class CliApp(TextWriter stdout, TextWriter stderr, Func<IHost> bui
         }
         catch (Exception e) when (e is ArgumentException or InvalidOperationException or ServiceException)
         {
-            // ArgumentException appends "(Parameter 'x')" to its message, which is noise to a person at a terminal.
-            var message = e is ArgumentException { ParamName: { } name } ? e.Message.Replace($" (Parameter '{name}')", string.Empty, StringComparison.Ordinal) : e.Message;
+            var message = e is ArgumentException argument ? ArgumentMessages.Of(argument) : e.Message;
             await Err.WriteLineAsync("gannet: " + message);
             return ExitCodes.BadInput;
         }
         finally
         {
             await host.StopAsync(CancellationToken.None);
+        }
+    }
+
+    /// <summary>Runs the work against a running gannet, and turns bad input and a refusal into exit code 2 with the reason.</summary>
+    internal async Task<int> WithServerAsync(Uri server, Func<Remote.GannetApiClient, Task<int>> work)
+    {
+        using var http = serverClient?.Invoke(server) ?? Remote.GannetApiClient.CreateHttpClient(server);
+        try
+        {
+            return await work(new Remote.GannetApiClient(http));
+        }
+        catch (Exception e) when (e is ArgumentException or InvalidOperationException)
+        {
+            var message = e is ArgumentException argument ? ArgumentMessages.Of(argument) : e.Message;
+            await Err.WriteLineAsync("gannet: " + message);
+            return ExitCodes.BadInput;
+        }
+        catch (HttpRequestException e) when (e.StatusCode is { } status)
+        {
+            await Err.WriteLineAsync($"gannet: the server answered {(int)status} {status}.");
+            return ExitCodes.Failed;
+        }
+        catch (HttpRequestException e)
+        {
+            await Err.WriteLineAsync($"gannet: could not reach {server}: {e.Message}");
+            return ExitCodes.Failed;
+        }
+        catch (OperationCanceledException)
+        {
+            await Err.WriteLineAsync("Cancelled.");
+            return ExitCodes.Stopped;
         }
     }
 }

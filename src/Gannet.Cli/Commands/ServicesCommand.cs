@@ -9,7 +9,9 @@ internal static class ServicesCommand
     public static Command Create(CliApp app)
     {
         var command = new Command("services", "List the configured models, search services and readers");
-        command.SetAction((_, ct) => app.WithHostAsync(async services =>
+        var server = ServerOption.Create();
+        command.Options.Add(server);
+        command.SetAction((parse, ct) => parse.GetValue(server) is { } url ? Remote.RemoteCommands.ServicesAsync(app, url, ct) : app.WithHostAsync(async services =>
         {
             var catalog = services.GetRequiredService<IServiceCatalog>();
             await app.Out.WriteLineAsync("Models");

@@ -18,10 +18,11 @@ internal static class ResearchCommand
         var style = new Option<string?>("--style") { Description = "Citation style: apa, mla, chicago or ieee" };
         var format = new Option<string>("--format") { Description = "Report format: md, html or txt", DefaultValueFactory = _ => "md" };
         var output = new Option<FileInfo?>("--out") { Description = "Write the report to this file instead of standard output" };
+        var server = ServerOption.Create();
 
         var command = new Command("research", "Research a question and print the cited report")
         {
-            question, model, fastModel, search, readers, rounds, style, format, output,
+            question, model, fastModel, search, readers, rounds, style, format, output, server,
         };
 
         command.SetAction((parse, ct) =>
@@ -37,7 +38,9 @@ internal static class ResearchCommand
                 CitationStyle = parse.GetValue(style),
             };
             var target = new ReportTarget(parse.GetValue(format) ?? "md", parse.GetValue(output));
-            return RunLocalAsync(app, input, target, ct);
+            return parse.GetValue(server) is { } url
+                ? Remote.RemoteCommands.ResearchAsync(app, url, input, target, ct)
+                : RunLocalAsync(app, input, target, ct);
         });
 
         return command;

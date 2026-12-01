@@ -126,16 +126,24 @@ public sealed partial class RunService(IRunStore store, ResearchRunner runner, I
 
         // Not started (queued, or left unfinished by an earlier process): nothing is running, so finish it here.
         var finished = new RunFinished(RunStatus.Cancelled, null) { At = time.GetUtcNow() };
-        running?.Publish(finished);
-        var events = running?.Snapshot() ?? [.. await store.GetEventsAsync(id, ct), finished];
-        await store.SaveEventsAsync(id, events, CancellationToken.None);
-        await DeleteCheckpointsAsync(id);
-        await store.SaveAsync(record with { Status = RunStatus.Cancelled, FinishedAt = time.GetUtcNow(), Usage = UsageOf(events) }, CancellationToken.None);
-        if (running is not null)
+        try
         {
-            // Remove first: Finish releases anyone waiting on the run, and they must find no stale entry.
-            live.TryRemove(new KeyValuePair<string, LiveRun>(id, running));
-            running.Finish();
+            IReadOnlyList<RunEvent> events = [.. running?.Snapshot() ?? await store.GetEventsAsync(id, ct), finished];
+            await store.SaveEventsAsync(id, events, CancellationToken.None);
+            await DeleteCheckpointsAsync(id);
+            await store.SaveAsync(record with { Status = RunStatus.Cancelled, FinishedAt = time.GetUtcNow(), Usage = UsageOf(events) }, CancellationToken.None);
+
+            // The record says Cancelled before the watchers are told.
+            running?.Publish(finished);
+        }
+        finally
+        {
+            if (running is not null)
+            {
+                // However the saves went, nobody may be left watching. Remove first: Finish releases anyone waiting on the run, and they must find no stale entry.
+                live.TryRemove(new KeyValuePair<string, LiveRun>(id, running));
+                running.Finish();
+            }
         }
 
         return true;
@@ -228,8 +236,8 @@ public sealed partial class RunService(IRunStore store, ResearchRunner runner, I
         {
             var outcome = await runner.RunAsync(record, resume, e => { running.Publish(e); running.Saver?.OnEvent(e); }, cts.Token, running.NotePlan);
             var final = outcome.Final;
-            running.Publish(new RunFinished(RunStatus.Completed, null) { At = time.GetUtcNow() });
-            await SaveFinishedAsync(running, record with
+            var finished = new RunFinished(RunStatus.Completed, null) { At = time.GetUtcNow() };
+            await SaveFinishedAsync(running, finished, record with
             {
                 Status = RunStatus.Completed,
                 FinishedAt = time.GetUtcNow(),
@@ -244,29 +252,30 @@ public sealed partial class RunService(IRunStore store, ResearchRunner runner, I
         catch (Exception) when (cts.IsCancellationRequested && running.CancelRequested)
         {
             // The person cancelled. A cancelled step arrives as a failure event, so decide by the token, not the exception.
-            running.Publish(new RunFinished(RunStatus.Cancelled, null) { At = time.GetUtcNow() });
-            await SaveFinishedAsync(running, record with { Status = RunStatus.Cancelled, FinishedAt = time.GetUtcNow(), Mode = running.Mode ?? record.Mode, Plan = running.LastPlan }, deleteCheckpoints: true);
+            var finished = new RunFinished(RunStatus.Cancelled, null) { At = time.GetUtcNow() };
+            await SaveFinishedAsync(running, finished, record with { Status = RunStatus.Cancelled, FinishedAt = time.GetUtcNow(), Mode = running.Mode ?? record.Mode, Plan = running.LastPlan }, deleteCheckpoints: true);
         }
         catch (Exception) when (cts.IsCancellationRequested && hostStopping.IsCancellationRequested)
         {
             const string reason = "gannet stopped while this run was in progress; it resumes from its last checkpoint when gannet starts again.";
-            running.Publish(new RunFinished(RunStatus.Interrupted, reason) { At = time.GetUtcNow() });
-            await SaveFinishedAsync(running, record with { Status = RunStatus.Interrupted, Mode = running.Mode ?? record.Mode, Plan = running.LastPlan, Error = reason }, deleteCheckpoints: false);
+            var finished = new RunFinished(RunStatus.Interrupted, reason) { At = time.GetUtcNow() };
+            await SaveFinishedAsync(running, finished, record with { Status = RunStatus.Interrupted, Mode = running.Mode ?? record.Mode, Plan = running.LastPlan, Error = reason }, deleteCheckpoints: false);
         }
         catch (Exception e)
         {
             var reason = Describe(e);
             LogRunFailed(log, record.Id, e);
-            running.Publish(new RunFinished(RunStatus.Failed, reason) { At = time.GetUtcNow() });
-            await SaveFinishedAsync(running, record with { Status = RunStatus.Failed, FinishedAt = time.GetUtcNow(), Mode = running.Mode ?? record.Mode, Plan = running.LastPlan, Error = reason }, deleteCheckpoints: false);
+            var finished = new RunFinished(RunStatus.Failed, reason) { At = time.GetUtcNow() };
+            await SaveFinishedAsync(running, finished, record with { Status = RunStatus.Failed, FinishedAt = time.GetUtcNow(), Mode = running.Mode ?? record.Mode, Plan = running.LastPlan, Error = reason }, deleteCheckpoints: false);
         }
     }
 
     /// <summary>
-    /// Saves the log, then the checkpoint clean-up, then the record. The record goes last: its status is what callers
-    /// poll, so once it reads as finished the log and the checkpoints are already settled.
+    /// Saves the log, then the checkpoint clean-up, then the record, then tells the watchers. The record goes before the
+    /// event: a watcher that reads the record the moment it sees RunFinished (the CLI does) must find it finished.
+    /// The log is saved with the event in it, so a run found by its saved log reads the same.
     /// </summary>
-    private async Task SaveFinishedAsync(LiveRun running, RunRecord record, bool deleteCheckpoints)
+    private async Task SaveFinishedAsync(LiveRun running, RunFinished finished, RunRecord record, bool deleteCheckpoints)
     {
         // The last mid-run save must land before the final one, or it could overwrite it.
         if (running.Saver is { } saver)
@@ -274,7 +283,7 @@ public sealed partial class RunService(IRunStore store, ResearchRunner runner, I
             await saver.CloseAsync();
         }
 
-        var events = running.Snapshot();
+        IReadOnlyList<RunEvent> events = [.. running.Snapshot(), finished];
         await store.SaveEventsAsync(record.Id, events, CancellationToken.None);
         if (deleteCheckpoints)
         {
@@ -283,6 +292,7 @@ public sealed partial class RunService(IRunStore store, ResearchRunner runner, I
 
         // The run's usage is the sum of its model-usage events, which the log holds once for every call (Task 24 ruling).
         await store.SaveAsync(record with { Usage = UsageOf(events) }, CancellationToken.None);
+        running.Publish(finished);
     }
 
     private async Task DeleteCheckpointsAsync(string id)

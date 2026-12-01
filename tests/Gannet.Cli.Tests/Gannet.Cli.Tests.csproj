@@ -6,6 +6,7 @@
     <PackageReference Include="coverlet.collector" />
     <PackageReference Include="Microsoft.Extensions.TimeProvider.Testing" />
     <PackageReference Include="Microsoft.Extensions.Hosting" />
+    <PackageReference Include="ModelContextProtocol" />
   </ItemGroup>
   <ItemGroup>
     <Using Include="Xunit" />
@@ -13,5 +14,6 @@
   <ItemGroup>
     <ProjectReference Include="../Gannet.TestSupport/Gannet.TestSupport.csproj" />
     <ProjectReference Include="../../src/Gannet.Cli/Gannet.Cli.csproj" />
+    <ProjectReference Include="../Gannet.Web.Tests/Gannet.Web.Tests.csproj" />
   </ItemGroup>
 </Project>

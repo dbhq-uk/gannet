@@ -34,11 +34,13 @@ public class RequestBuilderTests
     }
 
     [Fact]
-    public void Overrides_are_clamped()
+    public void Overrides_out_of_range_are_refused_with_the_range()
     {
-        var request = Builder().Build(new ResearchInput { Question = "Why?", Rounds = 9, MaxPages = 500 }, "local");
-        Assert.Equal(3, request.Budget.MaxRounds);
-        Assert.Equal(40, request.Budget.MaxPages);
+        var rounds = Assert.Throws<ArgumentException>(() => Builder().Build(new ResearchInput { Question = "Why?", Rounds = 9 }, "local"));
+        Assert.Contains("Rounds must be 0 to 3.", rounds.Message, StringComparison.Ordinal);
+        var pages = Assert.Throws<ArgumentException>(() => Builder().Build(new ResearchInput { Question = "Why?", MaxPages = 500 }, "local"));
+        Assert.Contains("MaxPages must be 0 to 40.", pages.Message, StringComparison.Ordinal);
+        Assert.Equal(3, Builder().Build(new ResearchInput { Question = "Why?", Rounds = 3 }, "local").Budget.MaxRounds);
     }
 
     [Theory]
