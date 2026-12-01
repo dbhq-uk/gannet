@@ -1,0 +1,10 @@
+# SearXNG for gannet. JSON output is off by default and gannet needs it: a fresh
+# instance answers 403 to format=json until "json" is listed below.
+use_default_settings: true
+server:
+  limiter: false
+  image_proxy: false
+search:
+  formats:
+    - html
+    - json

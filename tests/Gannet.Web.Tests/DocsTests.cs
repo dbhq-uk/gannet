@@ -1,0 +1,79 @@
+using System.Reflection;
+using Gannet.Core.Configuration;
+using Gannet.Web;
+using Gannet.Web.Auth;
+
+namespace Gannet.Web.Tests;
+
+public class DocsTests
+{
+    private static string RepoFile(string relative)
+    {
+        var dir = new DirectoryInfo(AppContext.BaseDirectory);
+        while (dir is not null && !File.Exists(Path.Combine(dir.FullName, "Gannet.slnx")))
+        {
+            dir = dir.Parent;
+        }
+
+        return File.ReadAllText(Path.Combine(dir!.FullName, relative));
+    }
+
+    /// <summary>Every scalar setting as a configuration path, with &lt;name&gt; standing for a dictionary key and 0 for a list index.</summary>
+    private static IEnumerable<string> Paths(Type type, string prefix)
+    {
+        foreach (var property in type.GetProperties(BindingFlags.Public | BindingFlags.Instance).Where(p => p.CanWrite))
+        {
+            var path = $"{prefix}:{property.Name}";
+            var t = property.PropertyType;
+            if (t == typeof(string) || t.IsValueType || Nullable.GetUnderlyingType(t) is not null || t == typeof(List<string>))
+            {
+                yield return path;
+            }
+            else if (t.IsGenericType && t.GetGenericTypeDefinition() == typeof(Dictionary<,>))
+            {
+                foreach (var inner in Paths(t.GetGenericArguments()[1], $"{path}:<name>"))
+                {
+                    yield return inner;
+                }
+            }
+            else if (t.IsGenericType && t.GetGenericTypeDefinition() == typeof(List<>))
+            {
+                foreach (var inner in Paths(t.GetGenericArguments()[0], $"{path}:0"))
+                {
+                    yield return inner;
+                }
+            }
+            else
+            {
+                foreach (var inner in Paths(t, path))
+                {
+                    yield return inner;
+                }
+            }
+        }
+    }
+
+    [Fact]
+    public void Every_setting_is_in_the_configuration_reference()
+    {
+        var doc = RepoFile("docs/configuration.md");
+        var paths = Paths(typeof(GannetOptions), "Gannet")
+            .Concat(Paths(typeof(AuthOptions), "Gannet:Auth"))
+            .Concat(Paths(typeof(EndpointOptions), "Gannet:Endpoints"))
+            .Distinct()
+            .ToList();
+
+        var missing = paths.Where(p => !doc.Contains($"`{p}`", StringComparison.Ordinal)).ToList();
+        Assert.True(missing.Count == 0, "Not documented in docs/configuration.md: " + string.Join(", ", missing));
+    }
+
+    [Theory]
+    [InlineData("README.md")]
+    [InlineData("docs/README.md")]
+    [InlineData("docs/getting-started.md")]
+    [InlineData("docs/architecture.md")]
+    public void Docs_never_describe_gannet_as_a_port_for_dotnet(string relative)
+    {
+        Assert.DoesNotContain("for .NET", RepoFile(relative), StringComparison.OrdinalIgnoreCase);
+    }
+}

@@ -15,19 +15,55 @@ judging sources.
 
 Deep research in C#. Give it a question and it plans the research, searches
 the web, weighs each source, and writes a report in which every claim is
-cited.
+cited. You choose the model (a cloud API or a local one through Ollama) and
+the search service, and you run it yourself.
 
-It is built on Microsoft Agent Framework: a planner, a searcher, a synthesiser
-and a writer run as one workflow. It has a Blazor web UI, and you choose the
-model (a cloud API or a local one through Ollama) and the search service. It
-is self-hosted: you run it with your own keys, or with no keys at all on local
-models and a search engine you host yourself.
+![A finished run: the report with its numbered citations](docs/images/run-finished-1440.png)
+
+## Run it
+
+With Compose, Ollama and SearXNG, and no keys:
+
+```
+cp .env.example .env    # then set SEARXNG_SECRET
+docker compose --profile ollama up -d --build
+docker compose exec ollama ollama pull qwen2.5:3b
+docker compose exec ollama ollama pull qwen2.5:1.5b
+```
+
+Then open <http://127.0.0.1:8080>.
+
+With a cloud model key, from source:
+
+```
+dotnet user-secrets set "Gannet:Models:sonnet:ApiKey" "<key>" --project src/Gannet.Web
+dotnet run --project src/Gannet.Web
+```
+
+From the command line, and as a tool for Claude Code:
+
+```
+gannet research "your question"
+claude mcp add gannet -- gannet mcp
+```
+
+## What makes it different
+
+- Citations come from source IDs, never from the model. A claim can cite
+  only a page the run fetched.
+- No search result text is stored. Page text stays in memory for one run.
+- The model drives the search, but code holds the evidence.
+
+## Documentation
+
+Start at [`docs/README.md`](docs/README.md): a tutorial, how-to guides, the
+configuration and services reference, and how it works.
 
 ## Where it stands
 
-Started on 21 October 2026. The design is settled and the build is under
-way: the solution, CI and repository files are in place. Nothing runs yet.
-This section will say when there is something to run.
+Started on 21 October 2026 and in development. The workflow, the web UI, the
+API, MCP and the command line are built; Compose runs it with Ollama and
+SearXNG.
 
 ## Inspired by
 

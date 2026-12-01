@@ -15,6 +15,20 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
 
+      - name: Dash check
+        run: |
+          # Vendored third-party files under src/Gannet.Web/wwwroot/lib are not ours to edit.
+          if grep -rnP '[\x{2013}\x{2014}]' \
+              --include='*.md' --include='*.cs' --include='*.razor' --include='*.css' --include='*.ts' \
+              --include='*.json' --include='*.jsonc' --include='*.yml' --include='*.yaml' --include='*.csproj' \
+              --include='*.props' --include='*.slnx' --include='*.html' --include='*.txt' --include='*.js' \
+              --include='Dockerfile' \
+              --exclude-dir=node_modules --exclude-dir=bin --exclude-dir=obj --exclude-dir=.git . \
+              | grep -v '^\./src/Gannet\.Web/wwwroot/lib/' | grep .; then
+            echo "Em or en dash found; use a plain hyphen." >&2
+            exit 1
+          fi
+
       - uses: actions/setup-dotnet@26b0ec14cb23fa6904739307f278c14f94c95bf1 # v5
         with:
           global-json-file: global.json
@@ -31,27 +45,23 @@ jobs:
       - name: Test
         run: dotnet test Gannet.slnx --no-build -c Release
 
-      - name: Dash check
-        run: |
-          # Vendored third-party files under src/Gannet.Web/wwwroot/lib are not ours to edit.
-          if grep -rnP '[\x{2013}\x{2014}]' --include='*.md' --include='*.cs' --include='*.razor' --include='*.css' --include='*.ts' --include='*.json' --include='*.yml' . | grep -v '^\./src/Gannet\.Web/wwwroot/lib/' | grep .; then
-            echo "Em or en dash found; use a plain hyphen." >&2
-            exit 1
-          fi
-
   docker:
-    name: linux/amd64 image
+    name: linux/amd64 and linux/arm64 image
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
 
-      - name: Build image
+      - uses: docker/setup-qemu-action@99012661954931238ded8c8b007157a8430204e1 # v4.4.0
+
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+
+      - name: Build image for both architectures
+        run: docker buildx build --platform linux/amd64,linux/arm64 -t gannet:ci .
+
+      - name: Compose file parses and has pinned images
         run: |
-          if [ -f Dockerfile ]; then
-            docker build --platform linux/amd64 -t gannet:ci .
-          else
-            echo "No Dockerfile yet"
-          fi
+          SEARXNG_SECRET=ci docker compose config -q
+          if grep -n 'PIN-A-DATED-TAG\|:latest' compose.yaml; then echo "Pin every image in compose.yaml" >&2; exit 1; fi
 
   site:
     # gannet.dbhq.uk lives in site/ (terraken's layout, dbhq repo
