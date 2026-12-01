@@ -1,0 +1,230 @@
+@page "/"
+@using Gannet.Core.Citations
+@using Gannet.Core.Configuration
+@using Gannet.Core.Services
+@using Gannet.Core.Storage
+@using Gannet.Research.Runs
+@using Microsoft.Extensions.Options
+@inject IServiceCatalog Catalog
+@inject IOptions<GannetOptions> Options
+@inject RequestBuilder Requests
+@inject IRunService Runs
+@inject CurrentCaller CurrentCaller
+@inject NavigationManager Navigation
+
+<PageTitle>New research - gannet</PageTitle>
+
+<section class="nr new-research" aria-labelledby="nr-h">
+    <div class="eyebrow">New research</div>
+    <h1 id="nr-h">What do you want to find out</h1>
+    <p class="lede">Gannet plans the research, searches the web, weighs each source and writes a report in which every claim is cited.</p>
+
+    <EditForm Model="form" OnSubmit="StartAsync" FormName="new-research" class="composer">
+        <label class="q" for="question">Your question <span>3 to 2,000 characters</span></label>
+        <InputTextArea id="question" @bind-Value="form.Question" @bind-Value:after="CheckPreviousAsync" rows="3" maxlength="2000" spellcheck="true" />
+
+        @if (previous is not null)
+        {
+            <p class="notice asked-before" role="status">
+                <i class="ti ti-info-circle" aria-hidden="true"></i>
+                <span>You asked this on @UiDates.Long(previous.CreatedAt). <a href="/runs/@previous.Id">Open that run</a>, or run it again below.</span>
+            </p>
+        }
+
+        <div class="opts pickers">
+            <div class="field">
+                <label for="main-model">Main model</label>
+                <InputSelect id="main-model" class="form-select" @bind-Value="form.Model">
+                    @foreach (var m in Catalog.Models)
+                    {
+                        <option value="@m.Name">@m.Name (@m.Provider)</option>
+                    }
+                </InputSelect>
+            </div>
+
+            <div class="field">
+                <label for="fast-model">Fast model</label>
+                <InputSelect id="fast-model" class="form-select" @bind-Value="form.FastModel">
+                    <option value="">Same as main</option>
+                    @foreach (var m in Catalog.Models)
+                    {
+                        <option value="@m.Name">@m.Name (@m.Provider)</option>
+                    }
+                </InputSelect>
+            </div>
+
+            <div class="field">
+                <label for="search">Search service</label>
+                <InputSelect id="search" class="form-select" @bind-Value="form.Search">
+                    @foreach (var s in Catalog.SearchServices)
+                    {
+                        <option value="@s.Name">@s.DisplayName</option>
+                    }
+                </InputSelect>
+            </div>
+
+            <fieldset class="readers">
+                <legend>Readers, tried in this order</legend>
+                @foreach (var r in Catalog.Readers)
+                {
+                    <label class="check" for="reader-@r.Name">
+                        <input id="reader-@r.Name" class="form-check-input" type="checkbox" checked="@form.Readers.Contains(r.Name)" @onchange="e => ToggleReader(r.Name, (bool)e.Value!)" />
+                        <span>@r.DisplayName<small class="terms">@r.Terms.Note</small></span>
+                    </label>
+                }
+            </fieldset>
+        </div>
+
+        <details class="advanced">
+            <summary><i class="ti ti-chevron-right" aria-hidden="true"></i>Budget and citation style</summary>
+            <div class="opts">
+                <div class="field">
+                    <label for="rounds">Follow-up rounds</label>
+                    <InputNumber id="rounds" class="form-control" @bind-Value="form.Rounds" min="0" max="3" />
+                </div>
+                <div class="field">
+                    <label for="max-searches">Searches per round</label>
+                    <InputNumber id="max-searches" class="form-control" @bind-Value="form.MaxSearches" min="1" max="30" />
+                </div>
+                <div class="field">
+                    <label for="max-pages">Pages in total</label>
+                    <InputNumber id="max-pages" class="form-control" @bind-Value="form.MaxPages" min="0" max="40" />
+                </div>
+                <div class="field">
+                    <label for="max-sections">Report sections</label>
+                    <InputNumber id="max-sections" class="form-control" @bind-Value="form.MaxSections" min="1" max="12" />
+                </div>
+                <div class="field">
+                    <label for="style">Citation style</label>
+                    <InputSelect id="style" class="form-select" @bind-Value="form.CitationStyle">
+                        @foreach (var style in CitationStyles.All)
+                        {
+                            <option value="@style.Name">@style.Name.ToUpperInvariant()</option>
+                        }
+                    </InputSelect>
+                </div>
+            </div>
+        </details>
+
+        <div class="bar">
+            <button type="submit" class="btn btn-pill-primary primary" disabled="@starting"><i class="ti ti-player-play-filled" aria-hidden="true"></i>Start research</button>
+            @if (error is not null)
+            {
+                <p class="error" role="alert"><i class="ti ti-alert-circle" aria-hidden="true"></i>@error</p>
+            }
+        </div>
+    </EditForm>
+</section>
+
+@code {
+    [SupplyParameterFromQuery(Name = "from")] private string? From { get; set; }
+
+    private sealed class FormModel
+    {
+        public string Question { get; set; } = string.Empty;
+        public string? Model { get; set; }
+        public string? FastModel { get; set; }
+        public string? Search { get; set; }
+        public List<string> Readers { get; set; } = [];
+        public int Rounds { get; set; }
+        public int MaxSearches { get; set; }
+        public int MaxPages { get; set; }
+        public int MaxSections { get; set; }
+        public string CitationStyle { get; set; } = "apa";
+    }
+
+    private FormModel form = new();
+    private RunSummary? previous;
+    private string? error;
+    private bool starting;
+
+    protected override async Task OnInitializedAsync()
+    {
+        var o = Options.Value;
+        form = new FormModel
+        {
+            Model = o.Defaults.Main ?? Catalog.Models.FirstOrDefault()?.Name,
+            FastModel = o.Defaults.Fast ?? string.Empty,
+            Search = o.Defaults.Search ?? Catalog.SearchServices.FirstOrDefault()?.Name,
+            Readers = [.. o.Defaults.EffectiveReaders],
+            Rounds = o.Budget.MaxRounds,
+            MaxSearches = o.Budget.MaxSearches,
+            MaxPages = o.Budget.MaxPages,
+            MaxSections = o.Budget.MaxSections,
+            CitationStyle = o.Defaults.CitationStyle,
+        };
+
+        // A run the caller cannot see is "not found" here too: nothing is copied and nothing says it exists.
+        if (From is not null && await Runs.GetAsync(From, await CurrentCaller.GetAsync(), CancellationToken.None) is { } past)
+        {
+            var r = past.Request;
+            form = new FormModel
+            {
+                Question = r.Question,
+                Model = r.MainModel,
+                FastModel = r.FastModel ?? string.Empty,
+                Search = r.Search,
+                Readers = [.. r.Readers],
+                Rounds = r.Budget.MaxRounds,
+                MaxSearches = r.Budget.MaxSearches,
+                MaxPages = r.Budget.MaxPages,
+                MaxSections = r.Budget.MaxSections,
+                CitationStyle = r.CitationStyle,
+            };
+            await CheckPreviousAsync();
+        }
+    }
+
+    private void ToggleReader(string name, bool on)
+    {
+        if (on && !form.Readers.Contains(name))
+        {
+            // Keep the configured order: insert by the catalogue's position.
+            form.Readers = [.. Catalog.Readers.Select(r => r.Name).Where(n => n == name || form.Readers.Contains(n))];
+        }
+        else if (!on)
+        {
+            form.Readers.Remove(name);
+        }
+    }
+
+    private async Task CheckPreviousAsync()
+    {
+        previous = form.Question.Trim().Length >= 3
+            ? await Runs.FindPreviousAsync(await CurrentCaller.GetAsync(), form.Question, CancellationToken.None)
+            : null;
+    }
+
+    private async Task StartAsync()
+    {
+        error = null;
+        starting = true;
+        try
+        {
+            var caller = await CurrentCaller.GetAsync();
+            var request = Requests.Build(new ResearchInput
+            {
+                Question = form.Question,
+                Model = form.Model,
+                FastModel = string.IsNullOrEmpty(form.FastModel) ? null : form.FastModel,
+                Search = form.Search,
+                Readers = form.Readers,
+                Rounds = form.Rounds,
+                MaxSearches = form.MaxSearches,
+                MaxPages = form.MaxPages,
+                MaxSections = form.MaxSections,
+                CitationStyle = form.CitationStyle,
+            }, caller.Owner);
+            var record = await Runs.StartAsync(request, CancellationToken.None);
+            Navigation.NavigateTo($"/runs/{record.Id}");
+        }
+        catch (ArgumentException e)
+        {
+            error = ArgumentMessages.Of(e);
+        }
+        finally
+        {
+            starting = false;
+        }
+    }
+}

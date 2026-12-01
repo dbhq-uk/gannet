@@ -1,15 +1,19 @@
 <!DOCTYPE html>
-<html lang="en-GB">
+<html lang="en-GB" data-bs-theme="dark">
 <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <base href="/" />
     <title>gannet</title>
+    <link rel="icon" type="image/svg+xml" href="@Assets["img/logo.svg"]" />
+    <link rel="stylesheet" href="@Assets["lib/tabler/tabler.min.css"]" />
+    <link rel="stylesheet" href="@Assets["lib/tabler-icons/tabler-icons.min.css"]" />
     <link rel="stylesheet" href="@Assets["app.css"]" />
     <HeadOutlet @rendermode="PageRenderMode" />
 </head>
 <body>
     <Routes @rendermode="PageRenderMode" />
+    <script src="@Assets["lib/tabler/tabler.min.js"]"></script>
     <script src="_framework/blazor.web.js"></script>
 </body>
 </html>

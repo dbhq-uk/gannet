@@ -1,4 +1,5 @@
 @page "/signin"
+@layout Layout.BareLayout
 @attribute [AllowAnonymous]
 @attribute [ExcludeFromInteractiveRouting]
 @using System.Security.Claims
@@ -12,7 +13,7 @@
 
 <PageTitle>Sign in - gannet</PageTitle>
 
-<main class="signin">
+<div class="signin">
     <h1>Sign in to gannet</h1>
     @if (Auth.Mode != AuthMode.ApiKey)
     {
@@ -23,15 +24,15 @@
         <form method="post" @formname="signin" @onsubmit="SignInAsync">
             <AntiforgeryToken />
             <label for="key">API key</label>
-            <input id="key" name="Key" type="password" autocomplete="current-password" required />
-            <button type="submit">Sign in</button>
+            <input id="key" class="form-control" name="Key" type="password" autocomplete="current-password" required />
+            <button type="submit" class="btn btn-pill-primary primary">Sign in</button>
             @if (refused)
             {
-                <p role="alert">That key was not accepted.</p>
+                <p class="error" role="alert"><i class="ti ti-alert-circle" aria-hidden="true"></i>That key was not accepted.</p>
             }
         </form>
     }
-</main>
+</div>
 
 @code {
     [CascadingParameter] private HttpContext HttpContext { get; set; } = default!;

@@ -163,7 +163,8 @@ The mockup loads Geist from `docs/design/mockups/vendor/fonts/geist/`, made by
 `docs/design/mockups/fetch-fonts-c.sh` from the `@fontsource/geist-sans` and
 `@fontsource/geist-mono` packages. In the app, copy the same six `latin`
 `woff2` files (400, 500 and 600 of each) and the two licence files into the
-web project's static files, for example `src/Gannet.Web/wwwroot/fonts/geist/`,
+web project's static files, under `src/Gannet.Web/wwwroot/lib/fonts/<family>/`
+(`scripts/vendor-tabler.sh` does this),
 and load them with `@font-face` and `font-display: swap`. Never a CDN and
 never a Google Fonts URL. The Tabler CSS, its icon font and its script are
 served from `wwwroot` in the same way. The licence files ship with the fonts.

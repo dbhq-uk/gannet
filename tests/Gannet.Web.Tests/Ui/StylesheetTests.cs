@@ -1,0 +1,67 @@
+using System.Text.RegularExpressions;
+
+namespace Gannet.Web.Tests.Ui;
+
+public partial class StylesheetTests
+{
+    private static readonly string WebRoot = FindWebRoot();
+
+    private static string FindWebRoot()
+    {
+        var dir = new DirectoryInfo(AppContext.BaseDirectory);
+        while (dir is not null && !File.Exists(Path.Combine(dir.FullName, "Gannet.slnx")))
+        {
+            dir = dir.Parent;
+        }
+
+        return Path.Combine(dir!.FullName, "src", "Gannet.Web", "wwwroot");
+    }
+
+    private static string Css() => File.ReadAllText(Path.Combine(WebRoot, "app.css"));
+
+    [Fact]
+    public void Every_colour_is_a_token_so_no_raw_colour_follows_the_token_block()
+    {
+        var css = Css();
+        var tokens = css.IndexOf("--c-canvas", StringComparison.Ordinal);
+        Assert.True(tokens >= 0, "the design's tokens are defined");
+        var end = css.IndexOf('}', tokens);
+
+        var rest = css[(end + 1)..];
+        Assert.DoesNotMatch(RawColour(), rest);
+    }
+
+    [Fact]
+    public void The_design_tokens_have_the_design_values()
+    {
+        var css = Css();
+
+        foreach (var token in new[] { "--c-canvas: #0b1424", "--c-panel: #111d33", "--c-rule: #22344f", "--c-ctl: #7388ab", "--c-muted: #92a5c6", "--c-green: #48bb78" })
+        {
+            Assert.Contains(token, css, StringComparison.Ordinal);
+        }
+    }
+
+    [Fact]
+    public void Every_file_the_stylesheet_names_is_served()
+    {
+        var urls = Regex.Matches(Css(), @"url\(\s*['""]?([^'"")]+)['""]?\s*\)").Select(m => m.Groups[1].Value).Where(u => !u.StartsWith("data:", StringComparison.Ordinal)).ToList();
+        Assert.NotEmpty(urls);
+        foreach (var url in urls)
+        {
+            Assert.True(File.Exists(Path.Combine(WebRoot, url)), $"{url} is missing from wwwroot");
+        }
+    }
+
+    [Fact]
+    public void Focus_and_reduced_motion_are_handled()
+    {
+        var css = Css();
+
+        Assert.Contains(":focus-visible", css, StringComparison.Ordinal);
+        Assert.Contains("prefers-reduced-motion: reduce", css, StringComparison.Ordinal);
+    }
+
+    [GeneratedRegex(@"#[0-9a-fA-F]{3,8}\b|\brgba?\(|\bhsla?\(")]
+    private static partial Regex RawColour();
+}
