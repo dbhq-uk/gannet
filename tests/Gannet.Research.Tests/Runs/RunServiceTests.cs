@@ -254,6 +254,20 @@ public sealed class RunServiceTests : IAsyncDisposable
     }
 
     [Fact]
+    public async Task Events_of_another_owners_run_are_empty_for_a_stranger_and_a_live_snapshot_for_the_owner()
+    {
+        var (service, host, _) = Start();
+        await host.StartAsync(CancellationToken.None);
+        var started = await service.StartAsync(Request(owner: "dan@dbhq.uk"), CancellationToken.None);
+
+        var stranger = new Caller("someone@example.com", IsAdmin: false);
+        Assert.Empty(await service.EventsAsync(started.Id, stranger, CancellationToken.None));
+        await UntilAsync(service, started.Id, r => r.Status == RunStatus.Completed);
+        Assert.NotEmpty(await service.EventsAsync(started.Id, new Caller("dan@dbhq.uk", IsAdmin: false), CancellationToken.None));
+        Assert.Contains(await service.EventsAsync(started.Id, Caller.Local, CancellationToken.None), e => e is RunFinished);
+    }
+
+    [Fact]
     public async Task One_owner_comparison_everywhere_so_get_and_list_agree_on_case()
     {
         var (service, host, _) = Start();

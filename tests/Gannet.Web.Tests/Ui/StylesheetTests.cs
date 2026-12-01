@@ -66,7 +66,7 @@ public partial class StylesheetTests
     [Fact]
     public void A_live_region_is_never_taken_out_of_the_accessibility_tree()
     {
-        // A role=status element with display: none is not in the tree, so text that arrives in it may not be announced.
+        // A role=status element with display: none or visibility: hidden is not in the tree, so text that arrives in it may not be announced.
         Assert.DoesNotMatch(CheckResultHidden(), Css());
     }
 
@@ -87,7 +87,7 @@ public partial class StylesheetTests
         Assert.Contains("prefers-reduced-motion: reduce", css, StringComparison.Ordinal);
     }
 
-    [GeneratedRegex(@"\.check-result[^{]*\{[^}]*display:\s*none")]
+    [GeneratedRegex(@"\.check-result[^{]*\{[^}]*(?:display:\s*none|visibility:\s*hidden)")]
     private static partial Regex CheckResultHidden();
 
     [GeneratedRegex(@"(?<![\w-])((?:padding|margin|gap|row-gap|column-gap)(?:-[a-z]+)?|font-size)\s*:\s*([^;}]*)")]
