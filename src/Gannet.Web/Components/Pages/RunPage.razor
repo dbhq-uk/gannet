@@ -157,7 +157,9 @@ else if (run is not null)
         {
             if (run?.Id != found.Id)
             {
-                // A different run: show its header now, with the loading wording, rather than the previous run's timeline.
+                // A different run: stop the old run's watch first, so it cannot write its timeline under the new header,
+                // then show the new header now, with the loading wording, rather than the previous run's timeline.
+                StopWatching();
                 run = found;
                 model = new TimelineModel();
                 modelLoaded = false;

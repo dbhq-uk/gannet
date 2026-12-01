@@ -363,6 +363,27 @@ public class RunPageTests : UiTestContext
         Assert.Equal(0, Runs.OpenWatchers);
     }
 
+    [Fact]
+    public async Task Moving_to_another_run_stops_the_first_runs_watch_before_the_second_is_loaded()
+    {
+        const string Other = "r_zyxwvutsrqpo";
+        Runs.Feeds[Id] = new LiveFeed();
+        Runs.Runs[Id] = FakeRunService.Record(Id, RunStatus.Running);
+        Runs.Runs[Other] = FakeRunService.Record(Other, RunStatus.Running, question: "Where do puffins nest?");
+        var page = RenderRun();
+        await Runs.Feeds[Id].PushAsync(new SectionStarted(0, 1, "Intro"));
+        Assert.Equal(1, Runs.OpenWatchers);
+
+        // The second run's events are held, so the page is between the two runs.
+        Runs.EventsGate = new TaskCompletionSource();
+        page.Render(p => p.Add(x => x.Id, Other));
+
+        page.WaitForAssertion(() => Assert.Contains("Where do puffins nest?", page.Find("h1").TextContent, StringComparison.Ordinal), Patient);
+        await Runs.AllWatchersReleased.WaitAsync(Patient);
+        Assert.Equal(0, Runs.OpenWatchers);
+        Runs.EventsGate.SetResult();
+    }
+
     /// <summary>Moves the fake clock on by one replay step and waits for the page to show the next event.</summary>
     private void NextReplayStep(IRenderedComponent<RunPage> page)
     {
