@@ -370,16 +370,14 @@ else if (run is not null)
 
     private MarkupString StatusLine()
     {
-        var text = System.Net.WebUtility.HtmlEncode(run!.Status switch
+        var word = UiRuns.Status(run!.Status);
+        var text = System.Net.WebUtility.HtmlEncode(run.Status switch
         {
-            RunStatus.Queued => "waiting for its turn",
-            RunStatus.Running when model.Sections.Count > 0 => $"writing · section {Math.Min(model.SectionsDone + 1, Math.Max(model.SectionTotal, 1))} of {model.SectionTotal}",
-            RunStatus.Running => "researching",
-            RunStatus.Completed => $"finished {FinishedAtText()}",
-            RunStatus.Failed => "stopped",
-            RunStatus.Cancelled => "cancelled",
-            RunStatus.Interrupted => "interrupted",
-            _ => run.Status.ToString().ToLowerInvariant(),
+            RunStatus.Queued => $"{word} · waiting for its turn",
+            RunStatus.Running when model.Sections.Count > 0 => $"{word} · writing section {Math.Min(model.SectionsDone + 1, Math.Max(model.SectionTotal, 1))} of {model.SectionTotal}",
+            RunStatus.Running => $"{word} · researching",
+            RunStatus.Completed => $"{word} {FinishedAtText()}",
+            _ => word,
         });
         return new MarkupString(Active
             ? $"<span class=\"dot\" aria-hidden=\"true\"></span><span class=\"live\">{text}</span>"

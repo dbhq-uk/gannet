@@ -2,16 +2,16 @@ using Gannet.Core.Domain;
 
 namespace Gannet.Web.Components;
 
-/// <summary>How the UI words a run's state in lists.</summary>
+/// <summary>How the UI words a run's state. One word per status, used by the Run page, History and Recent runs.</summary>
 public static class UiRuns
 {
     public static string Status(RunStatus status) => status switch
     {
         RunStatus.Queued => "queued",
         RunStatus.Running => "running",
-        RunStatus.Completed => "finished",
+        RunStatus.Completed => "completed",
         RunStatus.Failed => "failed",
-        RunStatus.Cancelled => "stopped",
+        RunStatus.Cancelled => "cancelled",
         RunStatus.Interrupted => "interrupted",
         _ => "unknown",
     };

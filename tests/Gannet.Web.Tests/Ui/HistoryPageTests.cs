@@ -37,7 +37,7 @@ public class HistoryPageTests : UiTestContext
         Assert.Contains("21st October 2026", rows[0].TextContent, StringComparison.Ordinal);
         Assert.Contains("19th October 2026", rows[1].TextContent, StringComparison.Ordinal);
         Assert.Contains("failed", rows[0].QuerySelector(".run-status")!.TextContent, StringComparison.Ordinal);
-        Assert.Contains("finished", rows[1].QuerySelector(".run-status")!.TextContent, StringComparison.Ordinal);
+        Assert.Contains("completed", rows[1].QuerySelector(".run-status")!.TextContent, StringComparison.Ordinal);
     }
 
     [Fact]
