@@ -85,13 +85,27 @@ public class ServicesPageTests : UiTestContext
     }
 
     [Fact]
+    public void A_check_uses_a_token_that_is_cancelled_when_the_page_goes()
+    {
+        var tokens = new List<CancellationToken>();
+        Services.AddSingleton<IServiceCatalog>(new ScriptedCheckCatalog(Catalog, _ => Task.FromResult(new ServiceCheckResult(true, "fine")), tokens.Add));
+        var page = Render<Services>();
+        page.Find("table.readers button.check").Click();
+        page.WaitForAssertion(() => Assert.Single(tokens));
+        Assert.True(tokens[0].CanBeCanceled);
+        Assert.False(tokens[0].IsCancellationRequested);
+        Renderer.DisposeComponents();
+        Assert.True(tokens[0].IsCancellationRequested);
+    }
+
+    [Fact]
     public void Each_check_button_names_its_row_for_a_screen_reader()
     {
         var page = Render<Services>();
         Assert.Equal("Check search service fake", page.Find("table.search button.check").GetAttribute("aria-label"));
     }
 
-    private sealed class ScriptedCheckCatalog(IServiceCatalog inner, Func<(string Kind, string Name), Task<ServiceCheckResult>> check) : IServiceCatalog
+    private sealed class ScriptedCheckCatalog(IServiceCatalog inner, Func<(string Kind, string Name), Task<ServiceCheckResult>> check, Action<CancellationToken>? sawToken = null) : IServiceCatalog
     {
         public IReadOnlyList<ServiceDescriptor> SearchServices => inner.SearchServices;
 
@@ -103,6 +117,10 @@ public class ServicesPageTests : UiTestContext
 
         public IPageReader GetReader(string name) => inner.GetReader(name);
 
-        public Task<ServiceCheckResult> CheckAsync(string kind, string name, CancellationToken ct) => check((kind, name));
+        public Task<ServiceCheckResult> CheckAsync(string kind, string name, CancellationToken ct)
+        {
+            sawToken?.Invoke(ct);
+            return check((kind, name));
+        }
     }
 }

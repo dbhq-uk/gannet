@@ -16,105 +16,105 @@
 
 <section class="nr new-research" aria-labelledby="nr-h">
     <div class="nr-main">
-    <div class="eyebrow">New research</div>
-    <h1 id="nr-h">What do you want to find out</h1>
-    <p class="lede">Gannet plans the research, searches the web, weighs each source and writes a report in which every claim is cited.</p>
+        <div class="eyebrow">New research</div>
+        <h1 id="nr-h">What do you want to find out</h1>
+        <p class="lede">Gannet plans the research, searches the web, weighs each source and writes a report in which every claim is cited.</p>
 
-    <EditForm Model="form" OnSubmit="StartAsync" FormName="new-research" class="composer">
-        <label class="q" for="question">Your question <span>3 to 2,000 characters</span></label>
-        <InputTextArea id="question" @bind-Value="form.Question" @bind-Value:after="CheckPreviousAsync" rows="3" maxlength="2000" spellcheck="true" />
+        <EditForm Model="form" OnSubmit="StartAsync" FormName="new-research" class="composer">
+            <label class="q" for="question">Your question <span>3 to 2,000 characters</span></label>
+            <InputTextArea id="question" @bind-Value="form.Question" @bind-Value:after="CheckPreviousAsync" rows="3" maxlength="2000" spellcheck="true" />
 
-        @if (previous is not null)
-        {
-            <p class="notice asked-before" role="status">
-                <i class="ti ti-info-circle" aria-hidden="true"></i>
-                <span>You asked this on @UiDates.Long(previous.CreatedAt). <a href="/runs/@previous.Id">Open that run</a>, or run it again below.</span>
-            </p>
-        }
+            @if (previous is not null)
+            {
+                <p class="notice asked-before" role="status">
+                    <i class="ti ti-info-circle" aria-hidden="true"></i>
+                    <span>You asked this on @UiDates.Long(previous.CreatedAt). <a href="/runs/@previous.Id">Open that run</a>, or run it again below.</span>
+                </p>
+            }
 
-        <div class="opts pickers">
-            <div class="field">
-                <label for="main-model">Main model</label>
-                <InputSelect id="main-model" class="form-select" @bind-Value="form.Model">
-                    @foreach (var m in Catalog.Models)
-                    {
-                        <option value="@m.Name">@m.Name (@m.Provider)</option>
-                    }
-                </InputSelect>
-            </div>
-
-            <div class="field">
-                <label for="fast-model">Fast model</label>
-                <InputSelect id="fast-model" class="form-select" @bind-Value="form.FastModel">
-                    <option value="">Same as main</option>
-                    @foreach (var m in Catalog.Models)
-                    {
-                        <option value="@m.Name">@m.Name (@m.Provider)</option>
-                    }
-                </InputSelect>
-            </div>
-
-            <div class="field">
-                <label for="search">Search service</label>
-                <InputSelect id="search" class="form-select" @bind-Value="form.Search">
-                    @foreach (var s in Catalog.SearchServices)
-                    {
-                        <option value="@s.Name">@s.DisplayName</option>
-                    }
-                </InputSelect>
-            </div>
-
-            <fieldset class="readers">
-                <legend>Readers, tried in this order</legend>
-                @foreach (var r in Catalog.Readers)
-                {
-                    <label class="check" for="reader-@r.Name">
-                        <input id="reader-@r.Name" class="form-check-input" type="checkbox" checked="@form.Readers.Contains(r.Name)" @onchange="e => ToggleReader(r.Name, (bool)e.Value!)" />
-                        <span>@r.DisplayName<small class="terms">@r.Terms.Note</small></span>
-                    </label>
-                }
-            </fieldset>
-        </div>
-
-        <details class="advanced">
-            <summary><i class="ti ti-chevron-right" aria-hidden="true"></i>Budget and citation style</summary>
-            <div class="opts">
+            <div class="opts pickers">
                 <div class="field">
-                    <label for="rounds">Follow-up rounds</label>
-                    <InputNumber id="rounds" class="form-control" @bind-Value="form.Rounds" min="0" max="3" />
-                </div>
-                <div class="field">
-                    <label for="max-searches">Searches per round</label>
-                    <InputNumber id="max-searches" class="form-control" @bind-Value="form.MaxSearches" min="1" max="30" />
-                </div>
-                <div class="field">
-                    <label for="max-pages">Pages in total</label>
-                    <InputNumber id="max-pages" class="form-control" @bind-Value="form.MaxPages" min="0" max="40" />
-                </div>
-                <div class="field">
-                    <label for="max-sections">Report sections</label>
-                    <InputNumber id="max-sections" class="form-control" @bind-Value="form.MaxSections" min="1" max="12" />
-                </div>
-                <div class="field">
-                    <label for="style">Citation style</label>
-                    <InputSelect id="style" class="form-select" @bind-Value="form.CitationStyle">
-                        @foreach (var style in CitationStyles.All)
+                    <label for="main-model">Main model</label>
+                    <InputSelect id="main-model" class="form-select" @bind-Value="form.Model">
+                        @foreach (var m in Catalog.Models)
                         {
-                            <option value="@style.Name">@style.Name.ToUpperInvariant()</option>
+                            <option value="@m.Name">@m.Name (@m.Provider)</option>
                         }
                     </InputSelect>
                 </div>
-            </div>
-        </details>
 
-        <div class="bar">
-            <button type="submit" class="btn btn-pill-primary primary" disabled="@starting"><i class="ti ti-player-play-filled" aria-hidden="true"></i>Start research</button>
-            @if (error is not null)
-            {
-                <p class="error" role="alert"><i class="ti ti-alert-circle" aria-hidden="true"></i>@error</p>
-            }
-        </div>
-    </EditForm>
+                <div class="field">
+                    <label for="fast-model">Fast model</label>
+                    <InputSelect id="fast-model" class="form-select" @bind-Value="form.FastModel">
+                        <option value="">Same as main</option>
+                        @foreach (var m in Catalog.Models)
+                        {
+                            <option value="@m.Name">@m.Name (@m.Provider)</option>
+                        }
+                    </InputSelect>
+                </div>
+
+                <div class="field">
+                    <label for="search">Search service</label>
+                    <InputSelect id="search" class="form-select" @bind-Value="form.Search">
+                        @foreach (var s in Catalog.SearchServices)
+                        {
+                            <option value="@s.Name">@s.DisplayName</option>
+                        }
+                    </InputSelect>
+                </div>
+
+                <fieldset class="readers">
+                    <legend>Readers, tried in this order</legend>
+                    @foreach (var r in Catalog.Readers)
+                    {
+                        <label class="check" for="reader-@r.Name">
+                            <input id="reader-@r.Name" class="form-check-input" type="checkbox" checked="@form.Readers.Contains(r.Name)" @onchange="e => ToggleReader(r.Name, (bool)e.Value!)" />
+                            <span>@r.DisplayName<small class="terms">@r.Terms.Note</small></span>
+                        </label>
+                    }
+                </fieldset>
+            </div>
+
+            <details class="advanced">
+                <summary><i class="ti ti-chevron-right" aria-hidden="true"></i>Budget and citation style</summary>
+                <div class="opts">
+                    <div class="field">
+                        <label for="rounds">Follow-up rounds</label>
+                        <InputNumber id="rounds" class="form-control" @bind-Value="form.Rounds" min="0" max="3" />
+                    </div>
+                    <div class="field">
+                        <label for="max-searches">Searches per round</label>
+                        <InputNumber id="max-searches" class="form-control" @bind-Value="form.MaxSearches" min="1" max="30" />
+                    </div>
+                    <div class="field">
+                        <label for="max-pages">Pages in total</label>
+                        <InputNumber id="max-pages" class="form-control" @bind-Value="form.MaxPages" min="0" max="40" />
+                    </div>
+                    <div class="field">
+                        <label for="max-sections">Report sections</label>
+                        <InputNumber id="max-sections" class="form-control" @bind-Value="form.MaxSections" min="1" max="12" />
+                    </div>
+                    <div class="field">
+                        <label for="style">Citation style</label>
+                        <InputSelect id="style" class="form-select" @bind-Value="form.CitationStyle">
+                            @foreach (var style in CitationStyles.All)
+                            {
+                                <option value="@style.Name">@style.Name.ToUpperInvariant()</option>
+                            }
+                        </InputSelect>
+                    </div>
+                </div>
+            </details>
+
+            <div class="bar">
+                <button type="submit" class="btn btn-pill-primary primary" disabled="@starting"><i class="ti ti-player-play-filled" aria-hidden="true"></i>Start research</button>
+                @if (error is not null)
+                {
+                    <p class="error" role="alert"><i class="ti ti-alert-circle" aria-hidden="true"></i>@error</p>
+                }
+            </div>
+        </EditForm>
     </div>
 
     @if (recent.Count > 0)

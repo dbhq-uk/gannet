@@ -112,6 +112,59 @@ public class HistoryPageTests : UiTestContext
     }
 
     [Fact]
+    public void After_the_first_delete_click_focus_goes_to_delete_for_good()
+    {
+        JSInterop.Mode = JSRuntimeMode.Loose;
+        var page = Render<History>();
+        page.Find("button.delete[data-run='r_aaaaaaaaaaaa']").Click();
+        Assert.Equal(FocusedReference(), page.Find("button.confirm-delete").GetAttribute("blazor:elementreference"));
+    }
+
+    [Fact]
+    public void After_keep_focus_goes_back_to_that_rows_delete_button()
+    {
+        JSInterop.Mode = JSRuntimeMode.Loose;
+        var page = Render<History>();
+        page.Find("button.delete[data-run='r_aaaaaaaaaaaa']").Click();
+        page.Find("button.keep").Click();
+        Assert.Equal(FocusedReference(), page.Find("button.delete[data-run='r_aaaaaaaaaaaa']").GetAttribute("blazor:elementreference"));
+    }
+
+    private string FocusedReference() =>
+        ((Microsoft.AspNetCore.Components.ElementReference)JSInterop.Invocations.Last(i => i.Identifier == "Blazor._internal.domWrapper.focus").Arguments[0]!).Id;
+
+    [Fact]
+    public void An_admin_sees_the_owner_as_a_column_with_a_header()
+    {
+        Auth.SetAuthorized("dan");
+        Auth.SetRoles("admin");
+        var page = Render<History>();
+        page.Find("input#everyone").Change(true);
+        Assert.Contains(page.FindAll(".runs-table thead th"), th => th.TextContent.Trim() == "Owner");
+        Assert.NotEmpty(page.FindAll(".runs-table tbody td.owner"));
+    }
+
+    [Fact]
+    public void The_notice_region_exists_before_its_text_arrives()
+    {
+        var page = Render<History>();
+        Assert.Empty(page.Find("[role='status']").TextContent.Trim());
+        page.Find("button.delete[data-run='r_aaaaaaaaaaaa']").Click();
+        Runs.Runs.Remove("r_aaaaaaaaaaaa");
+        page.Find("button.confirm-delete").Click();
+        Assert.Contains("gone", page.Find("[role='status']").TextContent, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void The_table_keeps_its_roles_for_the_narrow_layout()
+    {
+        var page = Render<History>();
+        Assert.Equal("table", page.Find(".runs-table").GetAttribute("role"));
+        Assert.All(page.FindAll(".runs-table tbody tr"), r => Assert.Equal("row", r.GetAttribute("role")));
+        Assert.All(page.FindAll(".runs-table tbody td"), c => Assert.Equal("cell", c.GetAttribute("role")));
+    }
+
+    [Fact]
     public void Owners_match_whatever_the_case()
     {
         Auth.SetAuthorized("DAN");
