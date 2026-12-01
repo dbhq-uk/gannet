@@ -237,6 +237,9 @@ details.advanced .opts { border-top: 0; padding-top: 0; }
 .srch .why { padding-left: var(--space-52px); color: var(--c-muted); font-family: var(--font-sans); font-size: var(--text-note); margin-bottom: var(--space-6px); }
 .srch .why.error { color: var(--c-red); display: block; }
 .srch .more-sp { height: var(--space-1); }
+.srch.failed-group .findings { padding-left: var(--space-52px); color: var(--c-muted); font-size: var(--text-label); }
+.srch.failed-group .findings summary { cursor: pointer; }
+.lane-empty { margin: var(--space-2) 0; color: var(--c-muted); font-size: var(--text-note); }
 .src { position: relative; display: grid; grid-template-columns: 52px 32px minmax(0, 1.1fr) minmax(0, 1fr) 150px 96px 150px; gap: 0 var(--space-1); padding: var(--space-3px) 0; align-items: baseline; border-radius: var(--radius-small); }
 .src .tree { color: var(--c-tree); grid-column: 1; text-align: right; }
 .src .sid { color: var(--c-white); }

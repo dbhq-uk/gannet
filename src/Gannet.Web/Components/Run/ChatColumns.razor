@@ -27,13 +27,16 @@
                             <h2><i class="ti @Icon(lane)" aria-hidden="true"></i>@Label(lane)</h2>
                             @LaneState(lane)
                         </div>
-                        <div class="chips" role="group" aria-label="Show in @Label(lane)">
-                            @foreach (var chip in ChipsFor(lane))
-                            {
-                                var on = !hidden.Contains((lane, chip.Kind));
-                                <button type="button" class="chip" aria-pressed="@(on ? "true" : "false")" @onclick="() => Toggle(lane, chip.Kind)">@chip.Label</button>
-                            }
-                        </div>
+                        @if (chats.Count > 0)
+                        {
+                            <div class="chips" role="group" aria-label="Show in @Label(lane)">
+                                @foreach (var chip in ChipsFor(lane))
+                                {
+                                    var on = !hidden.Contains((lane, chip.Kind));
+                                    <button type="button" class="chip" aria-pressed="@(on ? "true" : "false")" @onclick="() => Toggle(lane, chip.Kind)">@chip.Label</button>
+                                }
+                            </div>
+                        }
                     </div>
                     <div class="scroll" tabindex="0" role="region" aria-label="@Label(lane) conversations">
                         @foreach (var chat in chats)
@@ -50,6 +53,11 @@
                         @if (lane == ChatLane.Plan)
                         {
                             @PlanFacts()
+                        }
+
+                        @if (chats.Count == 0 && !Active && !Loading && !(lane == ChatLane.Plan && Model.Plan is not null))
+                        {
+                            <p class="lane-empty">No conversation was recorded for this stage.</p>
                         }
                     </div>
                 </div>
@@ -164,7 +172,7 @@
         }
         else
         {
-            <span class="stt">@(Loading ? "loading" : "waiting")</span>
+            <span class="stt">@(Loading ? "loading" : Active ? "waiting" : "nothing recorded")</span>
         }
     };
 

@@ -204,6 +204,57 @@ public class RunPageTests : UiTestContext
         Assert.Contains(page.FindAll(".lane-read .chip"), c => c.TextContent.Trim() == "notes");
     }
 
+    private static SourceRef Ref(int n) => new(new SourceId(n), "T" + n, new Uri("https://t" + n + ".example/"));
+
+    [Theory]
+    [InlineData(RunStatus.Running, "not read yet")]
+    [InlineData(RunStatus.Completed, "not read")]
+    [InlineData(RunStatus.Failed, "not read")]
+    [InlineData(RunStatus.Cancelled, "not read")]
+    public void An_unread_source_says_not_read_yet_only_while_the_run_is_active(RunStatus status, string word)
+    {
+        Runs.Runs[Id] = FakeRunService.Record(Id, status);
+        Runs.Events[Id] = [new SearchStarted(0, "q", null), new SearchResults(0, "q", [Ref(1)])];
+        var page = RenderRun();
+
+        page.WaitForAssertion(() => Assert.Equal(word, page.Find(".src .read-state").TextContent.Trim()));
+    }
+
+    [Fact]
+    public void Repeated_failed_searches_are_one_row_with_a_count_and_the_reason()
+    {
+        Runs.Runs[Id] = FakeRunService.Record(Id, RunStatus.Failed);
+        var events = new List<RunEvent>();
+        foreach (var q in new[] { "a", "b", "c" })
+        {
+            events.Add(new SearchStarted(0, q, null));
+            events.Add(new SearchFailed(0, q, "duckduckgo", "challenge", "blocked"));
+        }
+
+        events.Add(new SearchStarted(0, "d", null));
+        events.Add(new SearchResults(0, "d", [Ref(1)]));
+        Runs.Events[Id] = events;
+        var page = RenderRun();
+
+        page.WaitForAssertion(() => Assert.Contains("3 searches failed", page.Find(".failed-group").TextContent, StringComparison.Ordinal));
+        Assert.Contains("duckduckgo: challenge", page.Find(".failed-group .error").TextContent, StringComparison.Ordinal);
+        Assert.Single(page.FindAll(".failed-group"));
+        Assert.Equal(2, page.FindAll(".search-strip .srch").Count);
+    }
+
+    [Fact]
+    public void A_run_with_no_conversations_says_so_instead_of_waiting()
+    {
+        Runs.Runs[Id] = FakeRunService.Record(Id, RunStatus.Failed);
+        Runs.Events[Id] = [];
+        var page = RenderRun();
+
+        page.WaitForAssertion(() => Assert.Equal(4, page.FindAll(".lane-empty").Count));
+        Assert.Empty(page.FindAll(".chat-columns .chip"));
+        Assert.DoesNotContain("waiting", page.Find(".chat-columns").TextContent, StringComparison.Ordinal);
+        Assert.Contains("nothing recorded", page.Find(".lane-search .stt").TextContent, StringComparison.Ordinal);
+    }
+
     [Fact]
     public void Until_the_saved_events_are_read_the_page_says_it_is_loading_and_shows_no_zeroes()
     {
