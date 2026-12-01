@@ -101,11 +101,14 @@ result text (see [architecture](architecture.md)).
   Required for `byparr`, such as `http://byparr:8191`.
 - `Gannet:Readers:Services:<name>:Zone` (string, none) - the Bright Data
   zone.
-- `Gannet:Readers:Services:<name>:TimeoutSeconds` (whole number, 60) - for
-  `byparr`: how long one page may take, in seconds.
+- `Gannet:Readers:Services:<name>:TimeoutSeconds` (whole number from 1 to
+  600, 60) - for `byparr`: how long one page may take, in seconds. A page
+  waits up to this long for a free browser, then Byparr gets this long plus
+  15 seconds to answer, so the worst case is twice this plus 15 seconds.
 - `Gannet:Readers:Services:<name>:MaxConcurrent` (whole number, 2) - for
   `byparr`: how many pages it loads at once, for the whole process and per
-  Byparr address. Each page is a browser.
+  Byparr address. Each page is a browser. The first entry started for an
+  address sets the cap for that address.
 - `Gannet:Readers:Services:<name>:Keyless` (true or false, false) - use the
   service without its key, even when one is set.
 - `Gannet:Readers:Services:<name>:Country` (string, none) - a two-letter

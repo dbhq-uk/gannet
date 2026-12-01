@@ -17,6 +17,7 @@ internal sealed class ByparrReader : RemoteReaderBase
 {
     internal const int DefaultTimeoutSeconds = 60;
     internal const int DefaultMaxConcurrent = 2;
+    internal const int MaxTimeoutSeconds = 600;
     internal const int MaxHtmlCharacters = 5_000_000;
 
     // One cap per Byparr address for the whole process: a reader is made per run, but every run shares the same browsers.
@@ -26,8 +27,9 @@ internal sealed class ByparrReader : RemoteReaderBase
     private readonly TimeSpan timeout;
     private readonly SemaphoreSlim gate;
     private readonly HtmlExtractor extractor;
+    private readonly TimeProvider time;
 
-    public ByparrReader(HttpClient http, string name, ServiceOptions options, Func<string, CancellationToken, Task<IPAddress[]>>? resolve = null)
+    public ByparrReader(HttpClient http, string name, ServiceOptions options, Func<string, CancellationToken, Task<IPAddress[]>>? resolve = null, TimeProvider? time = null)
         : base(http, name, options, resolve)
     {
         if (string.IsNullOrWhiteSpace(options.Endpoint)
@@ -38,8 +40,16 @@ internal sealed class ByparrReader : RemoteReaderBase
         }
 
         endpoint = options.Endpoint.TrimEnd('/') + "/v1";
-        timeout = TimeSpan.FromSeconds(options.TimeoutSeconds is > 0 ? options.TimeoutSeconds.Value : DefaultTimeoutSeconds);
+        this.time = time ?? TimeProvider.System;
+        if (options.TimeoutSeconds is { } seconds and not (>= 1 and <= MaxTimeoutSeconds))
+        {
+            throw new ArgumentException($"Gannet:Readers:Services:{name}:TimeoutSeconds must be from 1 to {MaxTimeoutSeconds}.", nameof(options));
+        }
+
+        timeout = TimeSpan.FromSeconds(options.TimeoutSeconds ?? DefaultTimeoutSeconds);
         var size = options.MaxConcurrent is > 0 ? options.MaxConcurrent.Value : DefaultMaxConcurrent;
+
+        // The first reader made for an address fixes the cap for that address; a later MaxConcurrent for the same address is ignored.
         gate = Gates.GetOrAdd(endpoint, _ => new SemaphoreSlim(size, size));
         extractor = new HtmlExtractor(DisplayName);
     }
@@ -57,9 +67,16 @@ internal sealed class ByparrReader : RemoteReaderBase
     protected override async Task<(string Title, string Markdown)> FetchAsync(Uri url, CancellationToken ct)
     {
         // Wait for a browser no longer than one page may take; past that the next reader is the better bet.
-        if (!await gate.WaitAsync(timeout, ct))
+        using (var wait = Limit(timeout, ct))
         {
-            throw new ServiceFailedException(DisplayName, "Byparr is busy; try the next reader.");
+            try
+            {
+                await gate.WaitAsync(wait.Token);
+            }
+            catch (OperationCanceledException) when (!ct.IsCancellationRequested)
+            {
+                throw new ServiceFailedException(DisplayName, "Byparr is busy; try the next reader.");
+            }
         }
 
         string html;
@@ -75,10 +92,12 @@ internal sealed class ByparrReader : RemoteReaderBase
         return await extractor.ExtractAsync(url, html, ct);
     }
 
+    // A token that is cancelled by the caller or when the limit passes on this reader's clock.
+    private Limited Limit(TimeSpan limit, CancellationToken ct) => new(limit, time, ct);
+
     private async Task<string> LoadAsync(Uri url, CancellationToken ct)
     {
-        using var deadline = CancellationTokenSource.CreateLinkedTokenSource(ct);
-        deadline.CancelAfter(timeout + AnswerGrace);
+        using var deadline = Limit(timeout + AnswerGrace, ct);
 
         // Not ServiceHttp.SendCheckedAsync: Byparr answers its own errors with a 500 and a JSON body, and its 401 or 403 would not mean a missing key.
         using var request = PostJson(endpoint, new { cmd = "request.get", url = url.ToString(), maxTimeout = (int)timeout.TotalMilliseconds });
@@ -110,6 +129,11 @@ internal sealed class ByparrReader : RemoteReaderBase
             catch (OperationCanceledException) when (!ct.IsCancellationRequested)
             {
                 throw new ServiceFailedException(DisplayName, "Byparr took too long to load the page.");
+            }
+            catch (Exception e) when (e is HttpRequestException or IOException)
+            {
+                // The connection dropped after the headers; the exception's own text is not passed on.
+                throw new ServiceFailedException(DisplayName, "Byparr could not be reached (the connection dropped).");
             }
 
             using (json)
@@ -160,4 +184,24 @@ internal sealed class ByparrReader : RemoteReaderBase
 
     private static bool IsHtmlOrText(string contentType) =>
         contentType.Split(';')[0].Trim().ToLowerInvariant() is "text/html" or "application/xhtml+xml" or "text/plain";
+
+    private sealed class Limited : IDisposable
+    {
+        private readonly CancellationTokenSource limit;
+        private readonly CancellationTokenSource linked;
+
+        public Limited(TimeSpan after, TimeProvider time, CancellationToken ct)
+        {
+            limit = new CancellationTokenSource(after, time);
+            linked = CancellationTokenSource.CreateLinkedTokenSource(ct, limit.Token);
+        }
+
+        public CancellationToken Token => linked.Token;
+
+        public void Dispose()
+        {
+            linked.Dispose();
+            limit.Dispose();
+        }
+    }
 }
