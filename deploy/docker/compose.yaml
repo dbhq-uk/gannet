@@ -3,7 +3,8 @@
 #
 # Byparr and SearXNG fetch pages and search results, so a planted page can try to steer them. They sit on
 # the "egress" network, whose traffic to private, tailnet, link-local and host addresses is refused by
-# egress-firewall.sh. Only gannet can call them, over the internal "back" network.
+# egress-firewall.sh. Only gannet can call them, each over its own internal network, so Byparr cannot reach
+# SearXNG.
 name: gannet
 
 services:
@@ -26,34 +27,59 @@ services:
       - "host.docker.internal:host-gateway"
     volumes:
       - ${GANNET_DATA:?Set GANNET_DATA in .env to an absolute folder for runs and checkpoints}:/data
-    networks: [default, back]
+    networks: [default, back-byparr, back-searxng]
+    healthcheck:
+      # The runtime image has no curl or wget, so this is bash's own TCP socket.
+      test: ["CMD", "bash", "-c", "exec 3<>/dev/tcp/127.0.0.1/8080 && printf 'GET /healthz HTTP/1.0\\r\\n\\r\\n' >&3 && grep -q '200 OK' <&3"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 30s
     mem_limit: 2g
     stop_grace_period: 2m
     restart: unless-stopped
-    depends_on: [byparr, searxng]
+    depends_on:
+      byparr:
+        condition: service_healthy
+      searxng:
+        condition: service_healthy
 
   byparr:
     build: ./byparr
-    networks: [back, egress]
+    networks: [back-byparr, egress]
+    healthcheck:
+      test: ["CMD", "/app/.venv/bin/python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8191/health', timeout=4)"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 30s
     # Public resolvers: the egress network cannot reach a resolver on the LAN.
     dns: [1.1.1.1, 9.9.9.9]
     mem_limit: 2g
     restart: unless-stopped
 
   searxng:
-    image: docker.io/searxng/searxng:2026.11.30-ac80ddb03
+    image: docker.io/searxng/searxng:2026.11.30-ac80ddb03@sha256:7d1e975e820c560e7779ed6b6e60d813027211b43114f2cc2b41ce4b065f5f23
     volumes:
       - ../searxng/settings.yml:/etc/searxng/settings.yml:ro
     env_file:
       - path: searxng.env
         required: true
-    networks: [back, egress]
+    networks: [back-searxng, egress]
+    healthcheck:
+      test: ["CMD", "wget", "-q", "--spider", "http://localhost:8080/healthz"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 15s
     dns: [1.1.1.1, 9.9.9.9]
     mem_limit: 512m
     restart: unless-stopped
 
 networks:
-  back:
+  back-byparr:
+    internal: true
+  back-searxng:
     internal: true
   egress:
     enable_ipv6: false
