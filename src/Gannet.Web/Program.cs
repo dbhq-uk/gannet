@@ -1,6 +1,8 @@
 using Gannet.Core;
+using Gannet.Core.Json;
 using Gannet.Providers;
 using Gannet.Research;
+using Gannet.Research.Mcp;
 using Gannet.Web;
 using Gannet.Web.Api;
 using Gannet.Web.Auth;
@@ -17,6 +19,10 @@ builder.AddGannetAuthentication();
 var endpoints = builder.Configuration.GetSection("Gannet:Endpoints").Get<EndpointOptions>() ?? new EndpointOptions();
 builder.Services.AddRazorComponents().AddInteractiveServerComponents();
 builder.Services.AddOpenApi();
+if (endpoints.Mcp)
+{
+    builder.Services.AddMcpServer().WithHttpTransport(o => o.Stateless = true).WithTools<GannetMcpTools>(GannetJson.CreateOptions());
+}
 
 var app = builder.Build();
 app.UseWebSockets();
@@ -33,6 +39,11 @@ if (endpoints.Api)
 {
     app.MapGannetApi(endpoints);
     app.MapOpenApi().RequireAuthorization();
+}
+
+if (endpoints.Mcp)
+{
+    app.MapMcp("/mcp").RequireAuthorization();
 }
 
 if (endpoints.Ui)

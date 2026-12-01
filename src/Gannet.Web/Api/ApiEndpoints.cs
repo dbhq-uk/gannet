@@ -47,7 +47,7 @@ public static class ApiEndpoints
             }
             catch (ArgumentException e)
             {
-                return Problem(e.Message);
+                return Problem(ArgumentMessages.Of(e));
             }
 
             var previous = await runs.FindPreviousAsync(caller, request.Question, ct);
@@ -91,7 +91,7 @@ public static class ApiEndpoints
             }
             catch (ArgumentException e)
             {
-                return Problem(e.Message);
+                return Problem(ArgumentMessages.Of(e));
             }
 
             var content = exporter.Export(run.ReportMarkdown, run.Question);

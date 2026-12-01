@@ -34,4 +34,14 @@ public static class CliHost
 
     public static IHost Build(Action<IConfigurationBuilder>? configure = null, Action<IServiceCollection>? services = null) =>
         CreateBuilder(configure, services).Build();
+
+    /// <summary>gannet's MCP tools over stdio. Standard output carries only the protocol; logs go to standard error.</summary>
+    public static IHost BuildMcp()
+    {
+        var builder = CreateBuilder();
+        builder.Services.AddMcpServer()
+            .WithStdioServerTransport()
+            .WithTools<Gannet.Research.Mcp.GannetMcpTools>(Gannet.Core.Json.GannetJson.CreateOptions());
+        return builder.Build();
+    }
 }

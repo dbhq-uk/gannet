@@ -1,6 +1,7 @@
 using System.CommandLine;
 using Gannet.Cli.Commands;
 using Gannet.Core.Services;
+using Gannet.Research.Runs;
 using Microsoft.Extensions.Hosting;
 
 namespace Gannet.Cli;
@@ -18,6 +19,7 @@ public sealed class CliApp(TextWriter stdout, TextWriter stderr, Func<IHost> bui
         root.Subcommands.Add(RunsCommand.Create(this));
         root.Subcommands.Add(ServicesCommand.Create(this));
         root.Subcommands.Add(KeysCommand.Create(this));
+        root.Subcommands.Add(McpCommand.Create());
         return await root.Parse(args).InvokeAsync(new InvocationConfiguration { Output = Out, Error = Err }, ct);
     }
 
@@ -32,8 +34,7 @@ public sealed class CliApp(TextWriter stdout, TextWriter stderr, Func<IHost> bui
         }
         catch (Exception e) when (e is ArgumentException or InvalidOperationException or ServiceException)
         {
-            // ArgumentException appends "(Parameter 'x')" to its message, which is noise to a person at a terminal.
-            var message = e is ArgumentException { ParamName: { } name } ? e.Message.Replace($" (Parameter '{name}')", string.Empty, StringComparison.Ordinal) : e.Message;
+            var message = e is ArgumentException argument ? ArgumentMessages.Of(argument) : e.Message;
             await Err.WriteLineAsync("gannet: " + message);
             return ExitCodes.BadInput;
         }
