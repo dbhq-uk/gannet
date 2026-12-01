@@ -4,6 +4,7 @@
 #   sudo ./egress-firewall.sh apply     # add or refresh the rules
 #   sudo ./egress-firewall.sh install   # copy this script to /usr/local/sbin, add a unit that re-applies it whenever Docker starts, apply
 #   sudo ./egress-firewall.sh remove    # take the rules and the unit away
+# The unit starts before Docker, so the rules are in place before any container starts at boot.
 # Needs Docker's iptables firewall back end (docker info: "Firewall Backend: iptables").
 set -euo pipefail
 
@@ -14,11 +15,21 @@ UNIT=/etc/systemd/system/gannet-egress-firewall.service
 SELF=/usr/local/sbin/gannet-egress-firewall
 
 apply() {
-  iptables -N "$CHAIN" 2>/dev/null || iptables -F "$CHAIN"
-  for net in $BLOCKED; do
-    iptables -A "$CHAIN" -d "$net" -j REJECT --reject-with icmp-admin-prohibited
-  done
-  iptables -A "$CHAIN" -j RETURN
+  [ "$(id -u)" -eq 0 ] || { echo "Run as root (sudo)." >&2; exit 1; }
+  command -v ip6tables >/dev/null || { echo "ip6tables is missing; install it first." >&2; exit 1; }
+  # Docker creates DOCKER-USER itself. At boot this runs before Docker, so make it first; Docker keeps it.
+  iptables -N DOCKER-USER 2>/dev/null || true
+  # One atomic transaction: declaring the chain empties it and the rules refill it in the same commit, so
+  # traffic is never allowed in between.
+  {
+    echo "*filter"
+    echo ":$CHAIN - [0:0]"
+    for net in $BLOCKED; do
+      echo "-A $CHAIN -d $net -j REJECT --reject-with icmp-admin-prohibited"
+    done
+    echo "-A $CHAIN -j RETURN"
+    echo "COMMIT"
+  } | iptables-restore --noflush
   # Forwarded traffic: other machines and other containers. Docker leaves DOCKER-USER alone across restarts.
   iptables -C DOCKER-USER -i "$BRIDGE" -j "$CHAIN" 2>/dev/null || iptables -I DOCKER-USER -i "$BRIDGE" -j "$CHAIN"
   # Traffic to this host itself (a model server, SSH, anything listening) goes through INPUT, not DOCKER-USER.
@@ -30,6 +41,8 @@ apply() {
 }
 
 remove() {
+  echo "WARNING: removing the rules. Byparr and SearXNG are no longer filtered: they can reach private, tailnet," >&2
+  echo "link-local and host addresses until you run apply or install again." >&2
   iptables -D DOCKER-USER -i "$BRIDGE" -j "$CHAIN" 2>/dev/null || true
   iptables -D INPUT -i "$BRIDGE" -m conntrack --ctstate NEW -j REJECT 2>/dev/null || true
   ip6tables -D FORWARD -i "$BRIDGE" -j REJECT 2>/dev/null || true
@@ -48,7 +61,7 @@ install_unit() {
   cat > "$UNIT" <<EOF
 [Unit]
 Description=gannet egress firewall: Byparr and SearXNG cannot reach private addresses
-After=docker.service
+Before=docker.service
 PartOf=docker.service
 
 [Service]

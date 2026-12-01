@@ -20,8 +20,9 @@ Compose project `gannet` has three services:
 There are three networks, and the split is the point:
 
 - `default`: gannet only. It carries the published port.
-- `back`: gannet, Byparr and SearXNG. It is `internal`, so nothing on it
-  reaches the internet. Only gannet can call Byparr and SearXNG.
+- `back-byparr` (gannet and Byparr) and `back-searxng` (gannet and SearXNG):
+  two `internal` networks, so nothing on them reaches the internet. Only
+  gannet can call Byparr and SearXNG, and Byparr cannot reach SearXNG.
 - `egress`: Byparr and SearXNG. This is their way out to the internet.
 
 Byparr and SearXNG fetch pages and search results, and a planted page can try
@@ -30,12 +31,22 @@ refuses everything from the `egress` network to private, tailnet,
 link-local, loopback and multicast addresses and to the host itself. Public
 addresses stay open.
 
+One path stays open: Byparr can still call gannet's own port
+(`http://gannet:8080`), because they share `back-byparr`. A planted page could
+try to steer Byparr there. ApiKey sign-in is what stops it: gannet refuses a
+call without a valid key, and Byparr never holds one.
+
+`deploy.sh` waits for every service to report healthy before it switches to the
+new release. If one does not, it starts the previous release again and leaves
+`current` on it.
+
 ## What the host needs
 
 - Docker with the iptables firewall back end (`docker info` shows
   "Firewall Backend: iptables").
 - An address for gannet to listen on: a Tailscale or LAN address. Never
   `0.0.0.0` on a machine the internet can reach.
+- Docker Compose 2.24 or later (`env_file` with `required:`).
 - A model server that speaks the OpenAI API, reachable from the host.
 
 ## The three files on the host
@@ -65,9 +76,15 @@ On the host, once, from a clone of this repository:
 sudo deploy/docker/egress-firewall.sh install
 ```
 
-That copies the script to `/usr/local/sbin` and adds a systemd unit that
-applies the rules again whenever Docker starts. `apply` adds the rules once
-without the unit; `remove` takes them and the unit away.
+That copies the script to `/usr/local/sbin` and adds a systemd unit that runs
+before Docker, so the rules are in place before any container starts at boot.
+The rules are replaced in one step, so re-applying them never opens a gap. `apply` adds the rules once
+without the unit; `remove` takes them and the unit away, and warns that Byparr and SearXNG are
+then unfiltered.
+
+If the address in `GANNET_BIND` is a Tailscale address, Docker can start before
+Tailscale after a reboot. gannet then fails to bind and Compose's restart
+policy retries until the address exists.
 
 Then, from a machine with a clone and SSH access to the host:
 
