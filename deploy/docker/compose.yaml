@@ -1,0 +1,64 @@
+# gannet with its own Byparr build and SearXNG, on one machine you reach over a private network such as
+# Tailscale. This is how the maintainer's copy runs. Setup and the reasons: README.md beside this file.
+#
+# Byparr and SearXNG fetch pages and search results, so a planted page can try to steer them. They sit on
+# the "egress" network, whose traffic to private, tailnet, link-local and host addresses is refused by
+# egress-firewall.sh. Only gannet can call them, over the internal "back" network.
+name: gannet
+
+services:
+  gannet:
+    build:
+      context: ../..
+    ports:
+      - "${GANNET_BIND:?Set GANNET_BIND in .env to the one address gannet listens on, such as a Tailscale address}:8080:8080"
+    env_file:
+      - path: .env
+        required: true
+      - path: secret.env
+        required: true
+    environment:
+      Gannet__Auth__Mode: ApiKey
+      Gannet__Runs__MaxConcurrent: "1"
+      Gannet__Search__searxng__Endpoint: http://searxng:8080
+      Gannet__Readers__Services__byparr__Endpoint: http://byparr:8191
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    volumes:
+      - ${GANNET_DATA:?Set GANNET_DATA in .env to an absolute folder for runs and checkpoints}:/data
+    networks: [default, back]
+    mem_limit: 2g
+    stop_grace_period: 2m
+    restart: unless-stopped
+    depends_on: [byparr, searxng]
+
+  byparr:
+    build: ./byparr
+    networks: [back, egress]
+    # Public resolvers: the egress network cannot reach a resolver on the LAN.
+    dns: [1.1.1.1, 9.9.9.9]
+    mem_limit: 2g
+    restart: unless-stopped
+
+  searxng:
+    image: docker.io/searxng/searxng:2026.11.30-ac80ddb03
+    volumes:
+      - ../searxng/settings.yml:/etc/searxng/settings.yml:ro
+    env_file:
+      - path: searxng.env
+        required: true
+    networks: [back, egress]
+    dns: [1.1.1.1, 9.9.9.9]
+    mem_limit: 512m
+    restart: unless-stopped
+
+networks:
+  back:
+    internal: true
+  egress:
+    enable_ipv6: false
+    driver_opts:
+      com.docker.network.bridge.name: gannet-egress
+    ipam:
+      config:
+        - subnet: 172.31.250.0/24

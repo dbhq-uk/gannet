@@ -115,6 +115,13 @@ For a remote instance, with an API key ([sign-in](sign-in.md)):
 claude mcp add --transport http gannet https://<host>/mcp --header "Authorization: Bearer gnt_..."
 ```
 
+## On a server of your own
+
+To run gannet on one machine that you reach over a private network such as
+Tailscale, with its own Byparr reader and SearXNG, and an outbound firewall
+so those two cannot reach your network, follow
+[deploy/docker/README.md](../deploy/docker/README.md).
+
 ## Next
 
 - [Configuration](configuration.md) for every setting.

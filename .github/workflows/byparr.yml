@@ -1,0 +1,24 @@
+name: Byparr image
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "deploy/docker/byparr/**"
+  pull_request:
+    paths:
+      - "deploy/docker/byparr/**"
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: build the patched image
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+
+      # A Byparr release that moved the patch's anchors fails here.
+      - name: Build
+        run: docker build deploy/docker/byparr
