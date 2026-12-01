@@ -16,6 +16,9 @@ public sealed class FakeRunService : IRunService
     public Dictionary<string, List<RunEvent>> Events { get; } = [];
     public RunSummary? Previous { get; set; }
 
+    /// <summary>When set, <see cref="StartAsync"/> waits for it, so a test can look at the page while a start is in flight.</summary>
+    public TaskCompletionSource? StartGate { get; set; }
+
     public bool HasActiveRuns => false;
 
     public static RunRecord Record(string id, RunStatus status, string owner = "dan", string question = "How do gannets dive?", string? report = null) => new()
@@ -29,12 +32,17 @@ public sealed class FakeRunService : IRunService
         ReportMarkdown = report,
     };
 
-    public Task<RunRecord> StartAsync(ResearchRequest request, CancellationToken ct)
+    public async Task<RunRecord> StartAsync(ResearchRequest request, CancellationToken ct)
     {
+        if (StartGate is { } gate)
+        {
+            await gate.Task;
+        }
+
         Started.Add(request);
         var record = Record("r_newrunnewrun", RunStatus.Queued, request.Owner, request.Question);
         Runs[record.Id] = record;
-        return Task.FromResult(record);
+        return record;
     }
 
     public Task<RunRecord?> GetAsync(string id, Caller caller, CancellationToken ct) =>

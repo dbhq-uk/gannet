@@ -51,7 +51,8 @@ if (endpoints.Mcp)
 
 if (endpoints.Ui)
 {
-    app.MapStaticAssets();
+    // Style sheets, scripts, fonts and images hold no data, and the sign-in page needs them before anyone is signed in.
+    app.MapStaticAssets().AllowAnonymous();
     app.MapRazorComponents<App>().AddInteractiveServerRenderMode();
 }
 

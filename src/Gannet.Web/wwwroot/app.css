@@ -104,7 +104,7 @@ h1[tabindex="-1"]:focus-visible { outline: none !important; }
 .rail .brand { display: block; padding: 0 var(--space-1) var(--space-3); }
 .rail .brand img { height: 24px; width: auto; display: block; }
 .rail .menu-btn { display: none; }
-.rail-menu { display: flex !important; flex-direction: column; flex: 1; min-height: 0; }
+.rail-menu { display: flex; flex-direction: column; flex: 1; min-height: 0; }
 .site-nav .grp { font-family: var(--font-mono); font-size: 11px; letter-spacing: 0.06em; text-transform: uppercase; color: var(--c-subtle); padding: var(--space-2) var(--space-1) 6px; }
 .nav-i { display: flex; align-items: center; gap: 10px; padding: 7px var(--space-1); border-radius: 6px; color: var(--c-silver); text-decoration: none; font-size: 14px; }
 .nav-i i { font-size: 18px; color: var(--c-muted); }
@@ -205,8 +205,8 @@ details.advanced .opts { border-top: 0; padding-top: 0; }
   .rail .brand { padding: 0 var(--space-2); }
   .rail .brand img { height: 20px; }
   .rail .menu-btn { display: grid; place-items: center; width: var(--target-height); height: var(--target-height); margin-right: 4px; background: transparent; border: 0; color: var(--c-white); font-size: 22px; }
-  .rail-menu { display: none !important; width: 100%; flex: none; background: var(--c-panel); border-top: 1px solid var(--c-rule); padding: var(--space-1) var(--space-2) 12px; }
-  .rail-menu.show { display: flex !important; }
+  .rail-menu { display: none; width: 100%; flex: none; background: var(--c-panel); border-top: 1px solid var(--c-rule); padding: var(--space-1) var(--space-2) 12px; }
+  .rail-menu.show { display: flex; }
   .nav-i { min-height: var(--target-height); font-size: 15px; }
   .rail-foot { margin-top: var(--space-1); }
   .page { padding: 0 var(--space-2) var(--space-6); }

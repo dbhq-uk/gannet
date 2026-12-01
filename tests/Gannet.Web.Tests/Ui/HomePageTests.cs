@@ -105,4 +105,47 @@ public class HomePageTests : UiTestContext
 
         Assert.Equal("Where do gannets nest?", QuestionOf(page));
     }
+
+    [Fact]
+    public async Task The_start_button_is_disabled_while_a_start_is_in_flight()
+    {
+        Runs.StartGate = new TaskCompletionSource();
+        var page = Render<Home>();
+        page.Find("textarea#question").Change("How do gannets dive?");
+
+        page.Find("form").Submit();
+
+        Assert.True(page.Find("button[type=submit]").HasAttribute("disabled"));
+        Runs.StartGate.SetResult();
+        await page.WaitForAssertionAsync(() => Assert.Single(Runs.Started));
+    }
+
+    [Fact]
+    public void Readers_keep_the_configured_order_whatever_order_they_are_ticked_in()
+    {
+        Services.AddSingleton<Gannet.Core.Services.IServiceCatalog>(new TwoReaderCatalog(Catalog, World.Reader));
+        var page = Render<Home>();
+
+        page.Find("input#reader-jina").Change(true);
+        page.Find("textarea#question").Change("How do gannets dive?");
+        page.Find("form").Submit();
+
+        Assert.Equal(["jina", "builtin"], Assert.Single(Runs.Started).Readers);
+    }
+
+    private sealed class TwoReaderCatalog(Gannet.Core.Services.IServiceCatalog inner, Gannet.Core.Services.IPageReader reader) : Gannet.Core.Services.IServiceCatalog
+    {
+        public IReadOnlyList<Gannet.Core.Services.ServiceDescriptor> SearchServices => inner.SearchServices;
+
+        public IReadOnlyList<Gannet.Core.Services.ServiceDescriptor> Readers =>
+            [inner.Readers[0] with { Name = "jina", DisplayName = "Jina" }, .. inner.Readers];
+
+        public IReadOnlyList<Gannet.Core.Services.ModelDescriptor> Models => inner.Models;
+
+        public Gannet.Core.Services.ISearchProvider GetSearch(string name) => inner.GetSearch(name);
+
+        public Gannet.Core.Services.IPageReader GetReader(string name) => name == "jina" ? reader : inner.GetReader(name);
+
+        public Task<Gannet.Core.Services.ServiceCheckResult> CheckAsync(string kind, string name, CancellationToken ct) => inner.CheckAsync(kind, name, ct);
+    }
 }

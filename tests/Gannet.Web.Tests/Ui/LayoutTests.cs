@@ -48,4 +48,19 @@ public class LayoutTests : UiTestContext
         Assert.Equal("hello", page.Find("main#main #inside").TextContent);
         Assert.Contains("keys stay on the server", page.Markup, StringComparison.Ordinal);
     }
+
+    [Fact]
+    public void The_menu_button_opens_the_narrow_menu_and_a_navigation_closes_it()
+    {
+        var page = Render<MainLayout>(p => p.Add(l => l.Body, "<p>x</p>"));
+        Assert.DoesNotContain("show", page.Find("#menu").ClassList);
+        Assert.Equal("false", page.Find("button.menu-btn").GetAttribute("aria-expanded"));
+
+        page.Find("button.menu-btn").Click();
+        Assert.Contains("show", page.Find("#menu").ClassList);
+        Assert.Equal("true", page.Find("button.menu-btn").GetAttribute("aria-expanded"));
+
+        Services.GetRequiredService<BunitNavigationManager>().NavigateTo("/runs");
+        page.WaitForAssertion(() => Assert.DoesNotContain("show", page.Find("#menu").ClassList));
+    }
 }
