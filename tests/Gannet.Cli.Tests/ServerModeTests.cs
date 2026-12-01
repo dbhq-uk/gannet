@@ -268,7 +268,7 @@ public sealed class ServerModeTests : IDisposable
         {
             var run = await client.GetFromJsonAsync<JsonElement>($"/api/runs/{id}?wait=10", guard.Token);
             var status = run.GetProperty("status").GetString();
-            if (status is "completed" or "failed" or "cancelled")
+            if (status is "completed" or "failed" or "cancelled" or "interrupted")
             {
                 Assert.Equal("cancelled", status);
                 return;
@@ -287,6 +287,61 @@ public sealed class ServerModeTests : IDisposable
         Assert.Equal(ExitCodes.Stopped, code);
         Assert.Contains("Cancelled.", stderr.ToString(), StringComparison.Ordinal);
         Assert.DoesNotContain("Unhandled", stderr.ToString(), StringComparison.Ordinal);
+    }
+
+    /// <summary>Passes calls to the server, except that the events stream presses Ctrl+C and then, like the cancel call, never answers.</summary>
+    private sealed class NeverAnswers(CancellationTokenSource ctrlC) : DelegatingHandler
+    {
+        protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+        {
+            var path = request.RequestUri!.AbsolutePath;
+            if (path.EndsWith("/events", StringComparison.Ordinal))
+            {
+                await ctrlC.CancelAsync();
+                await Task.Delay(Timeout.Infinite, cancellationToken);
+            }
+
+            if (path.EndsWith("/cancel", StringComparison.Ordinal))
+            {
+                await Task.Delay(Timeout.Infinite, cancellationToken);
+            }
+
+            return await base.SendAsync(request, cancellationToken);
+        }
+    }
+
+    [Fact]
+    public async Task A_cancel_call_the_server_never_answers_is_given_up_on_and_the_command_still_stops()
+    {
+        using var cts = new CancellationTokenSource();
+        var app = new CliApp(stdout, stderr, () => throw new InvalidOperationException("no host"), _ => server.CreateDefaultClient(new NeverAnswers(cts)))
+        {
+            CancelBound = TimeSpan.FromMilliseconds(50),
+        };
+
+        var code = await app.RunAsync(["research", "How do gannets dive?", "--server", Address], cts.Token);
+
+        Assert.Equal(ExitCodes.Stopped, code);
+        Assert.Contains("Cancelled.", stderr.ToString(), StringComparison.Ordinal);
+    }
+
+    [Theory]
+    [InlineData("https://host.example/gannet", "https://host.example/gannet/api/runs")]
+    [InlineData("https://host.example/gannet/", "https://host.example/gannet/api/runs")]
+    [InlineData("https://host.example", "https://host.example/api/runs")]
+    public async Task A_path_prefix_on_the_server_address_is_kept(string server, string expected)
+    {
+        Uri? seen = null;
+        using var http = new HttpClient(new StubHandler(request =>
+        {
+            seen = request.RequestUri;
+            return new HttpResponseMessage(HttpStatusCode.OK) { Content = JsonContent.Create(Array.Empty<string>()) };
+        }))
+        { BaseAddress = new Uri(server) };
+
+        await new GannetApiClient(http).ListAsync(false, CancellationToken.None);
+
+        Assert.Equal(expected, seen!.GetLeftPart(UriPartial.Path));
     }
 
     /// <summary>A standard-error writer that presses Ctrl+C when the first progress line is printed.</summary>

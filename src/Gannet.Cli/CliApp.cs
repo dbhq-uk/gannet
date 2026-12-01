@@ -12,6 +12,9 @@ public sealed class CliApp(TextWriter stdout, TextWriter stderr, Func<IHost> bui
 
     internal TextWriter Err { get; } = stderr;
 
+    /// <summary>How long Ctrl+C waits for the server to confirm the cancel. Tests set it small.</summary>
+    internal TimeSpan CancelBound { get; init; } = TimeSpan.FromSeconds(10);
+
     public async Task<int> RunAsync(string[] args, CancellationToken ct = default)
     {
         var root = new RootCommand("gannet researches a question on the web and writes a report in which every claim is cited.");

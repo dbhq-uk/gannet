@@ -36,13 +36,14 @@ internal static class RemoteCommands
                 // Ctrl+C at any point: stop the run on the server, if it exists, so it is saved as Cancelled, not left running.
                 if (runId is not null)
                 {
+                    using var bound = new CancellationTokenSource(app.CancelBound);
                     try
                     {
-                        await client.CancelAsync(runId, CancellationToken.None);
+                        await client.CancelAsync(runId, bound.Token);
                     }
-                    catch (HttpRequestException)
+                    catch (Exception e) when (e is HttpRequestException or OperationCanceledException)
                     {
-                        // The user still sees "Cancelled."; the server will time the run out on its own settings.
+                        // The server did not answer in time. The user still sees "Cancelled."; the server ends the run on its own settings.
                     }
                 }
 
