@@ -4,7 +4,7 @@
 # Multi-arch: linux/amd64 for most hosts, linux/arm64 for the DGX Spark and other Arm
 # machines. The SDK stage runs on the build machine's own platform and cross-publishes
 # for the target.
-FROM --platform=$BUILDPLATFORM mcr.microsoft.com/dotnet/sdk:10.0 AS build
+FROM --platform=$BUILDPLATFORM mcr.microsoft.com/dotnet/sdk:11.0 AS build
 ARG TARGETARCH
 WORKDIR /src
 COPY . .
