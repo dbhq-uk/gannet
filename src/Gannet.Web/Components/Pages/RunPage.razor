@@ -383,7 +383,9 @@ else if (run is not null)
         });
         return new MarkupString(Active
             ? $"<span class=\"dot\" aria-hidden=\"true\"></span><span class=\"live\">{text}</span>"
-            : $"<span class=\"dot off\" aria-hidden=\"true\"></span><span class=\"{(run.Status is RunStatus.Failed or RunStatus.Interrupted ? "failed" : "done")}\">{text}</span>");
+            : run.Status is RunStatus.Failed or RunStatus.Interrupted
+                ? $"<span class=\"dot bad\" aria-hidden=\"true\"></span><span class=\"failed\">{text}</span>"
+                : $"<span class=\"dot off\" aria-hidden=\"true\"></span><span class=\"done\">{text}</span>");
     }
 
     private string FinishedAtText() => run!.FinishedAt is { } at ? $"{UiDates.Long(at)}, {at:HH:mm}" : string.Empty;
