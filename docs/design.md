@@ -152,6 +152,19 @@ At 390px the title is 28px, the start title 30px and the report body 17px.
 
 - Scale: 8, 16, 24, 32, 48, 64. Chat entry padding 8px 12px. Panel padding 16px.
   Gap between chat columns 16px. Main side padding 32px (16px at 390px).
+- Scale tokens: `--space-xs` 4px, `--space-1` 8px, `--space-1-5` 12px, `--space-2` 16px,
+  `--space-3` 24px, `--space-4` 32px, `--space-5` 48px, `--space-6` 64px.
+  - `--space-xs` (4px): gaps inside a row of tags, and the top and bottom padding of a source row.
+  - `--space-1-5` (12px): chat entry side padding, panel header padding, and the gap between a button and its note.
+- Off-scale values: 1, 2, 3, 5, 6, 7, 9, 10, 14, 18, 20, 28, 40, 44, 52 and 66px
+  exist as `--space-<n>px` tokens, one per literal the first build used, so no
+  spacing value in `app.css` is a bare number. Move one onto the scale when you
+  touch the rule that uses it.
+- Font sizes are `--text-*` tokens (`--text-label` 12px, `--text-note` 13px,
+  `--text-body` 14px, `--text-row` 15px, `--text-title` 32px, and the larger and
+  smaller steps named in `app.css`). `StylesheetTests` fails on a literal px
+  font size or spacing value outside `:root`. 1px borders, outline widths and
+  media-query breakpoints are not spacing and stay literal.
 - Radius: 8px panels, inputs and notices. 48px pills and chips (buttons are 35px
   high, 44px at 390px). 4px small tags and checkboxes. 50% for dots.
 - Borders: 1px `--c-rule` for layout, 1px `--c-ctl` for controls.
