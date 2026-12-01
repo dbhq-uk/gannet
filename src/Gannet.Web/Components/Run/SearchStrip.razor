@@ -94,7 +94,7 @@
         var (round, first, last) = (group[0].Round, group[0].Index, group[^1].Index);
         var gap = round.Queries.Count - 1 == last ? Model.Gaps.FirstOrDefault(g => g.Round == round.Round) : null;
         <div class="srch failed-group">
-            <div class="q"><span class="id">R@(round.Round).@(first + 1)-@(last + 1)</span><span>@group.Count searches failed@if (newest){<span class="caret" aria-hidden="true"></span>}</span></div>
+            <div class="q"><span class="id">R@(round.Round).@(first + 1)-@(last + 1)</span><span>@($"{group.Count} searches failed")@if (newest){<span class="caret" aria-hidden="true"></span>}</span></div>
             <div class="why error">Search failed @group.Count times: @group[0].Query.Failure</div>
             <details class="findings">
                 <summary>the @group.Count searches</summary>

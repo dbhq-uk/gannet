@@ -237,6 +237,7 @@ public class RunPageTests : UiTestContext
         var page = RenderRun();
 
         page.WaitForAssertion(() => Assert.Contains("3 searches failed", page.Find(".failed-group").TextContent, StringComparison.Ordinal));
+        Assert.DoesNotContain("@if", page.Find(".failed-group").TextContent, StringComparison.Ordinal);
         Assert.Contains("duckduckgo: challenge", page.Find(".failed-group .error").TextContent, StringComparison.Ordinal);
         Assert.Single(page.FindAll(".failed-group"));
         Assert.Equal(2, page.FindAll(".search-strip .srch").Count);
