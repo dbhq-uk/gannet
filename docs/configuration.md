@@ -98,8 +98,14 @@ result text (see [architecture](architecture.md)).
   service's key. Without one, services that have a keyless mode use it.
 - `Gannet:Readers:Services:<name>:Endpoint` (string, the service's own
   address) - use another address, for a self-hosted or compatible server.
+  Required for `byparr`, such as `http://byparr:8191`.
 - `Gannet:Readers:Services:<name>:Zone` (string, none) - the Bright Data
   zone.
+- `Gannet:Readers:Services:<name>:TimeoutSeconds` (whole number, 60) - for
+  `byparr`: how long one page may take, in seconds.
+- `Gannet:Readers:Services:<name>:MaxConcurrent` (whole number, 2) - for
+  `byparr`: how many pages it loads at once, for the whole process and per
+  Byparr address. Each page is a browser.
 - `Gannet:Readers:Services:<name>:Keyless` (true or false, false) - use the
   service without its key, even when one is set.
 - `Gannet:Readers:Services:<name>:Country` (string, none) - a two-letter
@@ -145,6 +151,10 @@ refers to.
 - `Gannet:Search:<name>:Zone` (string, none) - the Bright Data zone.
 - `Gannet:Search:<name>:Keyless` (true or false, false) - use the service
   without its key, even when one is set.
+- `Gannet:Search:<name>:TimeoutSeconds` (whole number, none) - not used by
+  any search service; it is shared with the readers' `byparr` entry.
+- `Gannet:Search:<name>:MaxConcurrent` (whole number, none) - not used by any
+  search service; it is shared with the readers' `byparr` entry.
 - `Gannet:Search:<name>:Country` (string, `gb` for Bright Data) - a
   two-letter country code, where the service takes one.
 

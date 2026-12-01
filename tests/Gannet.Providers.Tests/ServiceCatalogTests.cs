@@ -121,6 +121,16 @@ public class ServiceCatalogTests
     }
 
     [Fact]
+    public void Byparr_is_a_reader_and_needs_its_address()
+    {
+        var catalog = Build(new() { ["Gannet:Readers:Services:byparr:Endpoint"] = "http://byparr:8191" });
+        Assert.Contains("byparr", catalog.Readers.Select(r => r.Name));
+        Assert.Equal("byparr", catalog.GetReader("byparr").Type);
+
+        Assert.ThrowsAny<ArgumentException>(() => Build(new() { ["Gannet:Readers:Services:byparr:MaxConcurrent"] = "1" }));
+    }
+
+    [Fact]
     public void The_builtin_reader_gets_the_private_address_option()
     {
         var allowed = Build(new() { ["Gannet:Readers:AllowPrivateAddresses"] = "true" });

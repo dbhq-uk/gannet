@@ -107,6 +107,19 @@ paid reader is tried for it.
 - `brightdata-unlocker` - `ApiKey` and `Zone`. Bright Data "may retain data
   Client has collected and may use it for its own purposes in its sole
   discretion": avoid it for confidential questions.
+- `byparr` - a self-hosted headless browser with FlareSolverr's HTTP API
+  ([Byparr](https://github.com/ThePhaseless/Byparr), GPL-3.0). It gets past
+  "checking your browser" pages that the built-in reader cannot. `Endpoint`
+  is required, such as `http://byparr:8191`; `TimeoutSeconds` (60) and
+  `MaxConcurrent` (2) are optional. Self-hosted: no third party sees the
+  address, but some sites' terms forbid automated access, so read gently.
+  Each page starts a browser, so list it after `builtin` and before
+  `brightdata-unlocker`: `builtin`, `byparr`, `brightdata-unlocker`. To
+  report a missing page (404 or 410) it needs gannet's own Byparr build
+  (`deploy/docker/byparr/`, added in a later task); stock Byparr does not
+  pass the page's status on. Run Byparr on a network that cannot reach
+  private addresses: gannet checks the address it sends, but the browser
+  follows redirects and runs page script itself.
 - `parallel-extract` - output may go into this report only, never into a
   cache for later queries (Customer Terms s.2(c)(xi)).
 - `exa-contents` - terms s.4.2(a) restrict copying or displaying output
