@@ -82,9 +82,9 @@ sudo deploy/docker/egress-firewall.sh install
 
 That copies the script to `/usr/local/sbin` and adds a systemd unit that runs
 before Docker, so the rules are in place before any container starts at boot.
-The rules are replaced in one step, so re-applying them never opens a gap. `apply` adds the rules once
-without the unit; `remove` takes them and the unit away, and warns that Byparr and SearXNG are
-then unfiltered.
+The rules are replaced in one step, so re-applying them never opens a gap.
+`apply` adds the rules once without the unit; `remove` takes them and the unit
+away, and warns that Byparr and SearXNG are then unfiltered.
 
 After install and after a reboot, check `systemctl --failed` and
 `sudo iptables -S DOCKER-USER`. The unit does not stop Docker if it fails.

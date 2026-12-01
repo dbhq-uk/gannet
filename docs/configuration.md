@@ -55,8 +55,8 @@ bounds shown.
 - `Gannet:Runs:MaxConcurrent` (number, 2) - runs at the same time. The rest
   wait in a queue.
 - `Gannet:Runs:ModelConcurrency` (number, 4) - model calls one run makes at
-  once (reading sources, writing sections), kept between 1 and 32. Raise it on a big local machine,
-  and raise Ollama's `OLLAMA_NUM_PARALLEL` to match.
+  once (reading sources, writing sections), kept between 1 and 32. Raise it
+  on a big local machine, and raise Ollama's `OLLAMA_NUM_PARALLEL` to match.
 - `Gannet:Runs:ResumeOnStart` (true or false, true) - pick up runs a
   previous process left queued, running or interrupted. The CLI turns this
   off.
@@ -66,7 +66,8 @@ bounds shown.
 - `Gannet:Storage:Kind` (string, `Local`) - `Local` or `S3`.
 - `Gannet:Storage:Path` (string, the user's local application data folder
   plus `gannet`) - the folder for run records, event logs, checkpoints and
-  the keys that sign cookies (in a `keys` folder inside it). The Docker image sets it to `/data`.
+  the keys that sign cookies (in a `keys` folder inside it). The Docker
+  image sets it to `/data`.
 - `Gannet:Storage:S3:ServiceUrl` (string, none) - the S3 endpoint, for
   example a Cloudflare R2 or MinIO address.
 - `Gannet:Storage:S3:Bucket` (string, none) - the bucket name.

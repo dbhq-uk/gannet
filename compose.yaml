@@ -30,6 +30,8 @@ services:
       Gannet__Models__fast__Model: ${GANNET_OLLAMA_FAST_MODEL:-qwen2.5:1.5b}
       Gannet__Defaults__Main: local
       Gannet__Defaults__Fast: fast
+      # .env holds the SearXNG secret too; gannet does not need it, so blank it here.
+      SEARXNG_SECRET: ""
     env_file:
       - path: .env
         required: false
