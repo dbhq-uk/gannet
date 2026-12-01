@@ -79,12 +79,22 @@ public class RunPageTests : UiTestContext
     [Fact]
     public void A_failed_run_offers_resume_and_shows_the_reason()
     {
-        Runs.Runs[Id] = FakeRunService.Record(Id, RunStatus.Failed) with { Error = "The run stopped at plan: no queries." };
+        Runs.Runs[Id] = FakeRunService.Record(Id, RunStatus.Failed) with { Error = "The run stopped at plan: The plan has no search queries. Try rewording the question." };
         var page = RenderRun();
 
-        Assert.Contains("The run stopped at plan", page.Find("[role=alert]").TextContent, StringComparison.Ordinal);
+        var banner = page.Find("[role=alert]").TextContent;
+        Assert.Contains("The run stopped while planning. The plan has no search queries. Try rewording the question.", banner, StringComparison.Ordinal);
+        Assert.DoesNotContain("stopped at", banner, StringComparison.Ordinal);
         page.Find("button.resume").Click();
         Assert.Equal([Id], Runs.Resumed);
+    }
+
+    [Theory]
+    [InlineData("The run stopped at gap-check: Only 0 usable sources were found; at least 2 are needed. Try a broader question.", "The run stopped while checking for gaps. No usable sources were found; at least 2 are needed. Try a broader question.")]
+    [InlineData("The run failed (NullReferenceException).", "The run failed for a reason gannet did not expect. Resume it to try again. If it fails again, look in the gannet log.")]
+    public void A_failed_runs_banner_is_plain_english_never_an_engine_message(string saved, string shown)
+    {
+        Assert.Equal(shown, Gannet.Web.Components.Run.RunText.FailureText(saved));
     }
 
     [Fact]

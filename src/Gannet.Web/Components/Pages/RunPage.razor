@@ -60,7 +60,7 @@ else if (run is not null)
 
         @if (run.Status is RunStatus.Failed or RunStatus.Interrupted && run.Error is not null)
         {
-            <div class="notice failure" role="alert"><i class="ti ti-alert-circle" aria-hidden="true"></i><span>@run.Error</span></div>
+            <div class="notice failure" role="alert"><i class="ti ti-alert-circle" aria-hidden="true"></i><span>@RunText.FailureText(run.Error)</span></div>
         }
 
         <div class="counters" aria-label="Run totals">

@@ -32,4 +32,42 @@ public static class RunText
     public static string Number(long value) => value.ToString("N0", CultureInfo.InvariantCulture);
 
     public static string Percent(double fraction) => string.Create(CultureInfo.InvariantCulture, $"{Math.Round(fraction * 100):0}%");
+
+    private static readonly System.Text.RegularExpressions.Regex Stopped = new(@"^The run stopped at (?<step>[a-z-]+): (?<why>.*)$", System.Text.RegularExpressions.RegexOptions.Singleline | System.Text.RegularExpressions.RegexOptions.CultureInvariant, TimeSpan.FromMilliseconds(100));
+    private static readonly System.Text.RegularExpressions.Regex Unexpected = new(@"^The run failed \([A-Za-z0-9_.`]+\)\.?$", System.Text.RegularExpressions.RegexOptions.CultureInvariant, TimeSpan.FromMilliseconds(100));
+
+    /// <summary>What a failed run's banner says, in gannet's own words: what happened and what to do. The saved reason is turned into plain English; an exception's type name or a step's id is never shown.</summary>
+    public static string FailureText(string saved)
+    {
+        if (Unexpected.IsMatch(saved))
+        {
+            return "The run failed for a reason gannet did not expect. Resume it to try again. If it fails again, look in the gannet log.";
+        }
+
+        var stopped = Stopped.Match(saved);
+        if (!stopped.Success)
+        {
+            return saved;
+        }
+
+        var when = stopped.Groups["step"].Value switch
+        {
+            "plan" => "while planning",
+            "search-agent" or "fixed-search" => "while searching",
+            "score" => "while weighing the sources",
+            "extract" => "while reading the sources",
+            "gap-check" => "while checking for gaps",
+            "write" => "while writing",
+            "assemble" => "while putting the report together",
+            _ => "part way through",
+        };
+        var why = stopped.Groups["why"].Value;
+        const string none = "Only 0 usable sources were";
+        if (why.StartsWith(none, StringComparison.Ordinal))
+        {
+            why = "No usable sources were" + why[none.Length..];
+        }
+
+        return $"The run stopped {when}. {why}";
+    }
 }
