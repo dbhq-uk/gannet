@@ -2,6 +2,7 @@ using Bunit;
 using Gannet.Core.Domain;
 using Gannet.Core.Events;
 using Gannet.Web.Components.Pages;
+using Microsoft.JSInterop;
 
 namespace Gannet.Web.Tests.Ui;
 
@@ -333,5 +334,118 @@ public class RunPageTests : UiTestContext
         page.Find("button.resume").Click();
 
         Assert.Equal([Id], Runs.Resumed);
+    }
+
+    [Fact]
+    public async Task A_watch_that_fails_says_so_in_gannets_words_and_never_shows_the_exception()
+    {
+        var feed = Runs.Feeds[Id] = new LiveFeed();
+        Runs.Runs[Id] = FakeRunService.Record(Id, RunStatus.Running);
+        var page = RenderRun();
+        await feed.PushAsync(new SectionStarted(0, 1, "Intro"));
+
+        feed.Fault(new InvalidOperationException("secret store path /var/gannet/x"));
+
+        page.WaitForAssertion(() => Assert.Contains("Live updates stopped", page.Find(".watch-lost[role=alert]").TextContent, StringComparison.Ordinal), Patient);
+        Assert.DoesNotContain("secret store", page.Markup, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Copy_markdown_puts_the_report_on_the_clipboard_and_says_so()
+    {
+        Finished();
+        JSInterop.SetupVoid("navigator.clipboard.writeText", _ => true).SetVoidResult();
+        var page = RenderRun();
+
+        page.Find("button.copy-md").Click();
+
+        page.WaitForAssertion(() => Assert.Contains("Copied", page.Find(".copy-state").TextContent, StringComparison.Ordinal));
+        JSInterop.VerifyInvoke("navigator.clipboard.writeText");
+        Time.Advance(TimeSpan.FromSeconds(3));
+        page.WaitForAssertion(() => Assert.DoesNotContain("Copied", page.Find(".copy-state").TextContent, StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public void A_clipboard_that_refuses_is_said_so()
+    {
+        Finished();
+        JSInterop.SetupVoid("navigator.clipboard.writeText", _ => true).SetException(new JSException("denied"));
+        var page = RenderRun();
+
+        page.Find("button.copy-md").Click();
+
+        page.WaitForAssertion(() => Assert.Contains("Copy failed", page.Find(".copy-state").TextContent, StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public void Each_citation_carries_its_reference_number_for_the_highlight_that_ties_it_to_its_note_and_row()
+    {
+        Finished();
+        var page = RenderRun();
+
+        Assert.Equal("1", page.Find("a.cite").GetAttribute("data-ref"));
+        Assert.Equal("1", page.Find(".gnote .ni").GetAttribute("data-ref"));
+        Assert.Equal("1", page.Find(".references tr.refrow").GetAttribute("data-ref"));
+        var rule = page.Find(".report style").TextContent;
+        Assert.Contains(".cite[data-ref=\"1\"]:is(:hover, :focus-visible)", rule, StringComparison.Ordinal);
+        Assert.Contains(".ni[data-ref=\"1\"]", rule, StringComparison.Ordinal);
+        Assert.Contains(".refrow[data-ref=\"1\"]", rule, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void A_number_the_model_typed_is_never_a_citation_link()
+    {
+        Finished();
+        Runs.Runs[Id] = Runs.Runs[Id] with { ReportMarkdown = Report.Replace("They dive [1].", "They dive [1] and the model wrote [\u20601].", StringComparison.Ordinal) };
+        var page = RenderRun();
+
+        Assert.Single(page.FindAll(".report a.cite"));
+    }
+
+    [Fact]
+    public void Redacted_text_in_either_form_carries_the_page_text_not_kept_tag()
+    {
+        Finished();
+        Runs.Events[Id] =
+        [
+            new ChatEntry("read-S1#2", ChatLane.Read, "read-S1", "S1 One", ChatEntryKind.Input, "(page text not kept)"),
+            new ChatEntry("read-S2#2", ChatLane.Read, "read-S2", "S2 Two", ChatEntryKind.Input, "S2 Two: page text (5 characters); page text not kept"),
+        ];
+        var page = RenderRun();
+
+        page.WaitForAssertion(() => Assert.Equal(2, page.FindAll(".lane-read .entry.redacted .tag").Count), Patient);
+    }
+
+    [Fact]
+    public void The_stage_tabs_move_with_the_arrow_keys_and_only_the_current_one_is_in_the_tab_order()
+    {
+        Finished();
+        var page = RenderRun();
+        var tabs = () => page.FindAll("button.lane-tab");
+        Assert.Equal(["-1", "0", "-1", "-1"], tabs().Select(t => t.GetAttribute("tabindex")));
+
+        tabs()[1].KeyDown(new Microsoft.AspNetCore.Components.Web.KeyboardEventArgs { Key = "ArrowRight" });
+        Assert.Equal("true", tabs()[2].GetAttribute("aria-selected"));
+        tabs()[2].KeyDown(new Microsoft.AspNetCore.Components.Web.KeyboardEventArgs { Key = "End" });
+        Assert.Equal("true", tabs()[3].GetAttribute("aria-selected"));
+        tabs()[3].KeyDown(new Microsoft.AspNetCore.Components.Web.KeyboardEventArgs { Key = "ArrowRight" });
+        Assert.Equal("true", tabs()[0].GetAttribute("aria-selected"));
+        tabs()[0].KeyDown(new Microsoft.AspNetCore.Components.Web.KeyboardEventArgs { Key = "ArrowLeft" });
+        Assert.Equal("true", tabs()[3].GetAttribute("aria-selected"));
+    }
+
+    [Fact]
+    public async Task The_live_region_exists_before_the_streamed_text_arrives()
+    {
+        var feed = Runs.Feeds[Id] = new LiveFeed();
+        Runs.Runs[Id] = FakeRunService.Record(Id, RunStatus.Running);
+        var page = RenderRun();
+
+        await feed.PushAsync(new SectionStarted(0, 1, "Intro"));
+        Time.Advance(TimeSpan.FromMilliseconds(100));
+
+        page.WaitForAssertion(() => Assert.Equal("polite", page.Find(".lane-write .chat").GetAttribute("aria-live")), Patient);
+        Assert.Empty(page.FindAll(".lane-write pre"));
+        feed.Complete();
     }
 }

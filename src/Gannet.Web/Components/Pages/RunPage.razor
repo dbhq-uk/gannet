@@ -5,9 +5,12 @@
 @using Gannet.Core.Storage
 @using Gannet.Research.Runs
 @using Gannet.Web.Components.Run
+@using Microsoft.JSInterop
 @inject IRunService Runs
 @inject CurrentCaller CurrentCaller
 @inject TimeProvider Time
+@inject IJSRuntime Js
+@inject ILogger<RunPage> Log
 
 <PageTitle>@(run?.Question ?? "Run") - gannet</PageTitle>
 
@@ -50,6 +53,11 @@ else if (run is not null)
             </div>
         </div>
 
+        @if (watchFailed)
+        {
+            <div class="notice failure watch-lost" role="alert"><i class="ti ti-plug-connected-x" aria-hidden="true"></i><span>Live updates stopped. Reload the page to see where the run has got to.</span></div>
+        }
+
         @if (run.Status is RunStatus.Failed or RunStatus.Interrupted && run.Error is not null)
         {
             <div class="notice failure" role="alert"><i class="ti ti-alert-circle" aria-hidden="true"></i><span>@run.Error</span></div>
@@ -84,6 +92,8 @@ else if (run is not null)
                 <span class="coverage">citation coverage <b>@RunText.Percent(run.CitationCoverage ?? 0)</b></span>
                 <span>@run.Usage.Calls model calls, tokens <b>@RunText.Number(run.Usage.InputTokens)</b> in, <b>@RunText.Number(run.Usage.OutputTokens)</b> out</span>
                 <span class="acts">
+                    <span class="copy-state @(copy == CopyState.Failed ? "bad" : null)" role="status">@(copy switch { CopyState.Copied => "Copied", CopyState.Failed => "Copy failed", _ => string.Empty })</span>
+                    <button type="button" class="btn btn-outline copy-md" @onclick="CopyAsync"><i class="ti ti-copy" aria-hidden="true"></i>Copy markdown</button>
                     <a class="btn btn-outline export-md" href="/runs/@run.Id/export?format=md&download=true"><i class="ti ti-download" aria-hidden="true"></i>Markdown</a>
                     <a class="btn btn-outline export-html" href="/runs/@run.Id/export?format=html&download=true"><i class="ti ti-download" aria-hidden="true"></i>HTML</a>
                     <a class="btn btn-outline export-txt" href="/runs/@run.Id/export?format=txt&download=true"><i class="ti ti-download" aria-hidden="true"></i>Text</a>
@@ -109,6 +119,16 @@ else if (run is not null)
     private Caller caller = Caller.Local;
     private DateTimeOffset lastRender = DateTimeOffset.MinValue;
     private ITimer? trailing;
+    private ITimer? copyReset;
+    private bool watchFailed;
+    private CopyState copy;
+
+    private enum CopyState
+    {
+        None,
+        Copied,
+        Failed,
+    }
 
     private bool Active => run?.Status is RunStatus.Queued or RunStatus.Running;
 
@@ -140,7 +160,8 @@ else if (run is not null)
         StopWatching();
         watching = new CancellationTokenSource();
         model = new TimelineModel();
-        _ = WatchAsync(watching.Token);
+        watchFailed = false;
+        _ = WatchAsync(model, watching.Token);
     }
 
     private void StopWatching()
@@ -152,7 +173,7 @@ else if (run is not null)
         trailing = null;
     }
 
-    private async Task WatchAsync(CancellationToken ct)
+    private async Task WatchAsync(TimelineModel into, CancellationToken ct)
     {
         try
         {
@@ -168,8 +189,12 @@ else if (run is not null)
 
                 await InvokeAsync(() =>
                 {
-                    model.Apply(e);
-                    Invalidate(now);
+                    // A watch that has since been replaced (Resume, Replay, another run) must not write into the new model.
+                    if (ReferenceEquals(into, model))
+                    {
+                        into.Apply(e);
+                        Invalidate(now);
+                    }
                 });
             }
 
@@ -184,6 +209,43 @@ else if (run is not null)
         {
             // Left the page, or the watch was replaced.
         }
+        catch (Exception e)
+        {
+            // Never shown: it can name paths or services. The user gets gannet's own words, and the log gets the detail.
+            Log.LogError(e, "The live watch of run {RunId} failed", Id);
+            await InvokeAsync(() =>
+            {
+                if (ReferenceEquals(into, model))
+                {
+                    watchFailed = true;
+                    Invalidate(true);
+                }
+            });
+        }
+    }
+
+    private async Task CopyAsync()
+    {
+        try
+        {
+            await Js.InvokeVoidAsync("navigator.clipboard.writeText", run?.ReportMarkdown ?? string.Empty);
+            copy = CopyState.Copied;
+        }
+        catch (JSException)
+        {
+            copy = CopyState.Failed;
+        }
+
+        copyReset?.Dispose();
+        copyReset = Time.CreateTimer(
+            _ => _ = InvokeAsync(() =>
+            {
+                copy = CopyState.None;
+                StateHasChanged();
+            }),
+            null,
+            TimeSpan.FromSeconds(2),
+            Timeout.InfiniteTimeSpan);
     }
 
     /// <summary>Draws now, or at most every 100 ms: a skipped draw is made by a timer, so the last event is never left unshown. Runs on the renderer's dispatcher.</summary>
@@ -283,6 +345,7 @@ else if (run is not null)
     public ValueTask DisposeAsync()
     {
         StopWatching();
+        copyReset?.Dispose();
         return ValueTask.CompletedTask;
     }
 }

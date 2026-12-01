@@ -1,10 +1,11 @@
 @using Gannet.Core.Events
+@using Microsoft.AspNetCore.Components.Web
 
 <section class="chat-columns" aria-label="What each stage said">
     <div class="nav nav-tabs lane-tabs" role="tablist" aria-label="Stage">
         @foreach (var lane in Lanes)
         {
-            <button type="button" role="tab" id="tab-@Slug(lane)" aria-controls="lane-@Slug(lane)" aria-selected="@(selected == lane ? "true" : "false")" class="nav-link lane-tab @(selected == lane ? "active" : null)" @onclick="() => selected = lane">
+            <button type="button" role="tab" id="tab-@Slug(lane)" aria-controls="lane-@Slug(lane)" aria-selected="@(selected == lane ? "true" : "false")" tabindex="@(selected == lane ? 0 : -1)" class="nav-link lane-tab @(selected == lane ? "active" : null)" @ref="tabs[(int)lane]" @onclick="() => selected = lane" @onkeydown="e => KeyAsync(lane, e)">
                 @Label(lane)
                 @if (Streaming(lane))
                 {
@@ -37,7 +38,7 @@
                     <div class="scroll" tabindex="0" role="region" aria-label="@Label(lane) conversations">
                         @foreach (var chat in chats)
                         {
-                            <article class="chat">
+                            <article class="chat" aria-live="@(Active ? "polite" : null)" aria-atomic="@(Active ? "false" : null)">
                                 <div class="chat-t"><h3>@chat.Title</h3>@ChatState(chat)</div>
                                 @foreach (var entry in chat.Entries.Where(e => e.Kind == ChatEntryKind.Instructions || !hidden.Contains((lane, e.Kind))))
                                 {
@@ -61,6 +62,26 @@
     private static readonly ChatLane[] Lanes = [ChatLane.Plan, ChatLane.Search, ChatLane.Read, ChatLane.Write];
     private readonly HashSet<(ChatLane, ChatEntryKind)> hidden = [];
     private ChatLane selected = ChatLane.Search;
+    private readonly ElementReference[] tabs = new ElementReference[4];
+
+    /// <summary>The WAI-ARIA tabs pattern: arrows move between the stage tabs, Home and End go to the ends, and only the current tab is in the tab order.</summary>
+    private async Task KeyAsync(ChatLane from, KeyboardEventArgs e)
+    {
+        var index = (int)from;
+        int? next = e.Key switch
+        {
+            "ArrowRight" => (index + 1) % Lanes.Length,
+            "ArrowLeft" => (index + Lanes.Length - 1) % Lanes.Length,
+            "Home" => 0,
+            "End" => Lanes.Length - 1,
+            _ => null,
+        };
+        if (next is { } to)
+        {
+            selected = Lanes[to];
+            await tabs[to].FocusAsync();
+        }
+    }
 
     private sealed record Chip(string Label, ChatEntryKind Kind);
 
@@ -173,10 +194,17 @@
     {
         var text = entry.Text;
         var kept = true;
-        if (!entry.Live && text.EndsWith(NotKept, StringComparison.Ordinal))
+        if (!entry.Live)
         {
-            text = text[..^NotKept.Length];
-            kept = false;
+            foreach (var form in NotKept)
+            {
+                if (text.EndsWith(form, StringComparison.Ordinal))
+                {
+                    text = text[..^form.Length];
+                    kept = false;
+                    break;
+                }
+            }
         }
 
         var streaming = IsStreaming(chat, entry);
@@ -192,12 +220,13 @@
             else
             {
                 <span class="k">@Kind(entry.Kind)</span>
-                <span class="tx" aria-live="@(streaming ? "polite" : null)" aria-atomic="@(streaming ? "false" : null)"><pre>@text</pre>@if (streaming){<span class="caret" aria-hidden="true"></span>}@if (!kept){<span class="tag">page text not kept</span>}</span>
+                <span class="tx"><pre>@text</pre>@if (streaming){<span class="caret" aria-hidden="true"></span>}@if (!kept){<span class="tag">page text not kept</span>}</span>
             }
         </div>
     };
 
-    private const string NotKept = "; page text not kept";
+    /// <summary>The redaction phrase ends a saved copy in one of two forms: alone, or after a semicolon.</summary>
+    private static readonly string[] NotKept = [Gannet.Research.Workflow.ChatLog.NotKept, "; page text not kept"];
 
     private static string FirstLine(string text)
     {

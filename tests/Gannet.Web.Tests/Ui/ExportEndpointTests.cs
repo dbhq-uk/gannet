@@ -98,4 +98,21 @@ public sealed class ExportEndpointTests : IDisposable
         Assert.NotEqual(HttpStatusCode.OK, response.StatusCode);
         Assert.NotEqual(HttpStatusCode.NotFound, response.StatusCode);
     }
+
+    [Fact]
+    public async Task The_download_works_in_none_mode_on_this_machine()
+    {
+        using var none = new GannetFactory([]);
+        var runs = none.Services.GetRequiredService<IRunService>();
+        var started = await runs.StartAsync(new ResearchRequest { Question = "How do gannets dive?", Owner = "local", MainModel = "scripted", Search = "fake" }, CancellationToken.None);
+        using var guard = new CancellationTokenSource(TimeSpan.FromSeconds(120));
+        while ((await runs.WaitAsync(started.Id, Caller.Local, TimeSpan.FromSeconds(10), guard.Token))!.Run.Status is not (RunStatus.Completed or RunStatus.Failed or RunStatus.Cancelled))
+        {
+        }
+
+        var response = await none.CreateClient().GetAsync($"/runs/{started.Id}/export?format=md");
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        Assert.Contains("## References", await response.Content.ReadAsStringAsync(), StringComparison.Ordinal);
+    }
 }

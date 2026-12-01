@@ -159,4 +159,7 @@ public sealed class LiveFeed
     }
 
     public void Complete() => channel.Writer.TryComplete();
+
+    /// <summary>Ends the feed with an error, as a failing store would.</summary>
+    public void Fault(Exception error) => channel.Writer.TryComplete(error);
 }

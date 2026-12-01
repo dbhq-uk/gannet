@@ -23,6 +23,15 @@ public class CitationNumbererTests
     }
 
     [Fact]
+    public void A_number_the_model_typed_is_marked_so_only_real_citations_read_as_numbers()
+    {
+        var numbered = CitationNumberer.Number([new("A", "Model typed [1] and [12] here, real one [S1], code `[3]`.")], [S(1)], CitationStyles.Get("apa"), Accessed);
+
+        var text = numbered.Sections[0].Markdown;
+        Assert.Equal("Model typed [\u20601] and [\u206012] here, real one [1], code `[3]`.", text);
+    }
+
+    [Fact]
     public void Sources_never_cited_get_no_reference()
     {
         var numbered = CitationNumberer.Number([new("A", "No citations here.")], [S(1)], CitationStyles.Get("apa"), Accessed);

@@ -19,7 +19,6 @@ builder.AddGannetAuthentication();
 var endpoints = builder.Configuration.GetSection("Gannet:Endpoints").Get<EndpointOptions>() ?? new EndpointOptions();
 builder.Services.AddRazorComponents().AddInteractiveServerComponents();
 builder.Services.AddScoped<CurrentCaller>();
-builder.Services.AddSingleton(TimeProvider.System);
 builder.Services.AddOpenApi();
 if (endpoints.Mcp)
 {

@@ -11,8 +11,7 @@ public static class RunText
     /// <summary>"a.example/dive": the host and path, without the scheme or a trailing slash.</summary>
     public static string HostPath(Uri url)
     {
-        var path = url.AbsolutePath.TrimEnd('/');
-        return url.IsAbsoluteUri ? url.Host + path : url.ToString();
+        return url.IsAbsoluteUri ? url.Host + url.AbsolutePath.TrimEnd('/') : url.ToString();
     }
 
     /// <summary>Only http and https addresses become links. A model or a search result could name anything else.</summary>

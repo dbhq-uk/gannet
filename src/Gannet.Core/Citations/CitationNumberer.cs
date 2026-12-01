@@ -16,6 +16,16 @@ public static partial class CitationNumberer
     [GeneratedRegex(@"\[(?<id>S[0-9]+)\]")]
     private static partial Regex SourceCitation();
 
+    [GeneratedRegex(@"\[(?<n>[0-9]+)\]")]
+    private static partial Regex TypedNumber();
+
+    /// <summary>
+    /// A number in brackets that the model typed is not a citation. It is marked with a word joiner (U+2060, invisible)
+    /// after the bracket, so the only "[n]" left in a report is one this class wrote, and a reader of the report (the Run
+    /// page links each "[n]" to its reference) can trust that.
+    /// </summary>
+    private static string MarkTyped(string prose) => TypedNumber().Replace(prose, "[\u2060${n}]");
+
     public static NumberedSections Number(IReadOnlyList<ReportSection> sections, IReadOnlyList<Source> sources, ICitationStyle style, DateOnly accessed)
     {
         var byId = sources.ToDictionary(s => s.Id);
@@ -50,12 +60,12 @@ public static partial class CitationNumberer
         var last = 0;
         foreach (var code in MarkdownCode.Find(markdown))
         {
-            output.Append(SourceCitation().Replace(markdown[last..code.Start], replace));
+            output.Append(SourceCitation().Replace(MarkTyped(markdown[last..code.Start]), replace));
             output.Append(markdown, code.Start, code.End - code.Start);
             last = code.End;
         }
 
-        output.Append(SourceCitation().Replace(markdown[last..], replace));
+        output.Append(SourceCitation().Replace(MarkTyped(markdown[last..]), replace));
         return output.ToString();
     }
 }

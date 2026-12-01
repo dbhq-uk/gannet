@@ -3,6 +3,7 @@
 @using Gannet.Core.Storage
 
 <article class="report" aria-label="Report">
+    <style>@((MarkupString)HighlightRules())</style>
     @if (RemovedCitations.Count > 0)
     {
         <div class="notice report-notice" role="status">
@@ -107,6 +108,17 @@
 
     private Source? SourceOf(Reference reference) => Run.Sources.FirstOrDefault(s => s.Id == reference.Source);
 
+    /// <summary>
+    /// Hovering or focusing a citation draws a 2px white rule on its gutter note and its reference row (design.md). The numbers
+    /// are this run's own reference numbers, so the rules are written here rather than in the shared stylesheet.
+    /// </summary>
+    private string HighlightRules() => string.Concat(Run.References.Select(r =>
+    {
+        var n = r.Number.ToString(System.Globalization.CultureInfo.InvariantCulture);
+        return $".report:has(.cite[data-ref=\"{n}\"]:is(:hover, :focus-visible)) .ni[data-ref=\"{n}\"] {{ border-left-color: var(--c-white); }}\n"
+            + $".report:has(.cite[data-ref=\"{n}\"]:is(:hover, :focus-visible)) .refrow[data-ref=\"{n}\"] td:first-child {{ box-shadow: inset 2px 0 0 var(--c-white); }}\n";
+    }));
+
     private string RemovedText() =>
         string.Join(' ', RemovedCitations.Select(c => $"{c.Citation} in \"{c.Section}\" is not a source this run fetched."));
 
@@ -128,7 +140,7 @@
 
                 var n = int.Parse(m.Groups["n"].Value, System.Globalization.CultureInfo.InvariantCulture);
                 return Run.References.FirstOrDefault(r => r.Number == n) is { } reference
-                    ? $"<a class=\"cite\" href=\"#ref-{n}\" aria-label=\"{System.Net.WebUtility.HtmlEncode($"Reference {n}: {reference.Title}")}\">[{n}]</a>"
+                    ? $"<a class=\"cite\" href=\"#ref-{n}\" data-ref=\"{n}\" aria-label=\"{System.Net.WebUtility.HtmlEncode($"Reference {n}: {reference.Title}")}\">[{n}]</a>"
                     : m.Value;
             });
 
