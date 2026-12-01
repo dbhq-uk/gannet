@@ -57,7 +57,21 @@ public sealed class RunServiceTests : IAsyncDisposable
         /// <summary>When set, reading a checkpoint blob (not its index) throws this, like a storage fault.</summary>
         public Func<Exception>? CheckpointReadFault { get; set; }
 
-        public Task PutAsync(string key, ReadOnlyMemory<byte> content, CancellationToken ct) => Frozen ? Task.CompletedTask : inner.PutAsync(key, content, ct);
+        /// <summary>Called before each write, so a test can look at the world at that moment.</summary>
+        public Func<string, ReadOnlyMemory<byte>, Task>? BeforePut { get; set; }
+
+        public async Task PutAsync(string key, ReadOnlyMemory<byte> content, CancellationToken ct)
+        {
+            if (BeforePut is { } hook)
+            {
+                await hook(key, content);
+            }
+
+            if (!Frozen)
+            {
+                await inner.PutAsync(key, content, ct);
+            }
+        }
 
         public Task<byte[]?> GetAsync(string key, CancellationToken ct) =>
             CheckpointReadFault is { } fault && key.StartsWith("checkpoints/", StringComparison.Ordinal) && !key.EndsWith("index.json", StringComparison.Ordinal)
@@ -145,6 +159,47 @@ public sealed class RunServiceTests : IAsyncDisposable
         Assert.True(done.Usage.Calls > 0);
         Assert.Contains(await service.WatchAsync(started.Id, Caller.Local, CancellationToken.None).ToListAsync(), e => e is RunFinished { Status: RunStatus.Completed });
         Assert.Empty(await blobs.ListAsync($"checkpoints/{started.Id}/", CancellationToken.None));
+    }
+
+    [Fact]
+    public async Task A_watcher_is_told_the_run_finished_only_after_its_record_says_so()
+    {
+        // The CLI reads the record the moment the stream reports RunFinished. If the record is saved after the event, it can still read Running.
+        var (service, host, _) = Start();
+        var finishedWhenRecordSaved = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+        blobs.BeforePut = async (key, content) =>
+        {
+            if (!key.EndsWith("/run.json", StringComparison.Ordinal) || !Encoding.UTF8.GetString(content.Span).Contains("\"completed\"", StringComparison.Ordinal))
+            {
+                return;
+            }
+
+            // A cancelled token still lets the stream hand over the history it has, then it stops where it would wait.
+            using var stop = new CancellationTokenSource();
+            await stop.CancelAsync();
+            var id = key.Split('/')[1];
+            var seen = new List<RunEvent>();
+            try
+            {
+                await foreach (var e in service.WatchAsync(id, Caller.Local, stop.Token))
+                {
+                    seen.Add(e);
+                }
+            }
+            catch (OperationCanceledException)
+            {
+                // Expected: the history is done and the token is cancelled.
+            }
+
+            finishedWhenRecordSaved.TrySetResult(seen.Any(e => e is RunFinished) && seen.Any(e => e is RunStarted));
+        };
+        await host.StartAsync(CancellationToken.None);
+
+        var started = await service.StartAsync(Request(), CancellationToken.None);
+        await UntilAsync(service, started.Id, r => r.Status == RunStatus.Completed);
+
+        Assert.False(await finishedWhenRecordSaved.Task.WaitAsync(Limit), "RunFinished was already in the stream before the record was saved as completed.");
+        Assert.Contains(await service.WatchAsync(started.Id, Caller.Local, CancellationToken.None).ToListAsync(), e => e is RunFinished { Status: RunStatus.Completed });
     }
 
     [Fact]
