@@ -29,14 +29,16 @@ previous="$(readlink current || true)"
 touch "releases/$sha"
 for f in .env secret.env searxng.env; do ln -sf ../../../../"$f" "releases/$sha/deploy/docker/$f"; done
 
-if (cd "releases/$sha/deploy/docker" && docker compose up -d --build --remove-orphans --wait --wait-timeout 300); then
+if (cd "releases/$sha/deploy/docker" && docker compose up -d --build --remove-orphans --wait --wait-timeout 300 </dev/null); then
   ln -sfn "releases/$sha" current
   (cd current/deploy/docker && docker compose ps)
 else
   echo "Release $sha did not come up healthy." >&2
-  if [ -n "$previous" ] && [ -d "$previous/deploy/docker" ]; then
+  if [ "$previous" = "releases/$sha" ]; then
+    echo "This was a redeploy of the release already current; there is nothing earlier to go back to." >&2
+  elif [ -n "$previous" ] && [ -d "$previous/deploy/docker" ]; then
     echo "Starting the previous release, $previous, again. current stays on it." >&2
-    (cd "$previous/deploy/docker" && docker compose up -d --build --remove-orphans --wait --wait-timeout 300) \
+    (cd "$previous/deploy/docker" && docker compose up -d --build --remove-orphans --wait --wait-timeout 300 </dev/null) \
       || echo "The previous release did not come up healthy either: check docker compose logs in $dir/$previous/deploy/docker." >&2
   else
     echo "There is no previous release to go back to; the failed one is left as it is." >&2
