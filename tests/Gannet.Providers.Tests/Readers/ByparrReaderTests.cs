@@ -4,6 +4,7 @@ using Gannet.Core.Configuration;
 using Gannet.Core.Services;
 using Gannet.Providers.Readers;
 using Gannet.TestSupport;
+using Microsoft.Extensions.Time.Testing;
 
 namespace Gannet.Providers.Tests.Readers;
 
@@ -25,8 +26,8 @@ public class ByparrReaderTests
     private static ServiceOptions Options(string? endpoint = null, int? max = null, int? timeout = null) =>
         new() { Endpoint = endpoint ?? Endpoint(), MaxConcurrent = max, TimeoutSeconds = timeout };
 
-    private static ByparrReader Create(HttpMessageHandler handler, ServiceOptions? options = null) =>
-        new(new HttpClient(handler, disposeHandler: false), "byparr", options ?? Options(), PublicDns);
+    private static ByparrReader Create(HttpMessageHandler handler, ServiceOptions? options = null, TimeProvider? time = null) =>
+        new(new HttpClient(handler, disposeHandler: false), "byparr", options ?? Options(), PublicDns, time);
 
     private static string Ok(int status = 200, string html = Article, string? contentType = null)
     {
@@ -50,11 +51,11 @@ public class ByparrReaderTests
     {
         public TaskCompletionSource Release { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
 
-        public int Calls;
+        public TaskCompletionSource Started { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
 
         protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
         {
-            Interlocked.Increment(ref Calls);
+            Started.TrySetResult();
             await Release.Task.WaitAsync(cancellationToken);
             return StubHttpHandler.Json(body);
         }
@@ -157,35 +158,48 @@ public class ByparrReaderTests
     [Fact]
     public async Task A_page_waits_for_a_free_browser_and_gives_up_after_the_timeout()
     {
+        var clock = new FakeTimeProvider();
         var handler = new HeldHandler(Ok());
-        var options = Options(max: 1, timeout: 1);
-        var first = Create(handler, options).ReadAsync(Page, 8000, CancellationToken.None);
-        while (Volatile.Read(ref handler.Calls) == 0)
-        {
-            await Task.Delay(10);
-        }
+        var endpoint = Endpoint();
+        var first = Create(handler, Options(endpoint, max: 1, timeout: 10), clock).ReadAsync(Page, 8000, CancellationToken.None);
+        await handler.Started.Task;
 
-        var error = await Assert.ThrowsAsync<ServiceFailedException>(() => Create(handler, options).ReadAsync(Page, 8000, CancellationToken.None));
+        // A reader made later for the same address, with another MaxConcurrent, still shares the first reader's cap of one.
+        var second = Create(handler, Options(endpoint, max: 5, timeout: 10), clock).ReadAsync(Page, 8000, CancellationToken.None);
+        Assert.False(second.IsCompleted);
+        clock.Advance(TimeSpan.FromSeconds(10));
+
+        var error = await Assert.ThrowsAsync<ServiceFailedException>(() => second);
         Assert.Equal("Byparr is busy; try the next reader.", error.Message);
-        Assert.Equal(1, Volatile.Read(ref handler.Calls));
 
         handler.Release.SetResult();
         Assert.Contains("Air sacs", (await first).Markdown);
     }
 
     [Fact]
+    public async Task A_slot_is_free_again_after_a_failure()
+    {
+        var failing = new StubHttpHandler(_ => throw new HttpRequestException(HttpRequestError.ConnectionError, "refused"));
+        var options = Options(max: 1, timeout: 10);
+        await Assert.ThrowsAsync<ServiceFailedException>(() => Create(failing, options).ReadAsync(Page, 8000, CancellationToken.None));
+
+        var working = new StubHttpHandler(_ => StubHttpHandler.Json(Ok()));
+        Assert.Contains("Air sacs", (await Create(working, options).ReadAsync(Page, 8000, CancellationToken.None)).Markdown);
+    }
+
+    [Fact]
     public async Task Cancelling_while_waiting_for_a_browser_is_a_cancellation()
     {
+        var clock = new FakeTimeProvider();
         var handler = new HeldHandler(Ok());
         var options = Options(max: 1, timeout: 30);
-        var first = Create(handler, options).ReadAsync(Page, 8000, CancellationToken.None);
-        while (Volatile.Read(ref handler.Calls) == 0)
-        {
-            await Task.Delay(10);
-        }
+        var first = Create(handler, options, clock).ReadAsync(Page, 8000, CancellationToken.None);
+        await handler.Started.Task;
 
-        using var cts = new CancellationTokenSource(TimeSpan.FromMilliseconds(50));
-        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => Create(handler, options).ReadAsync(Page, 8000, cts.Token));
+        using var cts = new CancellationTokenSource();
+        var second = Create(handler, options, clock).ReadAsync(Page, 8000, cts.Token);
+        await cts.CancelAsync();
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => second);
 
         handler.Release.SetResult();
         await first;
@@ -194,12 +208,97 @@ public class ByparrReaderTests
     [Fact]
     public async Task A_page_that_takes_too_long_is_a_failure()
     {
+        var clock = new FakeTimeProvider();
         var handler = new HeldHandler(Ok());
-        var reader = new ByparrReader(new HttpClient(handler), "byparr", Options(timeout: 1), PublicDns) { AnswerGrace = TimeSpan.Zero };
+        var reader = Create(handler, Options(timeout: 1), clock);
 
-        var error = await Assert.ThrowsAsync<ServiceFailedException>(() => reader.ReadAsync(Page, 8000, CancellationToken.None));
+        var read = reader.ReadAsync(Page, 8000, CancellationToken.None);
+        await handler.Started.Task;
+        clock.Advance(TimeSpan.FromSeconds(16));
+
+        var error = await Assert.ThrowsAsync<ServiceFailedException>(() => read);
         Assert.Equal("Byparr took too long to load the page.", error.Message);
+    }
+
+    [Fact]
+    public async Task Byparr_gets_a_grace_period_after_its_own_page_limit()
+    {
+        var clock = new FakeTimeProvider();
+        var handler = new HeldHandler(Ok());
+        var reader = new ByparrReader(new HttpClient(handler), "byparr", Options(timeout: 10), PublicDns, clock) { AnswerGrace = TimeSpan.FromSeconds(5) };
+
+        var read = reader.ReadAsync(Page, 8000, CancellationToken.None);
+        await handler.Started.Task;
+
+        // At the page limit Byparr has not answered, but it still has its grace: the read is waiting, and a late answer is used.
+        clock.Advance(TimeSpan.FromSeconds(10));
+        Assert.False(read.IsCompleted);
         handler.Release.SetResult();
+        Assert.Contains("Air sacs", (await read).Markdown);
+    }
+
+    [Fact]
+    public async Task No_answer_after_the_grace_is_a_failure()
+    {
+        var clock = new FakeTimeProvider();
+        var handler = new HeldHandler(Ok());
+        var reader = new ByparrReader(new HttpClient(handler), "byparr", Options(timeout: 10), PublicDns, clock) { AnswerGrace = TimeSpan.FromSeconds(5) };
+
+        var read = reader.ReadAsync(Page, 8000, CancellationToken.None);
+        await handler.Started.Task;
+        clock.Advance(TimeSpan.FromSeconds(14));
+        Assert.False(read.IsCompleted);
+        clock.Advance(TimeSpan.FromSeconds(1));
+
+        var error = await Assert.ThrowsAsync<ServiceFailedException>(() => read);
+        Assert.Equal("Byparr took too long to load the page.", error.Message);
+    }
+
+    [Fact]
+    public async Task A_connection_that_drops_mid_body_is_a_failure_in_gannets_words()
+    {
+        var handler = new StubHttpHandler(_ => new HttpResponseMessage(HttpStatusCode.OK) { Content = new StreamContent(new DroppingStream()) });
+        var error = await Assert.ThrowsAsync<ServiceFailedException>(() => Create(handler).ReadAsync(Page, 8000, CancellationToken.None));
+        Assert.DoesNotContain("SECRET", error.Message);
+        Assert.StartsWith("Byparr could not be reached", error.Message);
+    }
+
+    private sealed class DroppingStream : Stream
+    {
+        public override bool CanRead => true;
+
+        public override bool CanSeek => false;
+
+        public override bool CanWrite => false;
+
+        public override long Length => throw new NotSupportedException();
+
+        public override long Position { get => throw new NotSupportedException(); set => throw new NotSupportedException(); }
+
+        public override void Flush()
+        {
+        }
+
+        public override int Read(byte[] buffer, int offset, int count) => throw new IOException("SECRET connection reset");
+
+        public override ValueTask<int> ReadAsync(Memory<byte> buffer, CancellationToken cancellationToken = default) => throw new IOException("SECRET connection reset");
+
+        public override long Seek(long offset, SeekOrigin origin) => throw new NotSupportedException();
+
+        public override void SetLength(long value) => throw new NotSupportedException();
+
+        public override void Write(byte[] buffer, int offset, int count) => throw new NotSupportedException();
+    }
+
+    [Theory]
+    [InlineData(0)]
+    [InlineData(-5)]
+    [InlineData(601)]
+    [InlineData(int.MaxValue)]
+    public void A_timeout_outside_the_range_is_refused(int seconds)
+    {
+        var error = Assert.Throws<ArgumentException>(() => new ByparrReader(new HttpClient(), "byparr", Options(timeout: seconds), PublicDns));
+        Assert.Contains("TimeoutSeconds", error.Message);
     }
 
     [Fact]
