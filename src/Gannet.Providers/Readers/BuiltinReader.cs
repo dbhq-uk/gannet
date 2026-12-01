@@ -2,7 +2,6 @@ using System.Net;
 using System.Text;
 using Gannet.Core.Services;
 using Gannet.Providers.Http;
-using ReverseMarkdown;
 
 namespace Gannet.Providers.Readers;
 
@@ -16,25 +15,16 @@ internal sealed partial class BuiltinReader : IPageReader
 
     private const int MaxBytes = 5_000_000;
     private const int MaxRedirects = 5;
-    internal static readonly TimeSpan DefaultParseTimeout = TimeSpan.FromSeconds(60);
+    internal static readonly TimeSpan DefaultParseTimeout = HtmlExtractor.DefaultParseTimeout;
     internal static readonly TimeSpan DefaultDownloadTimeout = TimeSpan.FromSeconds(30);
 
-    // The parser recurses, and a stack overflow cannot be caught, so the parse runs on its own thread with a stack larger than the default.
-    private const int ParseStackBytes = 16 * 1024 * 1024;
-
-    // A process-wide cap on parse workers. A parse that times out is abandoned, not stopped, so it keeps its slot until it really ends.
-    internal static readonly int GateSize = Math.Max(1, Environment.ProcessorCount / 2);
-    private static readonly SemaphoreSlim DefaultGate = new(GateSize, GateSize);
+    internal static readonly int GateSize = HtmlExtractor.GateSize;
 
     private readonly HttpClient http;
     private readonly bool allowPrivateAddresses;
     private readonly Func<string, CancellationToken, Task<IPAddress[]>> resolve;
-    private readonly TimeSpan parseTimeout;
     private readonly TimeSpan downloadTimeout;
-    private readonly bool skipPrefilter;
-    private readonly Func<Uri, AngleSharp.Html.Dom.IHtmlDocument, (bool Readable, string Title, string Content)> readArticle;
-    private readonly SemaphoreSlim gate;
-    private readonly Func<Uri, string, (string Title, string Markdown)> parse;
+    private readonly HtmlExtractor extractor;
 
     static BuiltinReader() => Encoding.RegisterProvider(CodePagesEncodingProvider.Instance);
 
@@ -58,12 +48,8 @@ internal sealed partial class BuiltinReader : IPageReader
         this.http = http;
         this.allowPrivateAddresses = allowPrivateAddresses;
         this.resolve = resolve;
-        this.parseTimeout = parseTimeout ?? DefaultParseTimeout;
         this.downloadTimeout = downloadTimeout ?? DefaultDownloadTimeout;
-        this.skipPrefilter = skipPrefilter;
-        this.readArticle = readArticle ?? ReadArticleWithSmartReader;
-        this.gate = gate ?? DefaultGate;
-        this.parse = parse ?? Extract;
+        extractor = new HtmlExtractor(DisplayName, gate, parseTimeout, skipPrefilter, readArticle, parse);
     }
 
     public string Name => "builtin";
@@ -158,7 +144,7 @@ internal sealed partial class BuiltinReader : IPageReader
 
         // A challenge page can come with a success or a 5xx status, so read those bodies. Other types are not read at all.
         var body = isText && (response.IsSuccessStatusCode || (int)response.StatusCode >= 500) ? await ReadCappedAsync(response, token) : string.Empty;
-        if (LooksLikeChallenge(body))
+        if (HtmlExtractor.LooksLikeChallenge(body))
         {
             throw new ChallengeDetectedException(DisplayName, "The site answered with a bot challenge page.");
         }
@@ -190,132 +176,12 @@ internal sealed partial class BuiltinReader : IPageReader
             return new PageContent(url, url.Host, TextCap.Cut(page.Body.Trim(), maxCharacters), Name);
         }
 
-        var (title, markdown) = await ExtractAsync(url, page.Body, ct);
+        var (title, markdown) = await extractor.ExtractAsync(url, page.Body, ct);
         return new PageContent(url, title, TextCap.Cut(markdown.Trim(), maxCharacters), Name);
-    }
-
-    private async Task<(string Title, string Markdown)> ExtractAsync(Uri url, string html, CancellationToken ct)
-    {
-        // A fast pre-filter: it refuses the obvious hostile shapes in milliseconds. It is not the guard. The exact limits are in PageParser.
-        var scan = skipPrefilter ? HtmlScan.Ok : HtmlDepth.Scan(html);
-        switch (scan)
-        {
-            case HtmlScan.TooDeep:
-                throw new ServiceFailedException(DisplayName, "the page is too deeply nested to read");
-            case HtmlScan.TooManyElements:
-                throw new ServiceFailedException(DisplayName, "the page has too many elements to read");
-        }
-
-        // Wait for a slot, for as long as a parse may take. Cancellation here is a cancellation, not a "busy".
-        if (!await gate.WaitAsync(parseTimeout, ct))
-        {
-            throw new ServiceFailedException(DisplayName, "the reader is busy; try the next reader");
-        }
-
-        // Parsing cannot be cancelled. The slot is released when the worker really ends, not when the caller gives up: on a timeout the worker
-        // thread is abandoned, not stopped, so it keeps its slot and at most GateSize threads can be busy at once.
-        var done = new TaskCompletionSource<(string Title, string Markdown)>(TaskCreationOptions.RunContinuationsAsynchronously);
-        try
-        {
-            var worker = new Thread(() => RunParse(url, html, done), ParseStackBytes) { IsBackground = true, Name = "gannet-parse" };
-            worker.Start();
-        }
-        catch
-        {
-            gate.Release();
-            throw;
-        }
-
-        try
-        {
-            return await done.Task.WaitAsync(parseTimeout, ct);
-        }
-        catch (TimeoutException)
-        {
-            throw new ServiceFailedException(DisplayName, "the page took too long to parse");
-        }
-    }
-
-    private void RunParse(Uri url, string html, TaskCompletionSource<(string Title, string Markdown)> done)
-    {
-        (string Title, string Markdown) result = default;
-        Exception? failure = null;
-        try
-        {
-            result = parse(url, html);
-        }
-        catch (Exception e) when (e is OperationCanceledException or ServiceFailedException)
-        {
-            // Our own typed refusals (too many elements, too deep) and cancellation pass through as they are.
-            failure = e;
-        }
-        catch (Exception)
-        {
-            // A parser can throw on a hostile page. Its message can quote page text, so it is never passed on.
-            failure = new ServiceFailedException(DisplayName, "the page could not be parsed");
-        }
-        finally
-        {
-            gate.Release();
-        }
-
-        if (failure is null)
-        {
-            done.SetResult(result);
-        }
-        else
-        {
-            done.SetException(failure);
-        }
-    }
-
-    private (string Title, string Markdown) Extract(Uri url, string html)
-    {
-        // Parsed once, here, with the limits applied by the parser (PageParser). SmartReader gets the parsed document and never parses hostile HTML itself.
-        var document = PageParser.Parse(html, DisplayName);
-
-        // Read the fallback text first: SmartReader rewrites the tree it is given.
-        var (text, pageTitle) = PageParser.PlainText(document);
-
-        var (readable, articleTitle, content) = readArticle(url, document);
-
-        // A second line of defence: an article far longer than the page it came from means the serialiser multiplied something (cloned elements, say). ReverseMarkdown
-        // is not run on it.
-        if (content.Length > (2L * html.Length) + 100_000)
-        {
-            throw new ServiceFailedException(DisplayName, "the page could not be parsed");
-        }
-
-        if (readable && !string.IsNullOrWhiteSpace(content))
-        {
-            var markdown = new Converter(new Config
-            {
-                GithubFlavored = true,
-                Tags = { Unknown = Config.UnknownTagsOption.Bypass },
-                Formatting = { RemoveComments = true },
-                Links = { SmartHref = true },
-            }).Convert(content);
-            return (string.IsNullOrWhiteSpace(articleTitle) ? url.Host : articleTitle.Trim(), markdown);
-        }
-
-        return (string.IsNullOrWhiteSpace(pageTitle) ? url.Host : pageTitle.Trim(), text);
-    }
-
-    private static (bool Readable, string Title, string Content) ReadArticleWithSmartReader(Uri url, AngleSharp.Html.Dom.IHtmlDocument document)
-    {
-        // Not Reader.ParseArticle(uri, string): its second argument is a User-Agent, and it downloads the address itself, past the address guard and the proxy.
-        // The Reader(uri, document) constructor works on the tree we parsed and makes no request.
-        var article = new SmartReader.Reader(url.ToString(), document).GetArticle();
-        return (article.IsReadable, article.Title ?? string.Empty, article.Content ?? string.Empty);
     }
 
     [System.Text.RegularExpressions.GeneratedRegex("^[a-z0-9.+-]{1,30}/[a-z0-9.+-]{1,60}$")]
     private static partial System.Text.RegularExpressions.Regex OrdinaryMediaType();
-
-    private static bool LooksLikeChallenge(string body) =>
-        body.Contains("<title>Just a moment...</title>", StringComparison.OrdinalIgnoreCase)
-        || body.Contains("Attention Required! | Cloudflare", StringComparison.OrdinalIgnoreCase)
-        || body.Contains("cf-browser-verification", StringComparison.OrdinalIgnoreCase);
 
     /// <summary>Reads at most <see cref="MaxBytes"/>; anything after that is left unread.</summary>
     private static async Task<string> ReadCappedAsync(HttpResponseMessage response, CancellationToken ct)
