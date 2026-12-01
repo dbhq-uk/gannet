@@ -21,6 +21,12 @@ Set `Gannet:Models:<name>:Provider` to one of these.
   the context it is running with. Tool support is not reported by these
   servers, so set `SupportsTools` to true once tool calling is on in the
   server. llama.cpp needs `--jinja` for that.
+  - Lemonade: set `Endpoint` to its API root, for example
+    `http://host:13305/api/v1`. gannet reads the context window from
+    `<Endpoint>/health` (`ctx_size` of the loaded model whose name matches
+    `Model`; the model must be loaded, so load it first). Set
+    `SupportsTools` to true for agent mode, and only with a model that
+    supports tool calling (Lemonade labels these `tool-calling`).
 - `AzureOpenAI` - Azure OpenAI. `Endpoint` required, ending
   `/openai/v1/`; `ApiKey` required.
 - `Anthropic` - the Claude API. `ApiKey` required.

@@ -6,8 +6,9 @@ using Gannet.Providers.Http;
 namespace Gannet.Providers.Models;
 
 /// <summary>
-/// The context length a vLLM or llama.cpp server is running with. vLLM answers GET {endpoint}/models with data[].max_model_len; llama.cpp answers GET {server root}/props with
-/// default_generation_settings.n_ctx (the allocated context per slot; /v1/models carries only the trained length, n_ctx_train).
+/// The context length a vLLM, llama.cpp or Lemonade server is running with. vLLM answers GET {endpoint}/models with data[].max_model_len; llama.cpp answers GET {server root}/props with
+/// default_generation_settings.n_ctx (the allocated context per slot; /v1/models carries only the trained length, n_ctx_train). Lemonade answers GET {endpoint}/health with
+/// all_models_loaded[].recipe_options.ctx_size for the entry whose model_name matches.
 /// </summary>
 internal static class OpenAiCompatibleInfo
 {
@@ -15,7 +16,7 @@ internal static class OpenAiCompatibleInfo
     private const int MaxBodyBytes = 1024 * 1024;
 
     /// <summary>
-    /// The context length the server reports for <paramref name="model"/>, or null when it answers neither shape. Only the caller's own cancellation escapes.
+    /// The context length the server reports for <paramref name="model"/>, or null when it answers none of these shapes. Only the caller's own cancellation escapes.
     /// A configured <paramref name="apiKey"/> goes as a bearer header to the endpoint it belongs to, never into a URL or a message.
     /// </summary>
     public static async Task<int?> ReadContextAsync(HttpClient http, Uri endpoint, string model, CancellationToken ct, string? apiKey = null)
@@ -33,7 +34,27 @@ internal static class OpenAiCompatibleInfo
             }
         }
 
-        return await TryAsync(http, ModelUrl.Root(endpoint, "props"), FromProps, apiKey, ct);
+        if (await TryAsync(http, ModelUrl.Root(endpoint, "props"), FromProps, apiKey, ct) is { } llama)
+        {
+            return llama;
+        }
+
+        // Lemonade serves /api/v1/health, so the endpoint's own path is the base.
+        return await TryAsync(http, ModelUrl.Under(endpoint, "health"), root => FromHealth(root, model), apiKey, ct);
+    }
+
+    // Lemonade lists each loaded model with recipe_options.ctx_size (the window it runs with) and max_context_window (the most the model supports, which can be far larger).
+    private static int? FromHealth(JsonElement root, string model)
+    {
+        foreach (var entry in root.Prop("all_models_loaded").Items())
+        {
+            if (string.Equals(entry.Str("model_name"), model, StringComparison.Ordinal))
+            {
+                return Usable(entry.Prop("recipe_options").Prop("ctx_size")) ?? Usable(entry.Prop("max_context_window"));
+            }
+        }
+
+        return null;
     }
 
     private static int? FromModels(JsonElement root, string model)
