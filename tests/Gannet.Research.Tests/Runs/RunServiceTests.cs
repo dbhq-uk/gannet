@@ -167,6 +167,20 @@ public sealed class RunServiceTests : IAsyncDisposable
     }
 
     [Fact]
+    public async Task One_owner_comparison_everywhere_so_get_and_list_agree_on_case()
+    {
+        var (service, host, _) = Start();
+        await host.StartAsync(CancellationToken.None);
+        var started = await service.StartAsync(Request(owner: "Alice"), CancellationToken.None);
+
+        var lower = new Caller("alice", IsAdmin: false);
+        Assert.NotNull(await service.GetAsync(started.Id, lower, CancellationToken.None));
+        Assert.Single(await service.ListAsync(lower, all: false, CancellationToken.None));
+        Assert.True(lower.CanSee("ALICE"));
+        await UntilAsync(service, started.Id, r => r.Status == RunStatus.Completed);
+    }
+
+    [Fact]
     public async Task Wait_returns_when_the_run_changes()
     {
         var gate = new TaskCompletionSource();

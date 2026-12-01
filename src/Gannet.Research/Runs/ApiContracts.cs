@@ -54,7 +54,7 @@ public sealed record RunDto(
     ReportDto? Report,
     string? Error,
     UsageTotals Usage,
-    RunLinks Links,
+    RunLinks? Links,
     AskedBeforeDto? AskedBefore);
 
 public sealed record RunSummaryDto(string Id, string Owner, RunStatus Status, string Question, DateTimeOffset CreatedAt, DateTimeOffset? FinishedAt);
@@ -66,9 +66,9 @@ public sealed record ServicesDto(IReadOnlyList<ModelDescriptor> Models, IReadOnl
 
 public static class RunDtos
 {
-    public static RunDto From(RunRecord run, RunProgress? progress, string baseUrl, bool uiEnabled, RunSummary? askedBefore = null)
+    public static RunDto From(RunRecord run, RunProgress? progress, string? baseUrl, bool uiEnabled, RunSummary? askedBefore = null)
     {
-        var root = baseUrl.TrimEnd('/');
+        var root = baseUrl?.TrimEnd('/');
         var request = run.Request;
         return new RunDto(
             run.Id,
@@ -84,7 +84,7 @@ public static class RunDtos
             run.ReportMarkdown is null ? null : new ReportDto(run.ReportMarkdown, run.References, run.CitationCoverage ?? 0),
             run.Error,
             run.Usage,
-            new RunLinks(
+            root is null ? null : new RunLinks(
                 $"{root}/api/runs/{run.Id}",
                 $"{root}/api/runs/{run.Id}/events",
                 run.ReportMarkdown is null ? null : $"{root}/api/runs/{run.Id}/report",

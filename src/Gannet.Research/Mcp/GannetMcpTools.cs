@@ -63,7 +63,7 @@ public sealed class GannetMcpTools(IRunService runs, RequestBuilder requests, IS
     {
         var view = await runs.WaitAsync(runId, CallerOf(context), TimeSpan.FromSeconds(Math.Clamp(waitSeconds, 0, MaxWaitSeconds)), cancellationToken)
             ?? throw new McpException($"There is no run '{runId}'.");
-        return RunDtos.From(view.Run, view.Progress, BaseUrl ?? string.Empty, BaseUrl is not null && transport.UiEnabled);
+        return RunDtos.From(view.Run, view.Progress, BaseUrl, BaseUrl is not null && transport.UiEnabled);
     }
 
     [McpServerTool(Name = "list_runs", Title = "List runs", ReadOnly = true)]

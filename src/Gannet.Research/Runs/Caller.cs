@@ -5,7 +5,8 @@ public sealed record Caller(string Owner, bool IsAdmin)
 {
     public static Caller Local { get; } = new("local", true);
 
-    public bool CanSee(string owner) => IsAdmin || string.Equals(owner, Owner, StringComparison.Ordinal);
+    /// <summary>Owners match regardless of case, as in the run store and the Admins list, so get and list agree.</summary>
+    public bool CanSee(string owner) => IsAdmin || string.Equals(owner, Owner, StringComparison.OrdinalIgnoreCase);
 }
 
 public static class CallerFactory
