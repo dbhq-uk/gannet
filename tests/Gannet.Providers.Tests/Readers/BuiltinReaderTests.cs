@@ -94,11 +94,15 @@ public class BuiltinReaderTests
         await Assert.ThrowsAsync<ChallengeDetectedException>(() => Read(Reader(handler), "https://x.example/"));
     }
 
-    [Fact]
-    public async Task A_missing_page_is_a_typed_failure_without_the_body()
+    [Theory]
+    [InlineData(HttpStatusCode.NotFound)]
+    [InlineData(HttpStatusCode.Gone)]
+    public async Task A_missing_page_is_reported_as_gone(HttpStatusCode status)
     {
-        var handler = new StubHttpHandler(_ => StubHttpHandler.Text("<html>secret-body-text</html>", status: HttpStatusCode.NotFound));
-        var error = await Assert.ThrowsAsync<ServiceFailedException>(() => Read(Reader(handler)));
+        var handler = new StubHttpHandler(_ => StubHttpHandler.Text("<html><body>secret-body-text</body></html>", status: status));
+        var error = await Assert.ThrowsAsync<PageGoneException>(() => Read(Reader(handler)));
+        Assert.Equal("gone", error.ErrorKind);
+        Assert.Equal($"The page is gone ({(int)status}).", error.Message);
         Assert.DoesNotContain("secret-body-text", error.Message, StringComparison.Ordinal);
     }
 

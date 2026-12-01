@@ -168,10 +168,10 @@ public class RemoteReadersTests
     }
 
     [Fact]
-    public async Task Firecrawl_page_status_of_an_error_is_a_failure()
+    public async Task Firecrawl_page_status_of_a_missing_page_is_gone()
     {
         var handler = new StubHttpHandler(_ => StubHttpHandler.Json("""{ "success": true, "data": { "markdown": "Not found page text", "metadata": { "title": "404", "statusCode": 404 } } }"""));
-        var error = await Assert.ThrowsAsync<ServiceFailedException>(() => Read(Create("firecrawl", handler)));
+        var error = await Assert.ThrowsAsync<PageGoneException>(() => Read(Create("firecrawl", handler)));
 
         Assert.Contains("404", error.Message, StringComparison.Ordinal);
         Assert.DoesNotContain("Not found page text", error.Message, StringComparison.Ordinal);
@@ -300,8 +300,43 @@ public class RemoteReadersTests
         Assert.DoesNotContain(value, error.Message, StringComparison.Ordinal);
     }
 
+    [Theory]
+    [InlineData("404")]
+    [InlineData("410")]
+    public async Task Bright_Data_reports_a_missing_page_as_gone(string status)
+    {
+        var handler = new StubHttpHandler(_ =>
+        {
+            var response = StubHttpHandler.Text("# Not found", "text/plain");
+            response.Headers.Add("x-brd-status-code", status);
+            return response;
+        });
+        var error = await Assert.ThrowsAsync<PageGoneException>(() => Read(Create("brightdata", handler)));
+        Assert.Equal($"The page is gone ({status}).", error.Message);
+    }
+
     [Fact]
-    public async Task Bright_data_target_error_status_is_a_failure()
+    public async Task Bright_Data_other_target_errors_stay_failures()
+    {
+        var handler = new StubHttpHandler(_ =>
+        {
+            var response = StubHttpHandler.Text("# Oops", "text/plain");
+            response.Headers.Add("x-brd-status-code", "500");
+            return response;
+        });
+        await Assert.ThrowsAsync<ServiceFailedException>(() => Read(Create("brightdata", handler)));
+    }
+
+    [Fact]
+    public async Task Firecrawl_reports_a_status_410_as_gone()
+    {
+        var handler = new StubHttpHandler(_ => StubHttpHandler.Json("""{ "success": true, "data": { "markdown": "Not found", "metadata": { "title": "410", "statusCode": 410 } } }"""));
+        var error = await Assert.ThrowsAsync<PageGoneException>(() => Read(Create("firecrawl", handler)));
+        Assert.Equal("The page is gone (410).", error.Message);
+    }
+
+    [Fact]
+    public async Task Bright_data_target_missing_page_is_gone()
     {
         var handler = new StubHttpHandler(_ =>
         {
@@ -309,7 +344,7 @@ public class RemoteReadersTests
             response.Headers.Add("x-brd-status-code", "404");
             return response;
         });
-        var error = await Assert.ThrowsAsync<ServiceFailedException>(() => Read(Create("brightdata", handler)));
+        var error = await Assert.ThrowsAsync<PageGoneException>(() => Read(Create("brightdata", handler)));
 
         Assert.Contains("404", error.Message, StringComparison.Ordinal);
         Assert.DoesNotContain("secret", error.Message, StringComparison.Ordinal);

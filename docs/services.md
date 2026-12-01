@@ -92,6 +92,9 @@ A reader turns a page address into text. List the ones you want, in order,
 in `Gannet:Defaults:Readers`. `builtin` is always there and needs no
 configuration.
 
+A 404 or 410 from a reader ends the chain: the page is gone, so no browser or
+paid reader is tried for it.
+
 - `builtin` - fetches the page from this machine; no third party sees the
   address. It refuses private addresses unless
   `Gannet:Readers:AllowPrivateAddresses` is true.

@@ -163,6 +163,11 @@ internal sealed partial class BuiltinReader : IPageReader
             throw new ChallengeDetectedException(DisplayName, "The site answered with a bot challenge page.");
         }
 
+        if (response.StatusCode is HttpStatusCode.NotFound or HttpStatusCode.Gone)
+        {
+            throw new PageGoneException(DisplayName, $"The page is gone ({(int)response.StatusCode}).");
+        }
+
         await HttpErrors.EnsureSuccessAsync(response, DisplayName, website: true, token);
 
         if (!isText)

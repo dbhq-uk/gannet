@@ -45,6 +45,11 @@ internal sealed class FirecrawlScrapeReader(HttpClient http, string name, Servic
         // metadata.statusCode is the page's own status. A page that answered with an error is not an article, whatever text it carries.
         if (metadata.Prop("statusCode") is { ValueKind: JsonValueKind.Number } status && status.TryGetInt32(out var code) && code >= 400)
         {
+            if (code is 404 or 410)
+            {
+                throw new PageGoneException(DisplayName, $"The page is gone ({code}).");
+            }
+
             throw new ServiceFailedException(DisplayName, $"The page answered {code} to {DisplayName}.");
         }
 

@@ -181,7 +181,7 @@
     {
         "read" => s.Characters is { } c ? $"{s.Reader} · {c:N0} ch" : s.Reader ?? "read",
         "reading" => "reading",
-        "failed" => "could not be read",
+        "failed" => s.Gone ? "page gone" : "could not be read",
         _ => active ? "not read yet" : "not read",
     };
 }

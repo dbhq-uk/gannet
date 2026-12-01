@@ -220,6 +220,24 @@ public class RunPageTests : UiTestContext
         page.WaitForAssertion(() => Assert.Equal(word, page.Find(".src .read-state").TextContent.Trim()));
     }
 
+    [Theory]
+    [InlineData("gone", "page gone")]
+    [InlineData("challenge", "could not be read")]
+    public void A_source_that_failed_to_read_says_page_gone_only_when_the_page_is_missing(string error, string word)
+    {
+        Runs.Runs[Id] = FakeRunService.Record(Id, RunStatus.Completed);
+        Runs.Events[Id] =
+        [
+            new SearchStarted(0, "q", null),
+            new SearchResults(0, "q", [Ref(1)]),
+            new PageReadStarted(new SourceId(1), new Uri("https://t1.example/")),
+            new PageReadFailed(new SourceId(1), "builtin", error, "m"),
+        ];
+        var page = RenderRun();
+
+        page.WaitForAssertion(() => Assert.Equal(word, page.Find(".src .read-state").TextContent.Trim()));
+    }
+
     [Fact]
     public void Repeated_failed_searches_are_one_row_with_a_count_and_the_reason()
     {
