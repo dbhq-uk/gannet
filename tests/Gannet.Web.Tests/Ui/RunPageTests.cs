@@ -195,6 +195,33 @@ public class RunPageTests : UiTestContext
     }
 
     [Fact]
+    public void Until_the_saved_events_are_read_the_page_says_it_is_loading_and_shows_no_zeroes()
+    {
+        Finished();
+        var gate = Runs.EventsGate = new TaskCompletionSource();
+        var page = RenderRun();
+
+        Assert.Contains("Loading the run", page.Markup, StringComparison.Ordinal);
+        Assert.DoesNotContain("No searches were run", page.Markup, StringComparison.Ordinal);
+        Assert.DoesNotContain("searches <b>0</b>", page.Markup, StringComparison.Ordinal);
+
+        gate.SetResult();
+        page.WaitForAssertion(() => Assert.DoesNotContain("Loading the run", page.Markup, StringComparison.Ordinal), Patient);
+    }
+
+    [Fact]
+    public void A_live_run_is_seeded_from_the_events_saved_so_far_before_any_watch_pushes_one()
+    {
+        Runs.Runs[Id] = FakeRunService.Record(Id, RunStatus.Running);
+        Runs.Events[Id] = [new SearchStarted(0, "seeded query", null)];
+        Runs.Feeds[Id] = new LiveFeed();
+        var page = RenderRun();
+
+        page.WaitForAssertion(() => Assert.Contains("seeded query", page.Markup, StringComparison.Ordinal), Patient);
+        Assert.DoesNotContain("Loading the run", page.Markup, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public async Task A_live_run_shows_the_live_text_and_a_finished_one_only_the_saved_copy()
     {
         var feed = Runs.Feeds[Id] = new LiveFeed();
