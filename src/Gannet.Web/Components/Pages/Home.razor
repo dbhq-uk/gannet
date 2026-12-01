@@ -22,7 +22,7 @@
 
         <EditForm Model="form" OnSubmit="StartAsync" FormName="new-research" class="composer">
             <label class="q" for="question">Your question <span>3 to 2,000 characters</span></label>
-            <InputTextArea id="question" @bind-Value="form.Question" @bind-Value:after="CheckPreviousAsync" rows="3" maxlength="2000" spellcheck="true" />
+            <InputTextArea id="question" @bind-Value="form.Question" @bind-Value:after="CheckPreviousAsync" rows="3" placeholder="For example: how do gannets avoid injury when they dive?" maxlength="2000" spellcheck="true" />
 
             @if (previous is not null)
             {
