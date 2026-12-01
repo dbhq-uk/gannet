@@ -17,7 +17,7 @@ Compose project `gannet` has three services:
   reader could not.
 - `searxng`: the search service.
 
-There are three networks, and the split is the point:
+There are four networks, and the split is the point:
 
 - `default`: gannet only. It carries the published port.
 - `back-byparr` (gannet and Byparr) and `back-searxng` (gannet and SearXNG):
