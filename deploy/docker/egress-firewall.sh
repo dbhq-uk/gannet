@@ -10,7 +10,7 @@ set -euo pipefail
 
 BRIDGE=gannet-egress
 CHAIN=GANNET-EGRESS
-BLOCKED="10.0.0.0/8 172.16.0.0/12 192.168.0.0/16 100.64.0.0/10 169.254.0.0/16 127.0.0.0/8 0.0.0.0/8 224.0.0.0/4 240.0.0.0/4"
+BLOCKED="10.0.0.0/8 172.16.0.0/12 192.168.0.0/16 100.64.0.0/10 169.254.0.0/16 127.0.0.0/8 0.0.0.0/8 192.0.0.0/24 198.18.0.0/15 224.0.0.0/4 240.0.0.0/4"
 UNIT=/etc/systemd/system/gannet-egress-firewall.service
 SELF=/usr/local/sbin/gannet-egress-firewall
 

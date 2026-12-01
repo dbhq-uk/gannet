@@ -3,8 +3,9 @@
 #
 # Byparr and SearXNG fetch pages and search results, so a planted page can try to steer them. They sit on
 # the "egress" network, whose traffic to private, tailnet, link-local and host addresses is refused by
-# egress-firewall.sh. Only gannet can call them, each over its own internal network, so Byparr cannot reach
-# SearXNG.
+# egress-firewall.sh. Only gannet can call them, each over its own internal network. Byparr and SearXNG
+# share "egress", so two things stop Byparr calling SearXNG: the firewall refuses the egress subnet, and
+# the network turns off container-to-container traffic (enable_icc false).
 name: gannet
 
 services:
@@ -85,6 +86,7 @@ networks:
     enable_ipv6: false
     driver_opts:
       com.docker.network.bridge.name: gannet-egress
+      com.docker.network.bridge.enable_icc: "false"
     ipam:
       config:
         - subnet: 172.31.250.0/24

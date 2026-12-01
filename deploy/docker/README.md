@@ -17,13 +17,17 @@ Compose project `gannet` has three services:
   reader could not.
 - `searxng`: the search service.
 
-There are four networks, and the split is the point:
+There are four networks:
 
 - `default`: gannet only. It carries the published port.
 - `back-byparr` (gannet and Byparr) and `back-searxng` (gannet and SearXNG):
   two `internal` networks, so nothing on them reaches the internet. Only
-  gannet can call Byparr and SearXNG, and Byparr cannot reach SearXNG.
+  gannet can call Byparr and SearXNG.
 - `egress`: Byparr and SearXNG. This is their way out to the internet.
+  Both sit on it, so two things stop Byparr calling SearXNG: the firewall
+  script refuses the egress subnet, and the network has
+  `com.docker.network.bridge.enable_icc: "false"`, which stops containers on
+  it talking to each other.
 
 Byparr and SearXNG fetch pages and search results, and a planted page can try
 to steer them into calling something on your network. The firewall script
@@ -96,18 +100,22 @@ deploy/docker/deploy.sh <ssh-host>
 ```
 
 `deploy.sh` ships the committed HEAD (not the working tree), unpacks it under
-`releases/<commit>`, points `current` at it, runs `docker compose up -d
---build` and keeps the three newest releases.
+`releases/<commit>`, runs `docker compose up -d --build` there, points
+`current` at it once every service is healthy and keeps the three newest
+releases.
 
 ## Check the firewall
 
-The first request must succeed and the other two must be refused:
+The first request must succeed and the other three must fail:
 
 ```bash
 docker run --rm --network gannet_egress --dns 1.1.1.1 curlimages/curl:8.23.0 -sS -m 5 -o /dev/null -w '%{http_code}\n' https://example.com/       # 200
 docker run --rm --network gannet_egress curlimages/curl:8.23.0 -sS -m 5 http://192.168.1.1/                                                     # refused
 docker run --rm --network gannet_egress curlimages/curl:8.23.0 -sS -m 5 http://172.31.250.1:22/                                                 # refused (the host)
+docker exec gannet-byparr-1 /app/.venv/bin/python -c "import urllib.request; urllib.request.urlopen('http://searxng:8080/', timeout=5)"   # fails
 ```
 
 The network exists once Compose has started the project. Replace
-`192.168.1.1` with an address on your own network.
+`192.168.1.1` with an address on your own network. The fourth check is Byparr
+calling SearXNG, which `enable_icc: "false"` and the firewall both stop; it
+must end in an error, not a page.
