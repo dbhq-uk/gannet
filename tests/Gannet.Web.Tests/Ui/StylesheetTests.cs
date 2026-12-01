@@ -54,6 +54,16 @@ public partial class StylesheetTests
     }
 
     [Fact]
+    public void Every_font_size_and_spacing_value_is_a_token_so_no_literal_px_follows_the_token_block()
+    {
+        // Allowed outside :root: 1px borders, outline widths and media-query breakpoints. None of them sit in these properties.
+        var css = Css();
+        var rest = css[(css.IndexOf("--tblr-body-bg", StringComparison.Ordinal))..];
+        var literal = SizeOrSpacing().Matches(rest).Where(m => LiteralPx().IsMatch(m.Groups[2].Value)).Select(m => m.Value.Trim()).ToList();
+        Assert.True(literal.Count == 0, "literal px outside the tokens: " + string.Join(" | ", literal.Take(10)));
+    }
+
+    [Fact]
     public void A_live_region_is_never_taken_out_of_the_accessibility_tree()
     {
         // A role=status element with display: none is not in the tree, so text that arrives in it may not be announced.
@@ -79,6 +89,12 @@ public partial class StylesheetTests
 
     [GeneratedRegex(@"\.check-result[^{]*\{[^}]*display:\s*none")]
     private static partial Regex CheckResultHidden();
+
+    [GeneratedRegex(@"(?<![\w-])((?:padding|margin|gap|row-gap|column-gap)(?:-[a-z]+)?|font-size)\s*:\s*([^;}]*)")]
+    private static partial Regex SizeOrSpacing();
+
+    [GeneratedRegex(@"(?<![\w.-])-?\d+(?:\.\d+)?px")]
+    private static partial Regex LiteralPx();
 
     [GeneratedRegex(@"#[0-9a-fA-F]{3,8}\b|\brgba?\(|\bhsla?\(")]
     private static partial Regex RawColour();
