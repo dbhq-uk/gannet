@@ -46,7 +46,7 @@ public sealed class RunServiceTests : IAsyncDisposable
         return (service, host, h);
     }
 
-    private static ResearchRequest Request(string owner = "dan@dbhq.uk", string question = "How do gannets dive?", int rounds = 0) =>
+    private static ResearchRequest Request(string owner = "owner@example.com", string question = "How do gannets dive?", int rounds = 0) =>
         new() { Question = question, Owner = owner, MainModel = "scripted", Search = "fake", Readers = ["builtin"], Budget = new ResearchBudget { MaxSearches = 3, ResultsPerSearch = 2, MaxPages = 6, MaxRounds = rounds, MaxSections = 4 } };
 
     /// <summary>A blob store that can be told the process has died: while frozen, writes and deletes are silently lost.</summary>
@@ -248,7 +248,7 @@ public sealed class RunServiceTests : IAsyncDisposable
     {
         var (service, host, _) = Start();
         await host.StartAsync(CancellationToken.None);
-        var started = await service.StartAsync(Request(owner: "dan@dbhq.uk"), CancellationToken.None);
+        var started = await service.StartAsync(Request(owner: "owner@example.com"), CancellationToken.None);
 
         var stranger = new Caller("someone@example.com", IsAdmin: false);
         Assert.Null(await service.GetAsync(started.Id, stranger, CancellationToken.None));
@@ -268,12 +268,12 @@ public sealed class RunServiceTests : IAsyncDisposable
         var gate = new TaskCompletionSource();
         var (service, host, h) = Start(extractGate: gate);
         await host.StartAsync(CancellationToken.None);
-        var started = await service.StartAsync(Request(owner: "dan@dbhq.uk"), CancellationToken.None);
+        var started = await service.StartAsync(Request(owner: "owner@example.com"), CancellationToken.None);
         await h.World.ExtractStarted.Task.WaitAsync(Limit);
         await SettledAtExtractAsync(service, started.Id);
 
         // The run is held in the extract step, so it is live: the owner reads the live snapshot, which has no end yet.
-        var owner = new Caller("dan@dbhq.uk", IsAdmin: false);
+        var owner = new Caller("owner@example.com", IsAdmin: false);
         var snapshot = await service.EventsAsync(started.Id, owner, CancellationToken.None);
         Assert.NotEmpty(snapshot);
         Assert.DoesNotContain(snapshot, e => e is RunFinished);

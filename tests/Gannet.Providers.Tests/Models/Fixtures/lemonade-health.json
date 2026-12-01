@@ -1,0 +1,36 @@
+{
+  "model_loaded": "Qwen3.8-Flash-Next-Gufo",
+  "status": "ok",
+  "version": "2026.48.3",
+  "all_models_loaded": [
+    {
+      "model_name": "embed-gemma-300m-FLM",
+      "type": "embedding",
+      "recipe": "flm",
+      "recipe_options": {
+        "ctx_size": 32768,
+        "flm_args": ""
+      }
+    },
+    {
+      "model_name": "Qwen3.8-Flash-Next-Gufo",
+      "type": "llm",
+      "max_context_window": 262144,
+      "recipe": "gufo",
+      "recipe_options": {
+        "ctx_size": 262144,
+        "gufo_args": "-j 2"
+      }
+    },
+    {
+      "model_name": "translategemma-4b-FLM",
+      "type": "llm",
+      "max_context_window": 131072,
+      "recipe": "flm",
+      "recipe_options": {
+        "ctx_size": 24539,
+        "flm_args": ""
+      }
+    }
+  ]
+}

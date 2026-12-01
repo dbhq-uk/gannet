@@ -55,6 +55,11 @@ internal sealed class BrightDataUnlockerReader : RemoteReaderBase
                 && int.TryParse(values.FirstOrDefault(), NumberStyles.None, CultureInfo.InvariantCulture, out var status)
                 && status >= 400)
             {
+                if (status is 404 or 410)
+                {
+                    throw new PageGoneException(DisplayName, $"The page is gone ({status}).");
+                }
+
                 throw new ServiceFailedException(DisplayName, $"The page answered {status} to {DisplayName}.");
             }
 

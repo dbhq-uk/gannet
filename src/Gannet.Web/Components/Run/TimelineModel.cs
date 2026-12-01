@@ -36,6 +36,9 @@ public sealed class TimelineModel
         public IReadOnlyList<string> Rules { get; set; } = [];
         public List<string> Findings { get; } = [];
         public List<string> ReaderFailures { get; } = [];
+
+        /// <summary>The site said the page does not exist (a reader failed with kind "gone"). No other reader was tried.</summary>
+        public bool Gone { get; set; }
     }
 
     public sealed class SectionView(int index, string title)
@@ -146,6 +149,7 @@ public sealed class TimelineModel
                 if (failing.State != "read")
                 {
                     failing.State = "failed";
+                    failing.Gone = f.Error == "gone";
                 }
 
                 break;

@@ -45,13 +45,14 @@ public sealed record SearchStarted(int Round, string Query, string? Reason) : Ru
 
 public sealed record SearchResults(int Round, string Query, IReadOnlyList<SourceRef> Sources) : RunEvent;
 
-/// <summary>Error is one of: rate-limited, challenge, auth-required, quota-exhausted, failed.</summary>
+/// <summary>Error is one of: rate-limited, challenge, auth-required, quota-exhausted, gone, failed.</summary>
 public sealed record SearchFailed(int Round, string Query, string Service, string Error, string Message) : RunEvent;
 
 public sealed record PageReadStarted(SourceId Source, Uri Url) : RunEvent;
 
 public sealed record PageRead(SourceId Source, string Reader, int Characters) : RunEvent;
 
+/// <summary>Error is one of: rate-limited, challenge, auth-required, quota-exhausted, gone, failed.</summary>
 public sealed record PageReadFailed(SourceId Source, string Reader, string Error, string Message) : RunEvent;
 
 public sealed record SourceScored(SourceId Source, int Score, CredibilityLevel Level, bool Included, IReadOnlyList<string> Rules) : RunEvent;

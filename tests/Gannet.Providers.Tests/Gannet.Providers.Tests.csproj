@@ -11,6 +11,9 @@
     <Using Include="Xunit" />
   </ItemGroup>
   <ItemGroup>
+    <None Include="Models/Fixtures/*.json" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+  <ItemGroup>
     <ProjectReference Include="../Gannet.TestSupport/Gannet.TestSupport.csproj" />
     <ProjectReference Include="../../src/Gannet.Providers/Gannet.Providers.csproj" />
   </ItemGroup>

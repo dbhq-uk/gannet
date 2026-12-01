@@ -485,3 +485,9 @@ $RECYCLE.BIN/
 docs/design/mockups/vendor/
 docs/design/mockups/shots/
 docs/design/mockups/v1/
+
+# Docker deployment: per-host settings and secrets, and runtime data
+deploy/docker/.env
+deploy/docker/secret.env
+deploy/docker/searxng.env
+deploy/docker/data/

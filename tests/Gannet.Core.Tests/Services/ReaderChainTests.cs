@@ -66,6 +66,41 @@ public class ReaderChainTests
         await Assert.ThrowsAnyAsync<OperationCanceledException>(() => new ReaderChain([reader, Works]).ReadAsync(Url, 8000, cts.Token));
     }
 
+    [Fact]
+    public async Task A_missing_page_ends_the_chain_without_trying_later_readers()
+    {
+        var gone = new ThrowingReader("builtin", new PageGoneException("Built-in reader", "The page is gone (404)."));
+        var later = new FakePageReader("byparr", _ => throw new InvalidOperationException("must not be called"));
+
+        var outcome = await new ReaderChain([gone, later, Works]).ReadAsync(Url, 8000, CancellationToken.None);
+
+        Assert.Null(outcome.Page);
+        var failure = Assert.Single(outcome.Failures);
+        Assert.Equal(("builtin", "gone", "The page is gone (404)."), (failure.Reader, failure.Error, failure.Message));
+    }
+
+    [Fact]
+    public async Task A_missing_page_inside_an_http_exception_also_ends_the_chain()
+    {
+        var wrapped = new HttpRequestException("wrapper", new PageGoneException("Svc", "The page is gone (410)."));
+        var outcome = await new ReaderChain([new ThrowingReader("first", wrapped), Works]).ReadAsync(Url, 8000, CancellationToken.None);
+
+        Assert.Null(outcome.Page);
+        Assert.Equal([("first", "gone")], outcome.Failures.Select(f => (f.Reader, f.Error)));
+    }
+
+    [Fact]
+    public async Task A_missing_page_after_a_challenge_keeps_both_failures()
+    {
+        var blocked = new ThrowingReader("builtin", new ChallengeDetectedException("Built-in reader", "The site answered with a bot challenge page."));
+        var gone = new ThrowingReader("byparr", new PageGoneException("Byparr", "The page is gone (404)."));
+
+        var outcome = await new ReaderChain([blocked, gone, Works]).ReadAsync(Url, 8000, CancellationToken.None);
+
+        Assert.Null(outcome.Page);
+        Assert.Equal([("builtin", "challenge"), ("byparr", "gone")], outcome.Failures.Select(f => (f.Reader, f.Error)));
+    }
+
     [Theory]
     [InlineData("failed")]
     [InlineData("auth-required")]

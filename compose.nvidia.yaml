@@ -1,0 +1,12 @@
+# Gives the ollama service the NVIDIA GPU (DGX Spark and other NVIDIA machines with
+# the NVIDIA Container Toolkit). Use it on top of compose.yaml:
+#   docker compose -f compose.yaml -f compose.nvidia.yaml --profile ollama up -d
+services:
+  ollama:
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: all
+              capabilities: [gpu]

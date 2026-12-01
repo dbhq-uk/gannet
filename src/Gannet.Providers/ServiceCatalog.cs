@@ -13,6 +13,7 @@ internal static class HttpClientNames
 {
     public const string Reader = "gannet-reader";
     public const string Service = "gannet-service";
+    public const string Byparr = "gannet-byparr";
     public const string Ollama = "gannet-ollama";
     public const string Anthropic = "gannet-anthropic";
     public const string ModelServer = "gannet-model-server";
@@ -44,6 +45,7 @@ internal sealed class ServiceCatalog : IServiceCatalog
         ["brightdata-unlocker"] = (h, n, o) => new BrightDataUnlockerReader(h, n, o),
         ["parallel-extract"] = (h, n, o) => new ParallelExtractReader(h, n, o),
         ["exa-contents"] = (h, n, o) => new ExaContentsReader(h, n, o),
+        ["byparr"] = (h, n, o) => new ByparrReader(h, n, o),
     };
 
     private readonly IHttpClientFactory http;
@@ -103,7 +105,8 @@ internal sealed class ServiceCatalog : IServiceCatalog
             throw new UnknownServiceException("reader", name, ["builtin", .. readers.Keys]);
         }
 
-        return ReaderTypes[entry.Type](http.CreateClient(HttpClientNames.Service), name, entry.Options);
+        var client = string.Equals(entry.Type, "byparr", StringComparison.OrdinalIgnoreCase) ? HttpClientNames.Byparr : HttpClientNames.Service;
+        return ReaderTypes[entry.Type](http.CreateClient(client), name, entry.Options);
     }
 
     public async Task<ServiceCheckResult> CheckAsync(string kind, string name, CancellationToken ct)

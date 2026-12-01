@@ -147,4 +147,54 @@ public class OpenAiCompatibleInfoTests
 
         Assert.Null(await OpenAiCompatibleInfo.ReadContextAsync(handler.Client(), new Uri("http://localhost:8000/v1"), "m", CancellationToken.None, ProbeKey));
     }
+
+    private static string Fixture(string name) => File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "Models", "Fixtures", name));
+
+    private static StubHttpHandler Lemonade() => Server(path => path switch
+    {
+        "/api/v1/models" => StubHttpHandler.Json(Fixture("lemonade-models.json")),
+        "/api/v1/health" => StubHttpHandler.Json(Fixture("lemonade-health.json")),
+        _ => null,
+    });
+
+    [Theory]
+    [InlineData("Qwen3.8-Flash-Next-Gufo", 262144)]
+    [InlineData("translategemma-4b-FLM", 24539)]
+    public async Task A_lemonade_answer_gives_the_running_ctx_size_from_health_not_the_models_maximum(string model, int expected)
+    {
+        var handler = Lemonade();
+
+        var context = await OpenAiCompatibleInfo.ReadContextAsync(handler.Client(), new Uri("http://100.64.0.1:13305/api/v1"), model, CancellationToken.None, ProbeKey);
+
+        Assert.Equal(expected, context);
+        var health = Assert.Single(handler.Requests, r => r.Uri.AbsolutePath == "/api/v1/health");
+        Assert.Equal($"Bearer {ProbeKey}", health.Headers["Authorization"]);
+        Assert.All(handler.Requests, r => Assert.Equal("100.64.0.1", r.Uri.Host));
+    }
+
+    [Fact]
+    public async Task A_lemonade_model_that_is_not_loaded_gives_null()
+    {
+        Assert.Null(await OpenAiCompatibleInfo.ReadContextAsync(Lemonade().Client(), new Uri("http://h:13305/api/v1"), "EuroLLM-22B-Instruct-2512", CancellationToken.None));
+    }
+
+    [Fact]
+    public async Task Lemonade_without_a_ctx_size_gives_no_answer_even_with_a_max_context_window()
+    {
+        var handler = Server(path => path.EndsWith("/health", StringComparison.Ordinal)
+            ? StubHttpHandler.Json("""{ "all_models_loaded": [ { "model_name": "m", "max_context_window": 4096 } ] }""")
+            : null);
+
+        Assert.Null(await OpenAiCompatibleInfo.ReadContextAsync(handler.Client(), new Uri("http://h:13305/api/v1"), "m", CancellationToken.None));
+    }
+
+    [Fact]
+    public async Task A_vllm_answer_is_used_before_health_is_asked()
+    {
+        var handler = Server(path => path.EndsWith("/models", StringComparison.Ordinal) ? StubHttpHandler.Json(Vllm) : null);
+
+        await OpenAiCompatibleInfo.ReadContextAsync(handler.Client(), new Uri("http://h:8000/v1"), "qwen3-32b", CancellationToken.None);
+
+        Assert.DoesNotContain(handler.Requests, r => r.Uri.AbsolutePath.EndsWith("/health", StringComparison.Ordinal));
+    }
 }

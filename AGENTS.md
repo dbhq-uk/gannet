@@ -10,6 +10,12 @@ Guidance for AI agents (and people) working in this repository.
 
 **Inspired by, never a rewrite.** Gannet was inspired by [deep-research-agent](https://github.com/tarun7r/deep-research-agent) (MIT). Never describe it as a rewrite or a port of that project, or as "X for .NET" - not in code, comments, docs, commits or the site (Dan, 22 Oct 2026). The README says "inspired by", and `LICENSE` keeps that project's notice because the default trusted-domain list in `credibility-rules.json` is adapted from it; the notice must stay while that list does.
 
+## Documentation
+
+The docs are in `docs/`, laid out as Diataxis; start at `docs/README.md`.
+`docs/configuration.md` must list every setting the code reads: `DocsTests`
+fails when it does not.
+
 ## Layout
 
 ```

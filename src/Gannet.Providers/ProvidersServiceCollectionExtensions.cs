@@ -51,6 +51,9 @@ public static class ProvidersServiceCollectionExtensions
                 b.AddTimeout(TimeSpan.FromSeconds(40));
             });
 
+        // Byparr gets no retry (a retry starts a second browser for the same page) and no client timeout: the reader sets its own deadline from TimeoutSeconds.
+        services.AddHttpClient(HttpClientNames.Byparr, c => c.Timeout = Timeout.InfiniteTimeSpan);
+
         // The built-in reader talks to arbitrary websites, optionally through the configured proxy.
         services.AddHttpClient(HttpClientNames.Reader)
             .ConfigurePrimaryHttpMessageHandler(sp =>

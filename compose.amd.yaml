@@ -1,0 +1,14 @@
+# Runs ollama on an AMD GPU with ROCm (Radeon, and Strix Halo through its integrated
+# GPU). Use it on top of compose.yaml:
+#   docker compose -f compose.yaml -f compose.amd.yaml --profile ollama up -d
+# Ollama 0.18 and later reports native support for Strix Halo (gfx1151); not checked here,
+# so confirm with `docker compose exec ollama ollama ps` that the model is on the GPU.
+# Keep the tag in step with the ollama image in compose.yaml.
+services:
+  ollama:
+    image: docker.io/ollama/ollama:0.40.19-rocm
+    devices:
+      - /dev/kfd
+      - /dev/dri
+    group_add:
+      - video

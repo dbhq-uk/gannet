@@ -69,7 +69,7 @@ public sealed class PublicUrlTests : IDisposable
     [Theory]
     [InlineData("https://gannet.example.com", true)]
     [InlineData("HTTPS://gannet.example.com/", true)]
-    [InlineData("http://100.119.115.1:8080", false)]
+    [InlineData("http://100.64.0.1:8080", false)]
     [InlineData(null, false)]
     public async Task The_cookie_is_secure_when_the_public_address_is_https_even_though_the_request_is_http(string? publicUrl, bool secure)
     {
@@ -103,7 +103,7 @@ public sealed class PublicUrlTests : IDisposable
     [Fact]
     public async Task The_oidc_redirect_uri_follows_the_request_when_the_public_address_is_plain_http()
     {
-        var challenge = await Oidc("http://100.119.115.1:8080").CreateClient(NoRedirects).GetAsync("/");
+        var challenge = await Oidc("http://100.64.0.1:8080").CreateClient(NoRedirects).GetAsync("/");
         Assert.Equal("http://localhost/signin-oidc", RedirectUri(challenge));
     }
 

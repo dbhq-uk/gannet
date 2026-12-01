@@ -35,3 +35,24 @@ updates:
     commit-message:
       prefix: chore
       include: scope
+  - package-ecosystem: docker-compose
+    directory: "/"
+    schedule:
+      interval: weekly
+    commit-message:
+      prefix: chore
+      include: scope
+  - package-ecosystem: docker
+    directory: "/deploy/docker/byparr"
+    schedule:
+      interval: weekly
+    commit-message:
+      prefix: chore
+      include: scope
+  - package-ecosystem: docker-compose
+    directory: "/deploy/docker"
+    schedule:
+      interval: weekly
+    commit-message:
+      prefix: chore
+      include: scope

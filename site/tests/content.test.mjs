@@ -870,7 +870,7 @@ test("a new reader on the live host gets GA4, configured for analytics only", ()
 
 test("GA4 loads nothing off the live host, for a likely bot, or for a stale desktop browser", () => {
   // gannet-site.pages.dev serves the same bytes and is not the site.
-  for (const hostname of ["gannet-site.pages.dev", "gannet.pages.dev", "localhost", "100.115.72.85"]) {
+  for (const hostname of ["gannet-site.pages.dev", "gannet.pages.dev", "localhost", "100.64.0.1"]) {
     assert.equal(tagLoaded(runAnalytics({ hostname })), false, `the tag loaded on ${hostname}`);
   }
   assert.equal(tagLoaded(runAnalytics({ webdriver: true })), false, "the tag loaded under navigator.webdriver");

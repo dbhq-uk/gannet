@@ -5,7 +5,7 @@ public abstract class ServiceException(string service, string message) : Excepti
 {
     public string Service { get; } = service;
 
-    /// <summary>One of: rate-limited, challenge, auth-required, quota-exhausted, failed.</summary>
+    /// <summary>One of: rate-limited, challenge, auth-required, quota-exhausted, failed, gone.</summary>
     public abstract string ErrorKind { get; }
 }
 
@@ -34,6 +34,15 @@ public sealed class QuotaExhaustedException(string service, string message) : Se
 public sealed class ServiceFailedException(string service, string message) : ServiceException(service, message)
 {
     public override string ErrorKind => "failed";
+}
+
+/// <summary>
+/// The site says the page does not exist (404 or 410). The reader chain stops here: no other reader can bring the page back, a browser reader would
+/// return the "not found" page as if it were the page, and a paid reader would charge for it (spec s.5, 30 Nov 2026).
+/// </summary>
+public sealed class PageGoneException(string service, string message) : ServiceException(service, message)
+{
+    public override string ErrorKind => "gone";
 }
 
 public sealed class UnknownServiceException(string kind, string name, IEnumerable<string> known)

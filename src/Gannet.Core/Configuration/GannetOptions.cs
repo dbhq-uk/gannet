@@ -127,6 +127,12 @@ public sealed class ServiceOptions
     public bool Keyless { get; set; }
 
     public string? Country { get; set; }
+
+    /// <summary>Byparr: how long one page may take, in seconds. Default 60.</summary>
+    public int? TimeoutSeconds { get; set; }
+
+    /// <summary>Byparr: how many pages it loads at once, for the whole process. Default 2: each one is a browser.</summary>
+    public int? MaxConcurrent { get; set; }
 }
 
 public sealed class ModelOptions

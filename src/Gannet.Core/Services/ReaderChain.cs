@@ -27,6 +27,17 @@ public sealed class ReaderChain(IReadOnlyList<IPageReader> readers)
 
                 return new ReadOutcome(page, failures);
             }
+            catch (PageGoneException e)
+            {
+                // Gone is final: stop, and keep every failure so far.
+                failures.Add(new ReadFailure(reader.Name, e.ErrorKind, e.Message));
+                return new ReadOutcome(null, failures);
+            }
+            catch (HttpRequestException e) when (e.InnerException is PageGoneException inner)
+            {
+                failures.Add(new ReadFailure(reader.Name, inner.ErrorKind, inner.Message));
+                return new ReadOutcome(null, failures);
+            }
             catch (ServiceException e)
             {
                 // Typed errors carry gannet's own words (they never include a response body).

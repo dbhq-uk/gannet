@@ -17,7 +17,7 @@ public class LoopbackGuardTests
     [InlineData(new[] { "http://+:8080" }, false)]
     [InlineData(new[] { "http://*:8080" }, false)]
     [InlineData(new[] { "http://[::]:8080" }, false)]
-    [InlineData(new[] { "http://localhost:5080", "http://100.115.72.85:5080" }, false)]
+    [InlineData(new[] { "http://localhost:5080", "http://100.64.0.1:5080" }, false)]
     public void Only_loopback_addresses_pass(string[] addresses, bool expected)
     {
         Assert.Equal(expected, LoopbackGuard.IsLoopbackOnly(addresses));
