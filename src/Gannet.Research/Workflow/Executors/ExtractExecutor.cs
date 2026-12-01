@@ -78,6 +78,23 @@ public sealed class ExtractExecutor(RunContext run) : Executor<ResearchState, Re
 
     private async Task<IReadOnlyList<string>> ExtractOneAsync(Source source, string question, SearchSession session, Func<RunEvent, ValueTask> emit, int maxCharacters, StepState step, CancellationToken ct)
     {
+        // Done before the run was stopped: its findings are already in the event log, so use them, with no read and no model call.
+        if (run.Progress is not null && await run.Progress.GetFindingsAsync(source) is { } saved)
+        {
+            return saved;
+        }
+
+        var findings = await ExtractFreshAsync(source, question, session, emit, maxCharacters, step, ct);
+        if (run.Progress is not null)
+        {
+            await run.Progress.SaveFindingsAsync(source, findings);
+        }
+
+        return findings;
+    }
+
+    private async Task<IReadOnlyList<string>> ExtractFreshAsync(Source source, string question, SearchSession session, Func<RunEvent, ValueTask> emit, int maxCharacters, StepState step, CancellationToken ct)
+    {
         var chat = new ChatLog(emit, ChatLane.Read, $"read-{source.Id}", $"{source.Id} {source.Title}");
         var (text, isPage) = await TextForAsync(source, session, ct);
         if (string.IsNullOrWhiteSpace(text))

@@ -6,6 +6,7 @@ using Gannet.Core.Events;
 using Gannet.Core.Json;
 using Gannet.Core.Models;
 using Gannet.Core.Services;
+using Gannet.Core.Storage;
 using Gannet.Research.Prompts;
 using Gannet.Research.Workflow;
 using Gannet.TestSupport;
@@ -30,9 +31,11 @@ internal sealed class Harness : IDisposable
     private readonly List<ResearchState> outputs = [];
     private readonly int rounds;
     private readonly CancellationToken runCancellation;
+    private readonly IBlobStore? progressStore;
 
-    public Harness(ResearchMode mode = ResearchMode.Fixed, int rounds = 1, Func<string, IReadOnlyList<SearchHit>>? search = null, ModelCapabilities? capabilities = null, CancellationToken runCancellation = default)
+    public Harness(ResearchMode mode = ResearchMode.Fixed, int rounds = 1, Func<string, IReadOnlyList<SearchHit>>? search = null, ModelCapabilities? capabilities = null, CancellationToken runCancellation = default, IBlobStore? progressStore = null)
     {
+        this.progressStore = progressStore;
         this.rounds = rounds;
         this.runCancellation = runCancellation;
         World = new ScriptedResearch(search);
@@ -87,6 +90,7 @@ internal sealed class Harness : IDisposable
         Time = TimeProvider.System,
         Concurrency = concurrency,
         RunCancellation = runCancellation,
+        Progress = progressStore is null ? null : new StepProgress(progressStore, "r_testtesttest"),
     };
 
     /// <summary>

@@ -79,7 +79,6 @@ public sealed class WriteExecutor(RunContext run) : Executor<ResearchState, Rese
 
     private async Task<ReportSection?> WriteOneAsync(string question, string title, int index, IReadOnlyList<string> outline, string findings, IReadOnlySet<SourceId> given, Func<RunEvent, ValueTask> emit, StepState step, CancellationToken ct)
     {
-        await emit(new SectionStarted(index, outline.Count, title));
         var prompt = run.Prompts.Render("writer", new Dictionary<string, object?>
         {
             ["question"] = question,
@@ -88,6 +87,15 @@ public sealed class WriteExecutor(RunContext run) : Executor<ResearchState, Rese
             ["other_sections"] = string.Join(", ", outline.Where(t => t != title).DefaultIfEmpty("None")),
             ["findings"] = findings.Length == 0 ? "(no findings)" : findings,
         });
+
+        // Written before the run was stopped: reuse the text, with no model call and no second SectionWritten.
+        var fingerprint = StepProgress.Fingerprint(prompt.System, prompt.User);
+        if (run.Progress is not null && await run.Progress.GetSectionAsync(index, fingerprint) is { } saved)
+        {
+            return saved;
+        }
+
+        await emit(new SectionStarted(index, outline.Count, title));
 
         // The findings are the model's own words and already saved, so the instructions and the input are saved as they are.
         var chat = new ChatLog(emit, ChatLane.Write, $"write-{index}", title);
@@ -162,7 +170,18 @@ public sealed class WriteExecutor(RunContext run) : Executor<ResearchState, Rese
         }
 
         await emit(new SectionWritten(index, title, check.Markdown.Length));
-        return check.Markdown.Trim().Length >= MinimumSectionCharacters ? new ReportSection(title, check.Markdown.Trim()) : null;
+        if (check.Markdown.Trim().Length < MinimumSectionCharacters)
+        {
+            return null;
+        }
+
+        var section = new ReportSection(title, check.Markdown.Trim());
+        if (run.Progress is not null)
+        {
+            await run.Progress.SaveSectionAsync(index, fingerprint, section);
+        }
+
+        return section;
     }
 
     /// <summary>What the parallel sections share: the running usage, and the first key or quota failure.</summary>

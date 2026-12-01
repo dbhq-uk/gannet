@@ -59,6 +59,7 @@ public sealed class ResearchRunner(
             // It is the run's own token: Cancel and host shutdown both trigger it, on fresh and resumed runs alike.
             RunCancellation = ct,
             PlanKnown = planKnown,
+            Progress = new StepProgress(blobs, record.Id),
         };
 
         var checkpoint = resume ? await checkpoints.GetLatestCheckpointAsync(record.Id, ct) : null;

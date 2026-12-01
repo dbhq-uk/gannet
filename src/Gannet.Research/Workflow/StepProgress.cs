@@ -1,0 +1,66 @@
+using System.Security.Cryptography;
+using System.Text;
+using System.Text.Json;
+using Gannet.Core.Domain;
+using Gannet.Core.Json;
+using Gannet.Core.Storage;
+
+namespace Gannet.Research.Workflow;
+
+/// <summary>
+/// The finished pieces of the extract and write steps, saved as each one ends. A checkpoint is taken only between
+/// steps, so a run stopped inside one of them would otherwise do all of its work again. The pieces live under the run's
+/// checkpoint folder, so they are deleted with its checkpoints. Only the model's own words are kept here (findings and
+/// section text, which cite sources by ID); never page text or snippets (AGENTS.md rule 2). A piece that does not match
+/// what the step would produce now is ignored, so a stale one is redone, never reused.
+/// </summary>
+public sealed class StepProgress(IBlobStore blobs, string runId)
+{
+    private sealed record SavedFindings(string Url, IReadOnlyList<string> Findings);
+
+    private sealed record SavedSection(string Fingerprint, string Title, string Markdown);
+
+    public async Task SaveFindingsAsync(Source source, IReadOnlyList<string> findings) =>
+        await blobs.PutAsync(FindingsKey(source), JsonSerializer.SerializeToUtf8Bytes(new SavedFindings(source.Url.ToString(), findings), GannetJson.Options), CancellationToken.None);
+
+    public async Task<IReadOnlyList<string>?> GetFindingsAsync(Source source)
+    {
+        var saved = await ReadAsync<SavedFindings>(FindingsKey(source));
+        return saved is not null && saved.Url == source.Url.ToString() ? saved.Findings : null;
+    }
+
+    /// <summary>The fingerprint of what a section is written from, so a saved section is reused only for the same input.</summary>
+    public static string Fingerprint(string system, string user) =>
+        Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(system + "\n\u0001\n" + user)));
+
+    public async Task SaveSectionAsync(int index, string fingerprint, ReportSection section) =>
+        await blobs.PutAsync(SectionKey(index), JsonSerializer.SerializeToUtf8Bytes(new SavedSection(fingerprint, section.Title, section.Markdown), GannetJson.Options), CancellationToken.None);
+
+    public async Task<ReportSection?> GetSectionAsync(int index, string fingerprint)
+    {
+        var saved = await ReadAsync<SavedSection>(SectionKey(index));
+        return saved is not null && saved.Fingerprint == fingerprint ? new ReportSection(saved.Title, saved.Markdown) : null;
+    }
+
+    private async Task<T?> ReadAsync<T>(string key) where T : class
+    {
+        var bytes = await blobs.GetAsync(key, CancellationToken.None);
+        if (bytes is null)
+        {
+            return null;
+        }
+
+        try
+        {
+            return JsonSerializer.Deserialize<T>(bytes, GannetJson.Options);
+        }
+        catch (JsonException)
+        {
+            return null;
+        }
+    }
+
+    private string FindingsKey(Source source) => $"checkpoints/{runId}/progress/findings-{source.Id.Number}.json";
+
+    private string SectionKey(int index) => $"checkpoints/{runId}/progress/section-{index}.json";
+}

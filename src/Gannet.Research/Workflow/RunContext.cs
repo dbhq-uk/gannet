@@ -35,6 +35,9 @@ public sealed class RunContext
     /// </summary>
     public Action<ResearchPlan>? PlanKnown { get; init; }
 
+    /// <summary>Where the extract and write steps keep each finished piece, so a resumed run does not redo it. Null means nothing is kept.</summary>
+    public StepProgress? Progress { get; init; }
+
     /// <summary>The most characters of one search snippet that are kept in memory.</summary>
     public const int MaxSnippetCharacters = 1000;
 
