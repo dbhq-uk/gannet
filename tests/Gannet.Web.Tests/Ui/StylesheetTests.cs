@@ -54,6 +54,21 @@ public partial class StylesheetTests
     }
 
     [Fact]
+    public void A_live_region_is_never_taken_out_of_the_accessibility_tree()
+    {
+        // A role=status element with display: none is not in the tree, so text that arrives in it may not be announced.
+        Assert.DoesNotMatch(CheckResultHidden(), Css());
+    }
+
+    [Fact]
+    public void The_owner_cell_stays_a_table_cell()
+    {
+        var rule = Regex.Match(Css(), @"\.runs-table \.owner\s*\{[^}]*\}").Value;
+        Assert.NotEmpty(rule);
+        Assert.DoesNotContain("display", rule, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public void Focus_and_reduced_motion_are_handled()
     {
         var css = Css();
@@ -61,6 +76,9 @@ public partial class StylesheetTests
         Assert.Contains(":focus-visible", css, StringComparison.Ordinal);
         Assert.Contains("prefers-reduced-motion: reduce", css, StringComparison.Ordinal);
     }
+
+    [GeneratedRegex(@"\.check-result[^{]*\{[^}]*display:\s*none")]
+    private static partial Regex CheckResultHidden();
 
     [GeneratedRegex(@"#[0-9a-fA-F]{3,8}\b|\brgba?\(|\bhsla?\(")]
     private static partial Regex RawColour();

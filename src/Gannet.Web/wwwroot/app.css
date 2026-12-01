@@ -367,7 +367,7 @@ details.advanced .opts { border-top: 0; padding-top: 0; }
 .history-empty { color: var(--c-silver); padding: var(--space-3) 0; }
 .runs-table td.q { font-family: var(--font-sans); font-size: var(--text-row); color: var(--c-white); overflow-wrap: anywhere; }
 .runs-table td.q a { color: var(--c-white); text-underline-offset: 3px; }
-.runs-table .owner { display: block; font-family: var(--font-mono); font-size: var(--text-label); color: var(--c-muted); }
+.runs-table .owner { font-family: var(--font-mono); font-size: var(--text-label); color: var(--c-muted); }
 .runs-table td { vertical-align: middle; }
 .runs-table td.when { white-space: nowrap; }
 .runs-table td.actions { white-space: nowrap; text-align: right; padding-right: 0; }
@@ -381,8 +381,8 @@ details.advanced .opts { border-top: 0; padding-top: 0; }
 .services-table td.n { color: var(--c-white); }
 .services-table td.terms-note { font-family: var(--font-sans); font-size: var(--text-body); max-width: var(--note-measure); }
 .services-table td.stored, .services-table td.chk { white-space: nowrap; }
-.services-table td.chk .check-result { display: inline-block; white-space: normal; vertical-align: middle; margin-left: var(--space-1); }
-.services-table td.chk .check-result:empty { display: none; }
+.services-table td.chk .check-result { display: inline-block; white-space: normal; vertical-align: middle; }
+.services-table td.chk .check-result:not(:empty) { margin-left: var(--space-1); }
 @media (max-width: 1099px) {
   .nr { grid-template-columns: minmax(0, 1fr); gap: var(--space-4); }
   .history, .services { padding-top: var(--space-3); }
@@ -393,7 +393,7 @@ details.advanced .opts { border-top: 0; padding-top: 0; }
   .services-table th:first-child, .services-table th:last-child { width: auto; }
   .runs-table td.actions { text-align: left; display: flex; flex-wrap: wrap; gap: var(--space-1); padding-top: var(--space-1); }
   .runs-table td.actions .btn { margin-left: 0; }
-  .services-table td[data-label]::before { content: attr(data-label) ": "; color: var(--c-muted); font-family: var(--font-mono); font-size: var(--text-label); text-transform: uppercase; letter-spacing: 0.05em; }
+  .runs-table td[data-label]::before, .services-table td[data-label]::before { content: attr(data-label) ": "; color: var(--c-muted); font-family: var(--font-mono); font-size: var(--text-label); text-transform: uppercase; letter-spacing: 0.05em; }
   .services-table td.terms-note { max-width: none; }
   .history-tools .field { max-width: none; }
 }

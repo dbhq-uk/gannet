@@ -142,6 +142,12 @@ public class HistoryPageTests : UiTestContext
         page.Find("input#everyone").Change(true);
         Assert.Contains(page.FindAll(".runs-table thead th"), th => th.TextContent.Trim() == "Owner");
         Assert.NotEmpty(page.FindAll(".runs-table tbody td.owner"));
+        Assert.All(page.FindAll(".runs-table tbody tr"), row =>
+        {
+            Assert.Equal("Owner", row.QuerySelector("td.owner")!.GetAttribute("data-label"));
+            Assert.Equal("Status", row.QuerySelector("td.st")!.GetAttribute("data-label"));
+            Assert.Equal("Started", row.QuerySelector("td.when")!.GetAttribute("data-label"));
+        });
     }
 
     [Fact]

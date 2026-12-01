@@ -99,6 +99,21 @@ public class ServicesPageTests : UiTestContext
     }
 
     [Fact]
+    public void The_status_region_is_in_the_page_before_the_check_and_still_there_after_it()
+    {
+        var page = Render<Services>();
+        var before = page.Find("table.search .check-result");
+        Assert.Equal("status", before.GetAttribute("role"));
+        Assert.Empty(before.TextContent);
+
+        page.Find("table.search button.check").Click();
+        page.WaitForAssertion(() => Assert.Contains("OK", page.Find("table.search .check-result").TextContent, StringComparison.Ordinal));
+
+        Assert.Equal("status", page.Find("table.search .check-result").GetAttribute("role"));
+        Assert.Equal(page.FindAll("table.search tbody tr").Count, page.FindAll("table.search .check-result").Count);
+    }
+
+    [Fact]
     public void Each_check_button_names_its_row_for_a_screen_reader()
     {
         var page = Render<Services>();

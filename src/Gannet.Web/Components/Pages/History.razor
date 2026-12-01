@@ -62,10 +62,10 @@
                         <td class="q" role="cell"><a href="/runs/@run.Id">@run.Question</a></td>
                         @if (everyone)
                         {
-                            <td class="owner" role="cell">@run.Owner</td>
+                            <td class="owner" role="cell" data-label="Owner">@run.Owner</td>
                         }
-                        <td class="st" role="cell"><span class="run-status @UiRuns.StatusClass(run.Status)">@UiRuns.Status(run.Status)</span></td>
-                        <td class="when" role="cell">@UiRuns.When(run.CreatedAt)</td>
+                        <td class="st" role="cell" data-label="Status"><span class="run-status @UiRuns.StatusClass(run.Status)">@UiRuns.Status(run.Status)</span></td>
+                        <td class="when" role="cell" data-label="Started">@UiRuns.When(run.CreatedAt)</td>
                         <td class="actions" role="cell">
                             <a class="btn btn-outline" href="/?from=@run.Id" aria-label="Run again: @run.Question"><i class="ti ti-rotate-clockwise-2" aria-hidden="true"></i>Run again</a>
                             @if (confirming == run.Id)
