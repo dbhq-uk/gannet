@@ -30,6 +30,28 @@ public class ReportCitationsTests
     }
 
     [Fact]
+    public void A_second_sections_citations_are_recorded_at_their_exact_place_in_the_whole_report()
+    {
+        var report = ReportAssembler.Assemble(
+            "Why?",
+            new ResearchPlan("Topic", ["Find out"], [new PlannedQuery("q", "p")], ["First", "Second"]),
+            [new ReportSection("First", "\n  One cites [S1] here.\n"), new ReportSection("Second", "\n\n  Two cites [S1] and again [S1].\n")],
+            Sources,
+            CitationStyles.Get("apa"),
+            new DateOnly(2026, 12, 1));
+
+        var second = report.Markdown.IndexOf("## Second", StringComparison.Ordinal);
+        var expected = new[]
+        {
+            report.Markdown.IndexOf("One cites [1]", StringComparison.Ordinal) + "One cites ".Length,
+            report.Markdown.IndexOf("Two cites [1]", second, StringComparison.Ordinal) + "Two cites ".Length,
+            report.Markdown.IndexOf("again [1]", second, StringComparison.Ordinal) + "again ".Length,
+        };
+        Assert.Equal(expected, report.CitationOffsets);
+        Assert.All(report.CitationOffsets!, at => Assert.Equal("[1]", report.Markdown.Substring(at, 3)));
+    }
+
+    [Fact]
     public void The_markdown_carries_no_marker_so_exports_stay_plain()
     {
         var report = Assemble();
