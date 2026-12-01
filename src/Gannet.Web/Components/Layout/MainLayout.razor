@@ -1,0 +1,40 @@
+@using Gannet.Core
+@implements IDisposable
+@inherits LayoutComponentBase
+@inject NavigationManager Navigation
+
+<a class="skip-link" href="#main">Skip to content</a>
+<div class="shell">
+    <aside class="rail site-header" aria-label="Main">
+        <a class="brand wordmark" href="/" aria-label="gannet home"><img src="img/lockup-white.svg" alt="gannet" /></a>
+        <button class="menu-btn" type="button" aria-expanded="@(menuOpen ? "true" : "false")" aria-controls="menu" aria-label="Menu" @onclick="() => menuOpen = !menuOpen">
+            <i class="ti ti-menu-2" aria-hidden="true"></i>
+        </button>
+        <div class="rail-menu @(menuOpen ? "show" : null)" id="menu">
+            <NavMenu />
+        </div>
+    </aside>
+    <div class="shell-main">
+        <main id="main" class="page">
+            @Body
+        </main>
+        <footer class="site-footer">
+            <p>gannet is open source: <a href="@GannetInfo.RepositoryUrl">dbhq-uk/gannet</a>. @GannetInfo.SourceCredit</p>
+        </footer>
+    </div>
+</div>
+
+@code {
+    private bool menuOpen;
+
+    protected override void OnInitialized() => Navigation.LocationChanged += OnLocationChanged;
+
+    public void Dispose() => Navigation.LocationChanged -= OnLocationChanged;
+
+    /// <summary>The narrow-screen menu closes once a link has taken you somewhere.</summary>
+    private void OnLocationChanged(object? sender, Microsoft.AspNetCore.Components.Routing.LocationChangedEventArgs e)
+    {
+        menuOpen = false;
+        _ = InvokeAsync(StateHasChanged);
+    }
+}

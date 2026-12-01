@@ -41,10 +41,16 @@ public static class ReportExporters
         ?? throw new ArgumentException($"Unknown export format '{format}'. Use one of: {string.Join(", ", All.Select(e => e.Format))}.", nameof(format));
 
     /// <summary>Safe HTML for showing a report in the UI: raw HTML escaped, only http(s) links kept, and no <img> at all.</summary>
-    public static string RenderHtmlFragment(string markdown)
+    public static string RenderHtmlFragment(string markdown) => RenderHtmlFragment(markdown, null);
+
+    /// <summary>
+    /// As above, and a link to <c>#cite-{citationToken}-n</c> is kept (it is a citation <see cref="ReportCitations.Mark"/> wrote).
+    /// Any other link that is not absolute http or https still loses its link.
+    /// </summary>
+    public static string RenderHtmlFragment(string markdown, string? citationToken)
     {
         var document = Markdown.Parse(markdown, Pipeline);
-        RemoveUnsafeTargets(document);
+        RemoveUnsafeTargets(document, citationToken);
 
         using var writer = new StringWriter();
         var renderer = new Markdig.Renderers.HtmlRenderer(writer);
@@ -61,11 +67,16 @@ public static class ReportExporters
     /// is fetched automatically, which would let a prompt-injected page track or leak data. A safe image becomes a link
     /// whose text is the alt text (or the URL when there is none); an unsafe one becomes its alt text.
     /// </summary>
-    private static void RemoveUnsafeTargets(MarkdownDocument document)
+    private static void RemoveUnsafeTargets(MarkdownDocument document, string? citationToken = null)
     {
+        var citationPrefix = citationToken is null ? null : "#cite-" + citationToken + "-";
         foreach (var link in document.Descendants<LinkInline>().ToList())
         {
             var safe = IsWebUrl(link.Url);
+            if (citationPrefix is not null && !link.IsImage && link.Url is { } target && target.StartsWith(citationPrefix, StringComparison.Ordinal))
+            {
+                continue;
+            }
 
             if (link.IsImage)
             {

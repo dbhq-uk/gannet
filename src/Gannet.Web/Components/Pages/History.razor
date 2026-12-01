@@ -1,0 +1,173 @@
+@page "/runs"
+@using Gannet.Core.Storage
+@using Gannet.Research.Runs
+@inject IRunService Runs
+@inject CurrentCaller CurrentCaller
+
+<PageTitle>History - gannet</PageTitle>
+
+<section class="history" aria-labelledby="history-h">
+    <div class="eyebrow">History</div>
+    <h1 id="history-h">Past runs</h1>
+
+    <div class="history-tools">
+        <div class="field">
+            <label for="filter">Find a run</label>
+            <input id="filter" @ref="filterBox" type="search" class="form-control" @bind="filter" @bind:event="oninput" placeholder="Words in the question" autocomplete="off" />
+        </div>
+        @if (caller.IsAdmin)
+        {
+            <label class="all-runs" for="everyone"><input id="everyone" class="form-check-input" type="checkbox" checked="@everyone" @onchange="OnEveryoneAsync" /><span>Everyone's runs</span></label>
+        }
+    </div>
+
+    <div role="status">
+        @if (notice is not null)
+        {
+            <p class="notice"><i class="ti ti-info-circle" aria-hidden="true"></i><span>@notice</span></p>
+        }
+    </div>
+
+    @if (!loaded)
+    {
+        <p class="history-empty">Loading</p>
+    }
+    else if (runs.Count == 0)
+    {
+        <p class="history-empty">No runs yet. <a href="/">Start one</a>.</p>
+    }
+    else if (shown.Count == 0)
+    {
+        <p class="history-empty">No run matches those words.</p>
+    }
+    else
+    {
+        <table class="runs-table" role="table">
+            <thead role="rowgroup">
+                <tr role="row">
+                    <th role="columnheader" scope="col">Question</th>
+                    @if (everyone)
+                    {
+                        <th role="columnheader" scope="col">Owner</th>
+                    }
+                    <th role="columnheader" scope="col">Status</th>
+                    <th role="columnheader" scope="col">Started</th>
+                    <th role="columnheader" scope="col"><span class="visually-hidden">Actions</span></th>
+                </tr>
+            </thead>
+            <tbody role="rowgroup">
+                @foreach (var run in shown)
+                {
+                    <tr role="row">
+                        <td class="q" role="cell"><a href="/runs/@run.Id">@run.Question</a></td>
+                        @if (everyone)
+                        {
+                            <td class="owner" role="cell" data-label="Owner">@run.Owner</td>
+                        }
+                        <td class="st" role="cell" data-label="Status"><span class="run-status @UiRuns.StatusClass(run.Status)">@UiRuns.Status(run.Status)</span></td>
+                        <td class="when" role="cell" data-label="Started">@UiRuns.When(run.CreatedAt)</td>
+                        <td class="actions" role="cell">
+                            <a class="btn btn-outline" href="/?from=@run.Id" aria-label="Run again: @run.Question"><i class="ti ti-rotate-clockwise-2" aria-hidden="true"></i>Run again</a>
+                            @if (confirming == run.Id)
+                            {
+                                <button type="button" @ref="confirmButton" class="btn btn-danger-outline confirm-delete" data-run="@run.Id" @onclick="() => DeleteAsync(run.Id)">Delete for good</button>
+                                <button type="button" class="btn btn-outline keep" @onclick="() => Keep(run.Id)">Keep</button>
+                            }
+                            else
+                            {
+                                <button type="button" @ref="deleteButtons[run.Id]" class="btn btn-outline delete" data-run="@run.Id" aria-label="Delete: @run.Question" @onclick="() => Confirm(run.Id)"><i class="ti ti-trash" aria-hidden="true"></i>Delete</button>
+                            }
+                        </td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    }
+</section>
+
+@code {
+    private Caller caller = Caller.Local;
+    private List<RunSummary> runs = [];
+    private ElementReference filterBox;
+    private string filter = string.Empty;
+    private bool everyone;
+    private bool loaded;
+    private bool focusFilter;
+    private bool focusConfirm;
+    private string? focusDelete;
+    private ElementReference confirmButton;
+    private readonly Dictionary<string, ElementReference> deleteButtons = [];
+    private string? confirming;
+    private string? notice;
+
+    private List<RunSummary> shown
+    {
+        get
+        {
+            var words = filter.Split(' ', StringSplitOptions.RemoveEmptyEntries);
+            return [.. runs.Where(r => words.All(word => r.Question.Contains(word, StringComparison.OrdinalIgnoreCase)))];
+        }
+    }
+
+    protected override async Task OnInitializedAsync()
+    {
+        caller = await CurrentCaller.GetAsync();
+        await LoadAsync();
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        // Swapping a row's buttons drops keyboard focus, so put it back on the button that took its place.
+        if (focusConfirm)
+        {
+            focusConfirm = false;
+            await confirmButton.FocusAsync();
+        }
+
+        if (focusDelete is { } id && deleteButtons.TryGetValue(id, out var button))
+        {
+            focusDelete = null;
+            await button.FocusAsync();
+        }
+
+        // The row that had focus is gone, so focus goes to the find box rather than back to the top of the page.
+        if (focusFilter)
+        {
+            focusFilter = false;
+            await filterBox.FocusAsync();
+        }
+    }
+
+    private void Confirm(string id)
+    {
+        confirming = id;
+        focusConfirm = true;
+    }
+
+    private void Keep(string id)
+    {
+        confirming = null;
+        focusDelete = id;
+    }
+
+    private async Task OnEveryoneAsync(ChangeEventArgs e)
+    {
+        everyone = e.Value is true;
+        confirming = null;
+        await LoadAsync();
+    }
+
+    private async Task LoadAsync()
+    {
+        runs = [.. (await Runs.ListAsync(caller, everyone, CancellationToken.None)).OrderByDescending(r => r.CreatedAt)];
+        loaded = true;
+    }
+
+    private async Task DeleteAsync(string id)
+    {
+        notice = await Runs.DeleteAsync(id, caller, CancellationToken.None) ? null : "That run is gone, or is not yours to delete.";
+        confirming = null;
+        focusFilter = true;
+        await LoadAsync();
+    }
+}

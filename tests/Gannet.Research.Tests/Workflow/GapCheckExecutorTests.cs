@@ -271,7 +271,7 @@ public class GapCheckExecutorTests
     }
 
     [Theory]
-    [InlineData(0, "Only 0 usable sources were found; at least 2 are needed.")]
+    [InlineData(0, "No usable sources were found; at least 2 are needed.")]
     [InlineData(1, "Only 1 usable source was found; at least 2 are needed.")]
     public async Task The_guard_says_source_or_sources_by_count(int usable, string expected)
     {

@@ -1,0 +1,885 @@
+{
+ "note": "Made by the scripted test world (Fixed_mode_with_one_follow_up_round for the run, The_agent_searches_and_reads_through_the_tools for the Search-lane chat, spliced in before the first search). Scripted text only, no real web pages. Serialised with GannetJson.Options.",
+ "question": "How do gannets dive?",
+ "events": [
+  {
+   "type": "chat-entry",
+   "entryId": "plan#1",
+   "lane": "plan",
+   "chat": "plan",
+   "chatTitle": "Planner",
+   "kind": "instructions",
+   "text": "You are gannet's planner. You plan web research for a question.\n\nToday is 1 December 2026. Reply with one JSON object and nothing else:\n{\"topic\": \"...\", \"objectives\": [\"...\"], \"queries\": [{\"query\": \"...\", \"purpose\": \"...\"}], \"outline\": [\"...\"]}\n\nRules:\n- objectives: 2 to 5 things the report must find out.\n- queries: at most 3 web searches. Each is different, short (under 12 words), and written the way a person types into a search engine.\n- outline: at most 4 section titles for the report, in reading order. Leave out \"References\" and \"Sources\"; gannet adds those itself.",
+   "at": "2026-12-01T02:40:24.7812648+00:00"
+  },
+  {
+   "type": "chat-entry",
+   "entryId": "plan#2",
+   "lane": "plan",
+   "chat": "plan",
+   "chatTitle": "Planner",
+   "kind": "input",
+   "text": "Question: How do gannets dive?",
+   "at": "2026-12-01T02:40:24.781961+00:00"
+  },
+  {
+   "type": "model-usage",
+   "step": "plan",
+   "model": "scripted",
+   "inputTokens": 10,
+   "outputTokens": 5,
+   "calls": 1,
+   "at": "2026-12-01T02:40:24.853679+00:00"
+  },
+  {
+   "type": "chat-entry",
+   "entryId": "plan#3",
+   "lane": "plan",
+   "chat": "plan",
+   "chatTitle": "Planner",
+   "kind": "reply",
+   "text": "{\"topic\":\"Gannets\",\"objectives\":[\"How gannets dive\",\"Where gannets nest\"],\n \"queries\":[{\"query\":\"gannet diving\",\"purpose\":\"diving\"},{\"query\":\"gannet colonies\",\"purpose\":\"nesting\"}],\n \"outline\":[\"Diving\",\"Colonies\"]}",
+   "at": "2026-12-01T02:40:24.8600837+00:00"
+  },
+  {
+   "type": "plan-ready",
+   "plan": {
+    "topic": "Gannets",
+    "objectives": [
+     "How gannets dive",
+     "Where gannets nest"
+    ],
+    "queries": [
+     {
+      "query": "gannet diving",
+      "purpose": "diving"
+     },
+     {
+      "query": "gannet colonies",
+      "purpose": "nesting"
+     }
+    ],
+    "outline": [
+     "Diving",
+     "Colonies"
+    ]
+   },
+   "at": "2026-12-01T02:40:24.8793888+00:00"
+  },
+  {
+   "type": "chat-entry",
+   "entryId": "search-0#1",
+   "lane": "search",
+   "chat": "search-0",
+   "chatTitle": "Search",
+   "kind": "instructions",
+   "text": "You are gannet's searcher. You research a question on the web with two tools.\n\n- search(query, reason): runs one web search and lists the sources found, each with an ID like S3.\n- read_page(sourceId): reads a source's page and shows how it starts. Read the pages most likely to answer the question.\n\nYou may run at most 3 searches per round and read at most 3 pages in all. The run shares its page budget between its rounds, so that number is this round's share. Refine your searches from what you learn and follow promising leads. Prefer primary sources, official pages and recent material. When you have enough, or a tool says the budget is spent, stop and reply with two or three sentences on what you found. Do not write the report.",
+   "at": "2026-12-01T02:41:00.077685+00:00"
+  },
+  {
+   "type": "chat-entry",
+   "entryId": "search-0#2",
+   "lane": "search",
+   "chat": "search-0",
+   "chatTitle": "Search",
+   "kind": "input",
+   "text": "Question: How do gannets dive?\n\nObjectives:\n- How gannets dive\n- Where gannets nest\n\nSearches to start from:\n- gannet diving (diving)\n- gannet colonies (nesting)",
+   "at": "2026-12-01T02:41:00.0777443+00:00"
+  },
+  {
+   "type": "chat-entry",
+   "entryId": "search-0#3",
+   "lane": "search",
+   "chat": "search-0",
+   "chatTitle": "Search",
+   "kind": "tool-call",
+   "text": "search(\"gannet diving\", \"start with the main topic\")",
+   "at": "2026-12-01T02:41:00.2654436+00:00"
+  },
+  {
+   "type": "chat-entry-live",
+   "entryId": "search-0#4",
+   "lane": "search",
+   "chat": "search-0",
+   "chatTitle": "Search",
+   "kind": "tool-result",
+   "text": "S1 | Diving | https://a.example/dive | Snippet for Diving. \nS2 | Plunge | https://b.example/dive2 | Snippet for Plunge. \n(2 searches and 3 page reads left.)",
+   "at": "2026-12-01T02:41:00.3124696+00:00"
+  },
+  {
+   "type": "chat-entry",
+   "entryId": "search-0#4",
+   "lane": "search",
+   "chat": "search-0",
+   "chatTitle": "Search",
+   "kind": "tool-result",
+   "text": "2 results: S1 Diving; S2 Plunge",
+   "at": "2026-12-01T02:41:00.3125145+00:00"
+  },
+  {
+   "type": "chat-entry",
+   "entryId": "search-0#5",
+   "lane": "search",
+   "chat": "search-0",
+   "chatTitle": "Search",
+   "kind": "tool-call",
+   "text": "read_page(S1)",
+   "at": "2026-12-01T02:41:00.3330228+00:00"
+  },
+  {
+   "type": "chat-entry-live",
+   "entryId": "search-0#6",
+   "lane": "search",
+   "chat": "search-0",
+   "chatTitle": "Search",
+   "kind": "tool-result",
+   "text": " Text of https://a.example/dive. [scripted page text]\n[280 characters kept for the report. 2 page reads left.]",
+   "at": "2026-12-01T02:41:00.3625506+00:00"
+  },
+  {
+   "type": "chat-entry",
+   "entryId": "search-0#6",
+   "lane": "search",
+   "chat": "search-0",
+   "chatTitle": "Search",
+   "kind": "tool-result",
+   "text": "S1 read with builtin (280 characters); page text not kept",
+   "at": "2026-12-01T02:41:00.3625888+00:00"
+  },
+  {
+   "type": "chat-entry",
+   "entryId": "search-0#7",
+   "lane": "search",
+   "chat": "search-0",
+   "chatTitle": "Search",
+   "kind": "tool-call",
+   "text": "read_page(S2)",
+   "at": "2026-12-01T02:41:00.3639612+00:00"
+  },
+  {
+   "type": "chat-entry-live",
+   "entryId": "search-0#8",
+   "lane": "search",
+   "chat": "search-0",
+   "chatTitle": "Search",
+   "kind": "tool-result",
+   "text": " Text of https://b.example/dive2. [scripted page text]\n[281 characters kept for the report. 1 page reads left.]",
+   "at": "2026-12-01T02:41:00.3644826+00:00"
+  },
+  {
+   "type": "chat-entry",
+   "entryId": "search-0#8",
+   "lane": "search",
+   "chat": "search-0",
+   "chatTitle": "Search",
+   "kind": "tool-result",
+   "text": "S2 read with builtin (281 characters); page text not kept",
+   "at": "2026-12-01T02:41:00.3644847+00:00"
+  },
+  {
+   "type": "chat-entry-live",
+   "entryId": "search-0#9",
+   "lane": "search",
+   "chat": "search-0",
+   "chatTitle": "Search",
+   "kind": "reply",
+   "text": "Found how gannets dive.",
+   "at": "2026-12-01T02:41:00.3854784+00:00"
+  },
+  {
+   "type": "chat-entry",
+   "entryId": "search-0#9",
+   "lane": "search",
+   "chat": "search-0",
+   "chatTitle": "Search",
+   "kind": "reply",
+   "text": "Search finished: 1 search run, 2 pages read.",
+   "at": "2026-12-01T02:41:00.3855354+00:00"
+  },
+  {
+   "type": "search-started",
+   "round": 0,
+   "query": "gannet diving",
+   "reason": "diving",
+   "at": "2026-12-01T02:40:24.9411315+00:00"
+  },
+  {
+   "type": "search-results",
+   "round": 0,
+   "query": "gannet diving",
+   "sources": [
+    {
+     "id": "S1",
+     "title": "Diving",
+     "url": "https://a.example/dive"
+    },
+    {
+     "id": "S2",
+     "title": "Plunge",
+     "url": "https://b.example/dive2"
+    }
+   ],
+   "at": "2026-12-01T02:40:24.9646575+00:00"
+  },
+  {
+   "type": "search-started",
+   "round": 0,
+   "query": "gannet colonies",
+   "reason": "nesting",
+   "at": "2026-12-01T02:40:24.964811+00:00"
+  },
+  {
+   "type": "search-results",
+   "round": 0,
+   "query": "gannet colonies",
+   "sources": [
+    {
+     "id": "S3",
+     "title": "Colonies",
+     "url": "https://c.example/colony"
+    },
+    {
+     "id": "S1",
+     "title": "Diving",
+     "url": "https://a.example/dive"
+    }
+   ],
+   "at": "2026-12-01T02:40:24.9660136+00:00"
+  },
+  {
+   "type": "page-read-started",
+   "source": "S1",
+   "url": "https://a.example/dive",
+   "at": "2026-12-01T02:40:24.9846811+00:00"
+  },
+  {
+   "type": "page-read",
+   "source": "S1",
+   "reader": "builtin",
+   "characters": 280,
+   "at": "2026-12-01T02:40:24.9934053+00:00"
+  },
+  {
+   "type": "page-read-started",
+   "source": "S2",
+   "url": "https://b.example/dive2",
+   "at": "2026-12-01T02:40:24.9956953+00:00"
+  },
+  {
+   "type": "page-read",
+   "source": "S2",
+   "reader": "builtin",
+   "characters": 281,
+   "at": "2026-12-01T02:40:24.9958808+00:00"
+  },
+  {
+   "type": "page-read-started",
+   "source": "S3",
+   "url": "https://c.example/colony",
+   "at": "2026-12-01T02:40:24.9959031+00:00"
+  },
+  {
+   "type": "page-read",
+   "source": "S3",
+   "reader": "builtin",
+   "characters": 282,
+   "at": "2026-12-01T02:40:24.9959136+00:00"
+  },
+  {
+   "type": "source-scored",
+   "source": "S1",
+   "score": 55,
+   "level": "medium",
+   "included": true,
+   "rules": [
+    "HTTPS"
+   ],
+   "at": "2026-12-01T02:40:25.0091518+00:00"
+  },
+  {
+   "type": "source-scored",
+   "source": "S2",
+   "score": 55,
+   "level": "medium",
+   "included": true,
+   "rules": [
+    "HTTPS"
+   ],
+   "at": "2026-12-01T02:40:25.0092501+00:00"
+  },
+  {
+   "type": "source-scored",
+   "source": "S3",
+   "score": 55,
+   "level": "medium",
+   "included": true,
+   "rules": [
+    "HTTPS"
+   ],
+   "at": "2026-12-01T02:40:25.0092857+00:00"
+  },
+  {
+   "type": "chat-entry",
+   "entryId": "read-S1#1",
+   "lane": "read",
+   "chat": "read-S1",
+   "chatTitle": "S1 Diving",
+   "kind": "instructions",
+   "text": "You are gannet's extractor. You read one source and list what it says that helps answer a question.\n\nReply with one JSON object and nothing else: {\"findings\": [\"...\", \"...\"]}\n\nRules:\n- At most 8 findings, each one sentence under 300 characters, in your own words.\n- Only what this source says. No outside knowledge and no guesses.\n- Keep numbers, dates and names exact.\n- If the source says nothing useful, reply {\"findings\": []}.",
+   "at": "2026-12-01T02:40:25.028977+00:00"
+  },
+  {
+   "type": "chat-entry-live",
+   "entryId": "read-S1#2",
+   "lane": "read",
+   "chat": "read-S1",
+   "chatTitle": "S1 Diving",
+   "kind": "input",
+   "text": "Question: How do gannets dive?\n\nSource: Diving (https://a.example/dive)\n\n Text of https://a.example/dive. [scripted page text]",
+   "at": "2026-12-01T02:40:25.0319164+00:00"
+  },
+  {
+   "type": "chat-entry",
+   "entryId": "read-S1#2",
+   "lane": "read",
+   "chat": "read-S1",
+   "chatTitle": "S1 Diving",
+   "kind": "input",
+   "text": "S1 Diving: page text (280 characters); page text not kept",
+   "at": "2026-12-01T02:40:25.0319577+00:00"
+  },
+  {
+   "type": "model-usage",
+   "step": "extract",
+   "model": "scripted",
+   "inputTokens": 10,
+   "outputTokens": 5,
+   "calls": 1,
+   "at": "2026-12-01T02:40:25.0401311+00:00"
+  },
+  {
+   "type": "chat-entry",
+   "entryId": "read-S1#3",
+   "lane": "read",
+   "chat": "read-S1",
+   "chatTitle": "S1 Diving",
+   "kind": "reply",
+   "text": "{\"findings\":[\"Finding from Diving.\"]}",
+   "at": "2026-12-01T02:40:25.0401882+00:00"
+  },
+  {
+   "type": "findings-extracted",
+   "source": "S1",
+   "findings": [
+    "Finding from Diving."
+   ],
+   "at": "2026-12-01T02:40:25.0429306+00:00"
+  },
+  {
+   "type": "chat-entry",
+   "entryId": "read-S2#1",
+   "lane": "read",
+   "chat": "read-S2",
+   "chatTitle": "S2 Plunge",
+   "kind": "instructions",
+   "text": "You are gannet's extractor. You read one source and list what it says that helps answer a question.\n\nReply with one JSON object and nothing else: {\"findings\": [\"...\", \"...\"]}\n\nRules:\n- At most 8 findings, each one sentence under 300 characters, in your own words.\n- Only what this source says. No outside knowledge and no guesses.\n- Keep numbers, dates and names exact.\n- If the source says nothing useful, reply {\"findings\": []}.",
+   "at": "2026-12-01T02:40:25.0434252+00:00"
+  },
+  {
+   "type": "chat-entry-live",
+   "entryId": "read-S2#2",
+   "lane": "read",
+   "chat": "read-S2",
+   "chatTitle": "S2 Plunge",
+   "kind": "input",
+   "text": "Question: How do gannets dive?\n\nSource: Plunge (https://b.example/dive2)\n\n Text of https://b.example/dive2. [scripted page text]",
+   "at": "2026-12-01T02:40:25.0434736+00:00"
+  },
+  {
+   "type": "chat-entry",
+   "entryId": "read-S2#2",
+   "lane": "read",
+   "chat": "read-S2",
+   "chatTitle": "S2 Plunge",
+   "kind": "input",
+   "text": "S2 Plunge: page text (281 characters); page text not kept",
+   "at": "2026-12-01T02:40:25.0434757+00:00"
+  },
+  {
+   "type": "model-usage",
+   "step": "extract",
+   "model": "scripted",
+   "inputTokens": 10,
+   "outputTokens": 5,
+   "calls": 1,
+   "at": "2026-12-01T02:40:25.0439492+00:00"
+  },
+  {
+   "type": "chat-entry",
+   "entryId": "read-S2#3",
+   "lane": "read",
+   "chat": "read-S2",
+   "chatTitle": "S2 Plunge",
+   "kind": "reply",
+   "text": "{\"findings\":[\"Finding from Plunge.\"]}",
+   "at": "2026-12-01T02:40:25.0439909+00:00"
+  },
+  {
+   "type": "findings-extracted",
+   "source": "S2",
+   "findings": [
+    "Finding from Plunge."
+   ],
+   "at": "2026-12-01T02:40:25.0444962+00:00"
+  },
+  {
+   "type": "chat-entry",
+   "entryId": "read-S3#1",
+   "lane": "read",
+   "chat": "read-S3",
+   "chatTitle": "S3 Colonies",
+   "kind": "instructions",
+   "text": "You are gannet's extractor. You read one source and list what it says that helps answer a question.\n\nReply with one JSON object and nothing else: {\"findings\": [\"...\", \"...\"]}\n\nRules:\n- At most 8 findings, each one sentence under 300 characters, in your own words.\n- Only what this source says. No outside knowledge and no guesses.\n- Keep numbers, dates and names exact.\n- If the source says nothing useful, reply {\"findings\": []}.",
+   "at": "2026-12-01T02:40:25.044597+00:00"
+  },
+  {
+   "type": "chat-entry-live",
+   "entryId": "read-S3#2",
+   "lane": "read",
+   "chat": "read-S3",
+   "chatTitle": "S3 Colonies",
+   "kind": "input",
+   "text": "Question: How do gannets dive?\n\nSource: Colonies (https://c.example/colony)\n\n Text of https://c.example/colony. [scripted page text]",
+   "at": "2026-12-01T02:40:25.0446021+00:00"
+  },
+  {
+   "type": "chat-entry",
+   "entryId": "read-S3#2",
+   "lane": "read",
+   "chat": "read-S3",
+   "chatTitle": "S3 Colonies",
+   "kind": "input",
+   "text": "S3 Colonies: page text (282 characters); page text not kept",
+   "at": "2026-12-01T02:40:25.0446035+00:00"
+  },
+  {
+   "type": "model-usage",
+   "step": "extract",
+   "model": "scripted",
+   "inputTokens": 10,
+   "outputTokens": 5,
+   "calls": 1,
+   "at": "2026-12-01T02:40:25.0449984+00:00"
+  },
+  {
+   "type": "chat-entry",
+   "entryId": "read-S3#3",
+   "lane": "read",
+   "chat": "read-S3",
+   "chatTitle": "S3 Colonies",
+   "kind": "reply",
+   "text": "{\"findings\":[\"Finding from Colonies.\"]}",
+   "at": "2026-12-01T02:40:25.0450373+00:00"
+  },
+  {
+   "type": "findings-extracted",
+   "source": "S3",
+   "findings": [
+    "Finding from Colonies."
+   ],
+   "at": "2026-12-01T02:40:25.045174+00:00"
+  },
+  {
+   "type": "chat-entry",
+   "entryId": "gap-0#1",
+   "lane": "plan",
+   "chat": "gap-0",
+   "chatTitle": "Gap check",
+   "kind": "instructions",
+   "text": "You are gannet's gap checker. You compare what the research has found with what the question needs.\n\nReply with one JSON object and nothing else: {\"gaps\": [\"...\"], \"followUpQueries\": [{\"query\": \"...\", \"purpose\": \"...\"}]}\n\nRules:\n- gaps: what the findings do not yet cover. An empty list is a good answer.\n- followUpQueries: at most 3 new web searches (searches are limited per round) that would fill the gaps. Never repeat a search already run. Leave it empty when there are no gaps.",
+   "at": "2026-12-01T02:40:25.0904385+00:00"
+  },
+  {
+   "type": "chat-entry",
+   "entryId": "gap-0#2",
+   "lane": "plan",
+   "chat": "gap-0",
+   "chatTitle": "Gap check",
+   "kind": "input",
+   "text": "Question: How do gannets dive?\n\nObjectives:\n- How gannets dive\n- Where gannets nest\n\nSearches already run:\n- gannet diving\n- gannet colonies\n\nFindings so far:\n[S1] Diving\n- Finding from Diving.\n\n[S2] Plunge\n- Finding from Plunge.\n\n[S3] Colonies\n- Finding from Colonies.",
+   "at": "2026-12-01T02:40:25.0904804+00:00"
+  },
+  {
+   "type": "model-usage",
+   "step": "gap-check",
+   "model": "scripted",
+   "inputTokens": 10,
+   "outputTokens": 5,
+   "calls": 1,
+   "at": "2026-12-01T02:40:25.0939403+00:00"
+  },
+  {
+   "type": "chat-entry",
+   "entryId": "gap-0#3",
+   "lane": "plan",
+   "chat": "gap-0",
+   "chatTitle": "Gap check",
+   "kind": "reply",
+   "text": "{\"gaps\":[\"Nesting sites\"],\"followUpQueries\":[{\"query\":\"gannet nesting sites\",\"purpose\":\"nesting\"}]}",
+   "at": "2026-12-01T02:40:25.0940306+00:00"
+  },
+  {
+   "type": "gap-checked",
+   "round": 0,
+   "gaps": [
+    "Nesting sites"
+   ],
+   "followUps": [
+    {
+     "query": "gannet nesting sites",
+     "purpose": "nesting"
+    }
+   ],
+   "searchingAgain": true,
+   "at": "2026-12-01T02:40:25.0973634+00:00"
+  },
+  {
+   "type": "search-started",
+   "round": 1,
+   "query": "gannet nesting sites",
+   "reason": "nesting",
+   "at": "2026-12-01T02:40:25.1001562+00:00"
+  },
+  {
+   "type": "search-results",
+   "round": 1,
+   "query": "gannet nesting sites",
+   "sources": [
+    {
+     "id": "S4",
+     "title": "Nesting",
+     "url": "https://d.example/nest"
+    }
+   ],
+   "at": "2026-12-01T02:40:25.1027602+00:00"
+  },
+  {
+   "type": "page-read-started",
+   "source": "S4",
+   "url": "https://d.example/nest",
+   "at": "2026-12-01T02:40:25.1029014+00:00"
+  },
+  {
+   "type": "page-read",
+   "source": "S4",
+   "reader": "builtin",
+   "characters": 280,
+   "at": "2026-12-01T02:40:25.1029268+00:00"
+  },
+  {
+   "type": "source-scored",
+   "source": "S4",
+   "score": 55,
+   "level": "medium",
+   "included": true,
+   "rules": [
+    "HTTPS"
+   ],
+   "at": "2026-12-01T02:40:25.1032513+00:00"
+  },
+  {
+   "type": "chat-entry",
+   "entryId": "read-S4#1",
+   "lane": "read",
+   "chat": "read-S4",
+   "chatTitle": "S4 Nesting",
+   "kind": "instructions",
+   "text": "You are gannet's extractor. You read one source and list what it says that helps answer a question.\n\nReply with one JSON object and nothing else: {\"findings\": [\"...\", \"...\"]}\n\nRules:\n- At most 8 findings, each one sentence under 300 characters, in your own words.\n- Only what this source says. No outside knowledge and no guesses.\n- Keep numbers, dates and names exact.\n- If the source says nothing useful, reply {\"findings\": []}.",
+   "at": "2026-12-01T02:40:25.103584+00:00"
+  },
+  {
+   "type": "chat-entry-live",
+   "entryId": "read-S4#2",
+   "lane": "read",
+   "chat": "read-S4",
+   "chatTitle": "S4 Nesting",
+   "kind": "input",
+   "text": "Question: How do gannets dive?\n\nSource: Nesting (https://d.example/nest)\n\n Text of https://d.example/nest. [scripted page text]",
+   "at": "2026-12-01T02:40:25.1035927+00:00"
+  },
+  {
+   "type": "chat-entry",
+   "entryId": "read-S4#2",
+   "lane": "read",
+   "chat": "read-S4",
+   "chatTitle": "S4 Nesting",
+   "kind": "input",
+   "text": "S4 Nesting: page text (280 characters); page text not kept",
+   "at": "2026-12-01T02:40:25.1035944+00:00"
+  },
+  {
+   "type": "model-usage",
+   "step": "extract",
+   "model": "scripted",
+   "inputTokens": 10,
+   "outputTokens": 5,
+   "calls": 1,
+   "at": "2026-12-01T02:40:25.1040238+00:00"
+  },
+  {
+   "type": "chat-entry",
+   "entryId": "read-S4#3",
+   "lane": "read",
+   "chat": "read-S4",
+   "chatTitle": "S4 Nesting",
+   "kind": "reply",
+   "text": "{\"findings\":[\"Finding from Nesting.\"]}",
+   "at": "2026-12-01T02:40:25.1040766+00:00"
+  },
+  {
+   "type": "findings-extracted",
+   "source": "S4",
+   "findings": [
+    "Finding from Nesting."
+   ],
+   "at": "2026-12-01T02:40:25.1042337+00:00"
+  },
+  {
+   "type": "section-started",
+   "index": 0,
+   "total": 2,
+   "title": "Diving",
+   "at": "2026-12-01T02:40:25.1247791+00:00"
+  },
+  {
+   "type": "chat-entry",
+   "entryId": "write-0#1",
+   "lane": "write",
+   "chat": "write-0",
+   "chatTitle": "Diving",
+   "kind": "instructions",
+   "text": "You are gannet's writer. You write one section of a research report from findings, citing every claim.\n\nRules:\n- Write the one section named after \"Section:\" in the user message, in Markdown, at least 200 words, in plain British English.\n- Use only the findings below. Each finding sits under its source ID, like [S3].\n- After every sentence that states a fact, cite its source ID in square brackets, exactly like [S3]. Cite several as [S1][S4]. Never use numbers like [1], never cite an ID that is not listed below, and never add a reference list.\n- Do not repeat the section title as a heading. Use ### for any sub-headings.\n- If the findings do not cover something, say so rather than guess.",
+   "at": "2026-12-01T02:40:25.1257754+00:00"
+  },
+  {
+   "type": "chat-entry",
+   "entryId": "write-0#2",
+   "lane": "write",
+   "chat": "write-0",
+   "chatTitle": "Diving",
+   "kind": "input",
+   "text": "Section: Diving\n\nQuestion: How do gannets dive?\n\nOther sections in this report: Colonies\n\nFindings by source:\n[S1] Diving\n- Finding from Diving.\n\n[S2] Plunge\n- Finding from Plunge.\n\n[S3] Colonies\n- Finding from Colonies.\n\n[S4] Nesting\n- Finding from Nesting.",
+   "at": "2026-12-01T02:40:25.1258152+00:00"
+  },
+  {
+   "type": "section-delta",
+   "index": 0,
+   "text": "Northern gannets dive into the sea from heights of up to thirty metres and fold their wings just before they hit the water [S1]. They nest in large, noisy colonies on cliffs and rocky islands around the North Atlantic, returning to the same site each year [S2]. Air sacs in the face and chest cushion the impact of each dive, which is why the birds can fish this way all day [S1]. A claim with an invented source should not survive [S99].",
+   "at": "2026-12-01T02:40:25.1417762+00:00"
+  },
+  {
+   "type": "model-usage",
+   "step": "write",
+   "model": "scripted",
+   "inputTokens": 10,
+   "outputTokens": 5,
+   "calls": 1,
+   "at": "2026-12-01T02:40:25.1439467+00:00"
+  },
+  {
+   "type": "citation-removed",
+   "section": "Diving",
+   "citation": "[S99]",
+   "reason": "No source S99 was given to the writer in this run.",
+   "at": "2026-12-01T02:40:25.1788139+00:00"
+  },
+  {
+   "type": "chat-entry",
+   "entryId": "write-0#3",
+   "lane": "write",
+   "chat": "write-0",
+   "chatTitle": "Diving",
+   "kind": "reply",
+   "text": "Northern gannets dive into the sea from heights of up to thirty metres and fold their wings just before they hit the water [S1]. They nest in large, noisy colonies on cliffs and rocky islands around the North Atlantic, returning to the same site each year [S2]. Air sacs in the face and chest cushion the impact of each dive, which is why the birds can fish this way all day [S1]. A claim with an invented source should not survive.",
+   "at": "2026-12-01T02:40:25.1790456+00:00"
+  },
+  {
+   "type": "section-written",
+   "index": 0,
+   "title": "Diving",
+   "characters": 432,
+   "at": "2026-12-01T02:40:25.1794692+00:00"
+  },
+  {
+   "type": "section-started",
+   "index": 1,
+   "total": 2,
+   "title": "Colonies",
+   "at": "2026-12-01T02:40:25.1820686+00:00"
+  },
+  {
+   "type": "chat-entry",
+   "entryId": "write-1#1",
+   "lane": "write",
+   "chat": "write-1",
+   "chatTitle": "Colonies",
+   "kind": "instructions",
+   "text": "You are gannet's writer. You write one section of a research report from findings, citing every claim.\n\nRules:\n- Write the one section named after \"Section:\" in the user message, in Markdown, at least 200 words, in plain British English.\n- Use only the findings below. Each finding sits under its source ID, like [S3].\n- After every sentence that states a fact, cite its source ID in square brackets, exactly like [S3]. Cite several as [S1][S4]. Never use numbers like [1], never cite an ID that is not listed below, and never add a reference list.\n- Do not repeat the section title as a heading. Use ### for any sub-headings.\n- If the findings do not cover something, say so rather than guess.",
+   "at": "2026-12-01T02:40:25.1822408+00:00"
+  },
+  {
+   "type": "chat-entry",
+   "entryId": "write-1#2",
+   "lane": "write",
+   "chat": "write-1",
+   "chatTitle": "Colonies",
+   "kind": "input",
+   "text": "Section: Colonies\n\nQuestion: How do gannets dive?\n\nOther sections in this report: Diving\n\nFindings by source:\n[S1] Diving\n- Finding from Diving.\n\n[S2] Plunge\n- Finding from Plunge.\n\n[S3] Colonies\n- Finding from Colonies.\n\n[S4] Nesting\n- Finding from Nesting.",
+   "at": "2026-12-01T02:40:25.1822441+00:00"
+  },
+  {
+   "type": "section-delta",
+   "index": 1,
+   "text": "Northern gannets dive into the sea from heights of up to thirty metres and fold their wings just before they hit the water [S1]. They nest in large, noisy colonies on cliffs and rocky islands around the North Atlantic, returning to the same site each year [S2]. Air sacs in the face and chest cushion the impact of each dive, which is why the birds can fish this way all day [S1]. A claim with an invented source should not survive [S99].",
+   "at": "2026-12-01T02:40:25.1824076+00:00"
+  },
+  {
+   "type": "model-usage",
+   "step": "write",
+   "model": "scripted",
+   "inputTokens": 10,
+   "outputTokens": 5,
+   "calls": 1,
+   "at": "2026-12-01T02:40:25.1824756+00:00"
+  },
+  {
+   "type": "citation-removed",
+   "section": "Colonies",
+   "citation": "[S99]",
+   "reason": "No source S99 was given to the writer in this run.",
+   "at": "2026-12-01T02:40:25.1826078+00:00"
+  },
+  {
+   "type": "chat-entry",
+   "entryId": "write-1#3",
+   "lane": "write",
+   "chat": "write-1",
+   "chatTitle": "Colonies",
+   "kind": "reply",
+   "text": "Northern gannets dive into the sea from heights of up to thirty metres and fold their wings just before they hit the water [S1]. They nest in large, noisy colonies on cliffs and rocky islands around the North Atlantic, returning to the same site each year [S2]. Air sacs in the face and chest cushion the impact of each dive, which is why the birds can fish this way all day [S1]. A claim with an invented source should not survive.",
+   "at": "2026-12-01T02:40:25.1826485+00:00"
+  },
+  {
+   "type": "section-written",
+   "index": 1,
+   "title": "Colonies",
+   "characters": 432,
+   "at": "2026-12-01T02:40:25.1826511+00:00"
+  },
+  {
+   "type": "report-ready",
+   "citationCoverage": 1,
+   "references": 2,
+   "at": "2026-12-01T02:40:25.2552081+00:00"
+  }
+ ],
+ "report": {
+  "markdown": "# How do gannets dive?\n\nThis report draws on 2 sources across 2 sections.\n\n## Research objectives\n\n1. How gannets dive\n2. Where gannets nest\n\n## Diving\n\nNorthern gannets dive into the sea from heights of up to thirty metres and fold their wings just before they hit the water [1]. They nest in large, noisy colonies on cliffs and rocky islands around the North Atlantic, returning to the same site each year [2]. Air sacs in the face and chest cushion the impact of each dive, which is why the birds can fish this way all day [1]. A claim with an invented source should not survive.\n\n## Colonies\n\nNorthern gannets dive into the sea from heights of up to thirty metres and fold their wings just before they hit the water [1]. They nest in large, noisy colonies on cliffs and rocky islands around the North Atlantic, returning to the same site each year [2]. Air sacs in the face and chest cushion the impact of each dive, which is why the birds can fish this way all day [1]. A claim with an invented source should not survive.\n\n## References\n\n1. Diving. (n.d.). Retrieved from https://a.example/dive\n2. Plunge. (n.d.). Retrieved from https://b.example/dive2\n",
+  "references": [
+   {
+    "number": 1,
+    "source": "S1",
+    "url": "https://a.example/dive",
+    "title": "Diving",
+    "formatted": "Diving. (n.d.). Retrieved from https://a.example/dive"
+   },
+   {
+    "number": 2,
+    "source": "S2",
+    "url": "https://b.example/dive2",
+    "title": "Plunge",
+    "formatted": "Plunge. (n.d.). Retrieved from https://b.example/dive2"
+   }
+  ],
+  "citationCoverage": 1,
+  "sectionCount": 2
+ },
+ "sources": [
+  {
+   "id": "S1",
+   "url": "https://a.example/dive",
+   "title": "Diving",
+   "service": "fake",
+   "query": "gannet diving",
+   "round": 0,
+   "score": {
+    "value": 55,
+    "level": "medium",
+    "rules": [
+     "HTTPS"
+    ]
+   },
+   "included": true,
+   "pageRead": true,
+   "reader": "builtin",
+   "extracted": true
+  },
+  {
+   "id": "S2",
+   "url": "https://b.example/dive2",
+   "title": "Plunge",
+   "service": "fake",
+   "query": "gannet diving",
+   "round": 0,
+   "score": {
+    "value": 55,
+    "level": "medium",
+    "rules": [
+     "HTTPS"
+    ]
+   },
+   "included": true,
+   "pageRead": true,
+   "reader": "builtin",
+   "extracted": true
+  },
+  {
+   "id": "S3",
+   "url": "https://c.example/colony",
+   "title": "Colonies",
+   "service": "fake",
+   "query": "gannet colonies",
+   "round": 0,
+   "score": {
+    "value": 55,
+    "level": "medium",
+    "rules": [
+     "HTTPS"
+    ]
+   },
+   "included": true,
+   "pageRead": true,
+   "reader": "builtin",
+   "extracted": true
+  },
+  {
+   "id": "S4",
+   "url": "https://d.example/nest",
+   "title": "Nesting",
+   "service": "fake",
+   "query": "gannet nesting sites",
+   "round": 1,
+   "score": {
+    "value": 55,
+    "level": "medium",
+    "rules": [
+     "HTTPS"
+    ]
+   },
+   "included": true,
+   "pageRead": true,
+   "reader": "builtin",
+   "extracted": true
+  }
+ ]
+}

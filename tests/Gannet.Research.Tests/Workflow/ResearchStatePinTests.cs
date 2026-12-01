@@ -38,6 +38,7 @@ public class ResearchStatePinTests
                 "Reference.title",
                 "Reference.url",
                 "Report.citationCoverage",
+                "Report.citationOffsets",
                 "Report.markdown",
                 "Report.references",
                 "Report.sectionCount",

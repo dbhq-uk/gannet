@@ -1,0 +1,45 @@
+@using Gannet.Web.Auth
+@inject AuthOptions Auth
+@implements IDisposable
+@inject NavigationManager Navigation
+
+<nav class="site-nav" aria-label="Primary">
+    <div class="grp">Research</div>
+    <a class="nav-i" href="/" aria-current="@Current("")"><i class="ti ti-plus" aria-hidden="true"></i>New research</a>
+    <a class="nav-i" href="/runs" aria-current="@Current("runs")"><i class="ti ti-history" aria-hidden="true"></i>History</a>
+    <a class="nav-i" href="/services" aria-current="@Current("services")"><i class="ti ti-plug-connected" aria-hidden="true"></i>Services</a>
+</nav>
+<div class="rail-foot">
+    @if (Auth.Mode != AuthMode.None)
+    {
+        <AuthorizeView>
+            <Authorized>
+                <div class="who"><span class="av" aria-hidden="true">@Initial(context.User.Identity?.Name)</span><span class="signed-in">@context.User.Identity?.Name</span></div>
+                <form method="post" action="/signout" class="signout">
+                    <AntiforgeryToken />
+                    <button type="submit" class="btn btn-outline"><i class="ti ti-logout" aria-hidden="true"></i>Sign out</button>
+                </form>
+            </Authorized>
+        </AuthorizeView>
+    }
+    <span class="dot" aria-hidden="true"></span>keys stay on the server
+</div>
+
+@code {
+    protected override void OnInitialized() => Navigation.LocationChanged += OnLocationChanged;
+
+    public void Dispose() => Navigation.LocationChanged -= OnLocationChanged;
+
+    private void OnLocationChanged(object? sender, Microsoft.AspNetCore.Components.Routing.LocationChangedEventArgs e) => _ = InvokeAsync(StateHasChanged);
+
+    /// <summary>"page" when the first path segment is the link's, so /runs/r_abc keeps History current.</summary>
+    private string? Current(string segment)
+    {
+        var path = Navigation.ToBaseRelativePath(Navigation.Uri);
+        var cut = path.IndexOfAny(['?', '#']);
+        var first = (cut < 0 ? path : path[..cut]).Split('/')[0];
+        return string.Equals(first, segment, StringComparison.Ordinal) ? "page" : null;
+    }
+
+    private static string Initial(string? name) => string.IsNullOrEmpty(name) ? "?" : name[..1].ToUpperInvariant();
+}

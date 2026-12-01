@@ -480,3 +480,8 @@ $RECYCLE.BIN/
 
 # Vim temporary swap files
 *.swp
+
+# Gannet UI mockups: fetched by fetch-vendor.sh, screenshots are local
+docs/design/mockups/vendor/
+docs/design/mockups/shots/
+docs/design/mockups/v1/

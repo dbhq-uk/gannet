@@ -1,0 +1,101 @@
+@page "/services"
+@using Gannet.Core.Services
+@using Gannet.Research.Runs
+@implements IDisposable
+@inject IServiceCatalog Catalog
+
+<PageTitle>Services - gannet</PageTitle>
+
+<section class="services" aria-labelledby="services-h">
+    <div class="eyebrow">Services</div>
+    <h1 id="services-h">What gannet uses</h1>
+    <p class="lede">The models, search services and readers this gannet is set up with. Keys never appear here: change services in configuration. A check makes one small live call to that service.</p>
+
+    <h2>Models</h2>
+    <table class="services-table models" role="table">
+        <thead role="rowgroup"><tr role="row"><th role="columnheader" scope="col">Name</th><th role="columnheader" scope="col">Provider</th><th role="columnheader" scope="col">Model</th><th role="columnheader" scope="col">Check</th></tr></thead>
+        <tbody role="rowgroup">
+            @foreach (var m in Catalog.Models)
+            {
+                <tr role="row">
+                    <td class="n" role="cell" data-label="Name">@m.Name</td><td role="cell" data-label="Provider">@m.Provider</td><td role="cell" data-label="Model">@m.Model</td>
+                    <td class="chk" role="cell"><button type="button" class="btn btn-outline check" aria-label="Check model @m.Name" disabled="@IsChecking("model", m.Name)" @onclick='() => CheckAsync("model", m.Name)'>Check</button> <span class="check-result @ResultClass("model", m.Name)" role="status">@Result("model", m.Name)</span></td>
+                </tr>
+            }
+        </tbody>
+    </table>
+
+    <h2>Search services</h2>
+    <table class="services-table search" role="table">
+        <thead role="rowgroup"><tr role="row"><th role="columnheader" scope="col">Name</th><th role="columnheader" scope="col">Service</th><th role="columnheader" scope="col">Terms</th><th role="columnheader" scope="col">Results</th><th role="columnheader" scope="col">Check</th></tr></thead>
+        <tbody role="rowgroup">
+            @foreach (var s in Catalog.SearchServices)
+            {
+                <tr role="row">
+                    <td class="n" role="cell" data-label="Name">@s.Name</td><td role="cell" data-label="Service">@s.DisplayName</td><td class="terms-note" role="cell" data-label="Terms">@s.Terms.Note</td>
+                    <td class="stored" role="cell" data-label="Results">@Stored(s)</td>
+                    <td class="chk" role="cell"><button type="button" class="btn btn-outline check" aria-label="Check search service @s.Name" disabled="@IsChecking("search", s.Name)" @onclick='() => CheckAsync("search", s.Name)'>Check</button> <span class="check-result @ResultClass("search", s.Name)" role="status">@Result("search", s.Name)</span></td>
+                </tr>
+            }
+        </tbody>
+    </table>
+
+    <h2>Readers</h2>
+    <table class="services-table readers" role="table">
+        <thead role="rowgroup"><tr role="row"><th role="columnheader" scope="col">Name</th><th role="columnheader" scope="col">Reader</th><th role="columnheader" scope="col">Terms</th><th role="columnheader" scope="col">Results</th><th role="columnheader" scope="col">Check</th></tr></thead>
+        <tbody role="rowgroup">
+            @foreach (var r in Catalog.Readers)
+            {
+                <tr role="row">
+                    <td class="n" role="cell" data-label="Name">@r.Name</td><td role="cell" data-label="Reader">@r.DisplayName</td><td class="terms-note" role="cell" data-label="Terms">@r.Terms.Note</td>
+                    <td class="stored" role="cell" data-label="Results">@Stored(r)</td>
+                    <td class="chk" role="cell"><button type="button" class="btn btn-outline check" aria-label="Check reader @r.Name" disabled="@IsChecking("reader", r.Name)" @onclick='() => CheckAsync("reader", r.Name)'>Check</button> <span class="check-result @ResultClass("reader", r.Name)" role="status">@Result("reader", r.Name)</span></td>
+                </tr>
+            }
+        </tbody>
+    </table>
+    <p class="foot-note">Gannet never writes a service's result text to disk, whatever its terms allow: page text lives in memory for one run.</p>
+</section>
+
+@code {
+    private enum Outcome { Checking, Ok, Bad }
+
+    private readonly CancellationTokenSource pageGone = new();
+    private readonly Dictionary<string, (Outcome Outcome, string Text)> results = [];
+
+    private static string Stored(ServiceDescriptor s) => s.Terms.MayPersistResults ? "May be stored" : "Not stored";
+
+    private string? Result(string kind, string name) => results.TryGetValue($"{kind}/{name}", out var r) ? r.Text : null;
+
+    private bool IsChecking(string kind, string name) => results.TryGetValue($"{kind}/{name}", out var r) && r.Outcome == Outcome.Checking;
+
+    private string ResultClass(string kind, string name) =>
+        results.TryGetValue($"{kind}/{name}", out var r) ? r.Outcome switch { Outcome.Ok => "ok", Outcome.Bad => "bad", _ => string.Empty } : string.Empty;
+
+    private async Task CheckAsync(string kind, string name)
+    {
+        var key = $"{kind}/{name}";
+        results[key] = (Outcome.Checking, "Checking...");
+        StateHasChanged();
+        try
+        {
+            var result = await Catalog.CheckAsync(kind, name, pageGone.Token);
+            results[key] = result.Ok ? (Outcome.Ok, "OK: " + result.Message) : (Outcome.Bad, "Problem: " + result.Message);
+        }
+        catch (ArgumentException e)
+        {
+            results[key] = (Outcome.Bad, "Problem: " + ArgumentMessages.Of(e));
+        }
+        catch (Exception e) when (e is not OperationCanceledException)
+        {
+            // Only the fact that it failed is shown: an exception's text can carry server output.
+            results[key] = (Outcome.Bad, "Problem: the check failed unexpectedly.");
+        }
+    }
+
+    public void Dispose()
+    {
+        pageGone.Cancel();
+        pageGone.Dispose();
+    }
+}

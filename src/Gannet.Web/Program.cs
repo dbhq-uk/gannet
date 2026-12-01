@@ -18,6 +18,7 @@ builder.AddGannetAuthentication();
 
 var endpoints = builder.Configuration.GetSection("Gannet:Endpoints").Get<EndpointOptions>() ?? new EndpointOptions();
 builder.Services.AddRazorComponents().AddInteractiveServerComponents();
+builder.Services.AddScoped<CurrentCaller>();
 builder.Services.AddOpenApi();
 if (endpoints.Mcp)
 {
@@ -50,7 +51,9 @@ if (endpoints.Mcp)
 
 if (endpoints.Ui)
 {
-    app.MapStaticAssets();
+    // Style sheets, scripts, fonts and images hold no data, and the sign-in page needs them before anyone is signed in.
+    app.MapStaticAssets().AllowAnonymous();
+    app.MapUiEndpoints();
     app.MapRazorComponents<App>().AddInteractiveServerRenderMode();
 }
 

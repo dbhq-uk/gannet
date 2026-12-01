@@ -49,9 +49,16 @@ public static partial class ReportAssembler
         }
 
         md.Append('\n');
-        foreach (var section in numbered.Sections)
+        var offsets = new List<int>();
+        for (var i = 0; i < numbered.Sections.Count; i++)
         {
-            md.Append("## ").Append(section.Title).Append("\n\n").Append(section.Markdown.Trim()).Append("\n\n");
+            var section = numbered.Sections[i];
+            md.Append("## ").Append(section.Title).Append("\n\n");
+
+            // The section is trimmed as it is added, so its citations move up by what was cut from its start.
+            var cut = section.Markdown.Length - section.Markdown.TrimStart().Length;
+            offsets.AddRange(numbered.CitationOffsets[i].Select(at => md.Length + at - cut));
+            md.Append(section.Markdown.Trim()).Append("\n\n");
         }
 
         md.Append("## References\n\n");
@@ -67,7 +74,7 @@ public static partial class ReportAssembler
             }
         }
 
-        return new Report(md.ToString(), numbered.References, coverage, numbered.Sections.Count);
+        return new Report(md.ToString(), numbered.References, coverage, numbered.Sections.Count, offsets);
     }
 
     /// <summary>

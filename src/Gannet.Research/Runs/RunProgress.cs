@@ -8,7 +8,10 @@ public sealed record RunProgress(string? Step, int Sources, int PagesRead, int F
     public static RunProgress From(IReadOnlyList<RunEvent> events)
     {
         string? step = null;
-        int sources = 0, pages = 0, findings = 0, written = 0, total = 0;
+        int total = 0;
+        // A run resumed from a checkpoint can emit the same event again, so count distinct keys.
+        HashSet<int> sources = [], pages = [], written = [];
+        Dictionary<int, int> findings = [];
         foreach (var e in events)
         {
             switch (e)
@@ -21,17 +24,22 @@ public sealed record RunProgress(string? Step, int Sources, int PagesRead, int F
                     step = "search";
                     break;
                 case SearchResults r:
-                    sources += r.Sources.Count;
+                    foreach (var source in r.Sources)
+                    {
+                        sources.Add(source.Id.Number);
+                    }
+
+
                     break;
-                case PageRead:
-                    pages++;
+                case PageRead pr:
+                    pages.Add(pr.Source.Number);
                     break;
                 case SourceScored:
                     step = "score";
                     break;
                 case FindingsExtracted f:
                     step = "extract";
-                    findings += f.Findings.Count;
+                    findings[f.Source.Number] = f.Findings.Count;
                     break;
                 case GapChecked:
                     step = "gap-check";
@@ -40,8 +48,8 @@ public sealed record RunProgress(string? Step, int Sources, int PagesRead, int F
                     step = "write";
                     total = s.Total;
                     break;
-                case SectionWritten:
-                    written++;
+                case SectionWritten w:
+                    written.Add(w.Index);
                     break;
                 case ReportReady:
                     step = "assemble";
@@ -49,7 +57,7 @@ public sealed record RunProgress(string? Step, int Sources, int PagesRead, int F
             }
         }
 
-        return new RunProgress(step, sources, pages, findings, written, total, events.Count);
+        return new RunProgress(step, sources.Count, pages.Count, findings.Values.Sum(), written.Count, total, events.Count);
     }
 }
 

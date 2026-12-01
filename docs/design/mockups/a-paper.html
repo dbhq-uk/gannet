@@ -1,0 +1,761 @@
+<!doctype html>
+<html lang="en-GB" data-bs-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Gannet - mockup A, Ledger</title>
+<link rel="icon" href="../../assets/logo.svg" type="image/svg+xml">
+<link rel="stylesheet" href="vendor/tabler/css/tabler.min.css">
+<link rel="stylesheet" href="vendor/tabler-icons/tabler-icons.min.css">
+<!--
+Direction 1, Ledger. Task 38, round 2 (1st December 2026).
+References (docs/design/refero-research.md): R1 Paradigm (primary: cool paper, ruled chassis, flat 4px panels,
+12px eyebrows at 0.14em, blue only for links/focus/underline/one button, serif where the reader reads),
+R8/R9 (reference row anatomy only), R4 Readwise (#f9ed9e mark, citation <-> reference link only),
+R18 (sticky section outline beside the report), R17 (counters as the closing line), R10 (options beside the send button),
+R15 (columns as status groups), R14 (dense run page header). Craft: refero-design typography, color, craft-details, motion, anti-ai-slop.
+Fonts (ruling 15, vendor/fonts via fetch-fonts-a.sh, OFL): Inter for UI, Source Serif 4 for the report and the run question, JetBrains Mono for tool lines.
+Decision ledger:
+1. Ledger columns, not cards: hairline rules between lanes and cells, no shadows, 4px radius on panels, 0 on buttons (R1).
+2. Serif only for the run question, the report title, section headings and the report body (R1 voice; long reading). Never in navigation or labels.
+3. Blue #0a33ff means link, focus, active tab underline, live rule, and the one primary button. Highlight #f9ed9e means "this sentence and this reference belong together" and nothing else.
+4. Control borders #868990 (3.5:1) on every input, select and button; decorative rules #d0d1d4 are layout only.
+5. Four counters, then three ruled search cells, then four lanes with their own scroll, then the report slot: top to bottom as the shared rules say.
+6. Status is always word plus icon, never colour alone: Done, Running, Waiting, Stopped. Scores are number plus word.
+7. 390 px: lanes become tabs (44px), the live tab carries a dot and "live" in its name, the strip shows the current search with a count disclosure, report is full width with a Sections disclosure.
+8. Motion: caret blink and a status pulse only; both stop under prefers-reduced-motion (static bar). Streaming text sits in aria-live="polite" aria-atomic="false".
+9. The highlighted pair [2] is pre-set on the finished report only to show the detail; the first hover or focus clears it.
+10. Contrast ratios are computed in the builder's hand-off message. Mock-up chrome (the grey bar at the top) is not part of the product.
+Copy: British English, no en or em dashes, no full stops on headings, labels, buttons or tab names.
+-->
+<style>
+@font-face{font-family:"Inter";font-weight:400;font-style:normal;font-display:swap;src:url(vendor/fonts/inter/inter-latin-400-normal.woff2) format("woff2")}
+@font-face{font-family:"Inter";font-weight:500;font-style:normal;font-display:swap;src:url(vendor/fonts/inter/inter-latin-500-normal.woff2) format("woff2")}
+@font-face{font-family:"Inter";font-weight:600;font-style:normal;font-display:swap;src:url(vendor/fonts/inter/inter-latin-600-normal.woff2) format("woff2")}
+@font-face{font-family:"Source Serif 4";font-weight:400;font-style:normal;font-display:swap;src:url(vendor/fonts/source-serif-4/source-serif-4-latin-400-normal.woff2) format("woff2")}
+@font-face{font-family:"Source Serif 4";font-weight:400;font-style:italic;font-display:swap;src:url(vendor/fonts/source-serif-4/source-serif-4-latin-400-italic.woff2) format("woff2")}
+@font-face{font-family:"Source Serif 4";font-weight:600;font-style:normal;font-display:swap;src:url(vendor/fonts/source-serif-4/source-serif-4-latin-600-normal.woff2) format("woff2")}
+@font-face{font-family:"JetBrains Mono";font-weight:400;font-style:normal;font-display:swap;src:url(vendor/fonts/jetbrains-mono/jetbrains-mono-latin-400-normal.woff2) format("woff2")}
+@font-face{font-family:"JetBrains Mono";font-weight:500;font-style:normal;font-display:swap;src:url(vendor/fonts/jetbrains-mono/jetbrains-mono-latin-500-normal.woff2) format("woff2")}
+
+:root,[data-bs-theme=light]{
+  --tblr-body-bg:#f6f7f8; --tblr-bg-surface:#fff; --tblr-bg-surface-secondary:#f0f0f2;
+  --tblr-body-color:#080b12; --tblr-secondary-color:#606167; --tblr-muted:#606167;
+  --tblr-border-color:#d0d1d4;
+  --tblr-primary:#0a33ff; --tblr-primary-rgb:10,51,255; --tblr-link-color:#0a33ff; --tblr-link-hover-color:#0a33ff;
+  --tblr-link-color-rgb:10,51,255;
+  --tblr-border-radius:4px; --tblr-border-radius-sm:2px; --tblr-border-radius-lg:4px;
+  --tblr-card-box-shadow:none;
+  --tblr-font-sans-serif:"Inter",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
+  --tblr-font-monospace:"JetBrains Mono",ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+  --ink:#080b12; --muted:#606167; --canvas:#f6f7f8; --raised:#fff; --sunken:#f0f0f2;
+  --rule:#d0d1d4; --ctl:#868990; --accent:#0a33ff; --mark:#f9ed9e;
+  --ok:#1a6b3a; --ok-bg:#e8f5ec; --bad:#a8201a; --bad-bg:#fdecea; --warn:#7a4a00; --warn-bg:#fff4d6; --run-bg:#e7ebff;
+  --serif:"Source Serif 4",ui-serif,"Iowan Old Style","Palatino Linotype",Georgia,serif;
+  --sans:var(--tblr-font-sans-serif); --mono:var(--tblr-font-monospace);
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth;scroll-padding-top:16px}
+body{background:var(--canvas);color:var(--ink);font-family:var(--sans);font-size:14px;line-height:1.5;font-feature-settings:"cv11","ss03";-webkit-font-smoothing:antialiased;margin:0}
+h1,h2,h3,h4,p,ol,ul,dl,dd{margin:0}
+ol,ul{padding:0;list-style:none}
+a{color:var(--accent);text-decoration:underline;text-decoration-thickness:1px;text-underline-offset:3px}
+a:hover{text-decoration-thickness:2px}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px;border-radius:2px}
+.btn:focus-visible,.form-control:focus-visible,.form-select:focus-visible,.tab:focus-visible{outline:2px solid var(--accent);outline-offset:2px;box-shadow:none}
+.navbar-ledger :focus-visible{outline-color:#fff}
+.skip{position:absolute;left:-999px;top:8px;z-index:99;background:#fff;color:var(--ink);padding:8px 16px;border:1px solid var(--ctl)}
+.skip:focus{left:8px}
+.tnum{font-variant-numeric:tabular-nums}
+.eyebrow{font-size:12px;line-height:20px;font-weight:500;text-transform:uppercase;letter-spacing:.14em;color:var(--muted)}
+.mono{font-family:var(--mono);font-size:13px;line-height:1.5}
+
+/* mock-up chrome, not product */
+.mockbar{background:#e7e8ea;color:#3d3f46;font-size:12px;padding:8px 16px;display:flex;flex-wrap:wrap;gap:4px 20px;justify-content:center;border-bottom:1px solid var(--rule)}
+.mockbar a{color:#0a33ff}
+
+/* shell */
+.navbar-ledger{background:#080b12;color:#b7b7bb;height:64px;display:flex;align-items:center}
+.navbar-ledger .inner{width:100%;max-width:1360px;margin:auto;padding:0 32px;display:flex;align-items:center;gap:32px}
+.navbar-ledger .brand img{height:32px;width:auto;display:block}
+.navbar-ledger .brand{display:flex;align-items:center;border-radius:2px}
+.navbar-ledger ul{display:flex;gap:4px;margin-right:auto}
+.navbar-ledger li a{display:flex;align-items:center;gap:8px;height:44px;padding:0 12px;color:#b7b7bb;text-decoration:none;font-weight:500;border-bottom:2px solid transparent}
+.navbar-ledger li a:hover{color:#fff}
+.navbar-ledger li a[aria-current=page]{color:#fff;border-bottom-color:#fff}
+.navbar-ledger .who{display:flex;align-items:center;gap:16px;color:#b7b7bb}
+.navbar-ledger .who .tok{font-family:var(--mono);font-size:12px;display:flex;gap:8px;align-items:center}
+.navbar-ledger .who .tok b{color:#fff;font-weight:500}
+.navbar-ledger .user{display:flex;align-items:center;gap:8px;color:#fff;font-weight:500}
+.navbar-ledger .av{width:28px;height:28px;border:1px solid #868990;display:grid;place-items:center;font-size:12px;border-radius:2px}
+.navbar-ledger .menu-btn{display:none;background:none;border:1px solid #868990;color:#fff;width:44px;height:44px;border-radius:2px}
+
+.span{max-width:1360px;margin:0 auto;border-inline:1px solid var(--rule);background:var(--raised)}
+.band{border-bottom:1px solid var(--rule)}
+.pad{padding:32px 48px}
+.screen+.screen{margin-top:0}
+.screen-gap{height:48px;background:var(--canvas)}
+
+/* buttons: rectangular, 44px (R1) */
+.btn{--tblr-btn-border-radius:0;border-radius:0;height:44px;padding:0 20px;font-weight:500;font-size:14px;display:inline-flex;align-items:center;gap:8px;box-shadow:none}
+.btn-primary{--tblr-btn-bg:#0a33ff;--tblr-btn-border-color:#0a33ff;--tblr-btn-hover-bg:#0828cc;--tblr-btn-hover-border-color:#0828cc;--tblr-btn-color:#fff;--tblr-btn-hover-color:#fff;--tblr-btn-active-bg:#0620a3;--tblr-btn-active-border-color:#0620a3;background:#0a33ff;border-color:#0a33ff;color:#fff}
+.btn-primary:hover{background:#0828cc;border-color:#0828cc;color:#fff}
+.btn-ghost{background:var(--raised);border:1px solid var(--ctl);color:var(--ink)}
+.btn-ghost:hover{background:var(--sunken);border-color:var(--ink);color:var(--ink)}
+.btn-danger-line{background:var(--raised);border:1px solid var(--ctl);color:var(--bad)}
+.btn-danger-line:hover{background:var(--bad-bg);border-color:var(--bad);color:var(--bad)}
+.btn .ti{font-size:18px}
+
+/* forms: control border 3.5:1 */
+.form-control,.form-select{border:1px solid var(--ctl);border-radius:2px;background-color:var(--raised);color:var(--ink);font-size:14px;min-height:44px;box-shadow:none}
+.form-control::placeholder{color:#6b6c72;opacity:1}
+.form-control:hover,.form-select:hover{border-color:var(--ink)}
+.form-control:focus,.form-select:focus{border-color:var(--accent);box-shadow:none}
+
+/* status words */
+.state{display:inline-flex;align-items:center;gap:6px;font-size:12px;font-weight:500;line-height:20px;padding:0 8px;border-radius:2px;white-space:nowrap}
+.state .ti{font-size:14px}
+.state.done{color:var(--ok);background:var(--ok-bg)}
+.state.run{color:var(--accent);background:var(--run-bg)}
+.state.wait{color:var(--muted);background:var(--sunken)}
+.state.bad{color:var(--bad);background:var(--bad-bg)}
+.state.warn{color:var(--warn);background:var(--warn-bg)}
+.dot{width:8px;height:8px;border-radius:50%;background:currentColor;display:inline-block}
+@media (prefers-reduced-motion:no-preference){.state.run .dot{animation:pulse 1.6s ease-in-out infinite}.caret{animation:blink 1.06s steps(1) infinite}}
+@keyframes pulse{50%{opacity:.35}}
+@keyframes blink{50%{opacity:0}}
+.caret{display:inline-block;width:2px;height:1.05em;background:var(--accent);vertical-align:-.15em;margin-left:2px}
+
+.score{display:inline-flex;gap:6px;align-items:baseline;font-size:12px;line-height:20px;padding:0 8px;border-radius:2px;border:1px solid var(--rule);white-space:nowrap;font-variant-numeric:tabular-nums}
+.score b{font-weight:600}
+.score.high{background:var(--ok-bg);color:var(--ok);border-color:transparent}
+.score.medium{background:var(--sunken);color:#3d3f46;border-color:transparent}
+.score.pending{background:transparent;color:var(--muted);border-style:dashed;border-color:var(--ctl)}
+
+/* ------- new research ------- */
+.nr{display:grid;grid-template-columns:minmax(0,1fr) 380px}
+.nr-main{padding:64px 48px 48px;border-right:1px solid var(--rule)}
+.nr-main h1{font-size:44px;line-height:1.1;letter-spacing:-.025em;font-weight:500;margin:8px 0 16px}
+.nr-main .lead{font-size:16px;line-height:1.6;max-width:56ch;color:#3d3f46}
+.ask{margin-top:40px}
+.ask label.big{display:block;margin-bottom:8px}
+.ask textarea{min-height:152px;font-size:18px;line-height:1.5;padding:16px;resize:vertical;width:100%}
+.settings{display:grid;grid-template-columns:repeat(3,1fr);border:1px solid var(--rule);border-top:0;margin-top:0}
+.settings>div{padding:12px 16px 16px;border-right:1px solid var(--rule);border-top:1px solid var(--rule)}
+.settings>div:nth-child(3n){border-right:0}
+.settings .eyebrow{display:block;margin-bottom:4px}
+.settings .form-select,.settings .form-control{width:100%}
+.settings .hint{font-size:12px;color:var(--muted);margin-top:6px}
+.go{display:flex;gap:24px;align-items:center;margin-top:24px;flex-wrap:wrap}
+.go .note{color:var(--muted);font-size:13px;display:flex;gap:8px;align-items:center}
+.nr-side{padding:64px 32px 48px;background:var(--canvas)}
+.nr-side h2{font-size:12px;line-height:20px;font-weight:500;text-transform:uppercase;letter-spacing:.14em;color:var(--muted);margin-bottom:16px}
+.how li{display:grid;grid-template-columns:40px 1fr;gap:0 8px;padding:16px 0;border-top:1px solid var(--rule)}
+.how li:last-child{border-bottom:1px solid var(--rule)}
+.how .n{font-family:var(--mono);font-size:13px;color:var(--muted);padding-top:2px}
+.how b{display:block;font-weight:500;font-size:15px}
+.how span.d{color:#3d3f46;font-size:14px;line-height:1.5}
+.runs{margin-top:0}
+.runs h2{padding:24px 48px 12px}
+.rt{width:100%;border-collapse:collapse}
+.rt th{font-size:12px;line-height:20px;font-weight:500;text-transform:uppercase;letter-spacing:.14em;color:var(--muted);text-align:left;padding:8px 16px;border-top:1px solid var(--rule);border-bottom:1px solid var(--rule);background:var(--canvas)}
+.rt th:first-child,.rt td:first-child{padding-left:48px}
+.rt td{padding:14px 16px;border-bottom:1px solid var(--rule);vertical-align:middle}
+.rt td.q{font-weight:500;font-size:15px}
+.rt td.num{font-variant-numeric:tabular-nums}
+.rt td.m{color:var(--muted)}
+.rt tr:last-child td{border-bottom:0}
+
+/* ------- run header ------- */
+.rh{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:24px 48px;align-items:start;padding:40px 48px 32px}
+.rh h1{font-family:var(--serif);font-weight:400;font-size:40px;line-height:1.15;letter-spacing:-.02em;margin:8px 0 12px;text-wrap:balance}
+.rh .meta{color:var(--muted);font-size:13px;display:flex;flex-wrap:wrap;gap:4px 20px}
+.rh .meta span{display:inline-flex;gap:6px;align-items:center}
+.rh .ctl{display:flex;align-items:center;gap:16px;padding-top:28px}
+.counters{display:grid;grid-template-columns:repeat(4,1fr);border-top:1px solid var(--rule)}
+.counters>div{padding:20px 48px 20px 24px;border-right:1px solid var(--rule)}
+.counters>div:first-child{padding-left:48px}
+.counters>div:last-child{border-right:0}
+.counters .v{font-size:28px;line-height:1.2;font-weight:500;letter-spacing:-.01em;font-variant-numeric:tabular-nums;margin-top:4px}
+.counters .v small{font-size:14px;color:var(--muted);font-weight:400;letter-spacing:0;margin-left:4px}
+.closing{padding:0 48px 24px;color:var(--ink);font-size:14px}
+
+/* ------- search strip ------- */
+.strip-head{display:flex;align-items:center;justify-content:space-between;padding:20px 48px 12px;gap:16px}
+.strip-toggle{display:none}
+.strip{display:grid;grid-template-columns:repeat(3,1fr);border-top:1px solid var(--rule);background:var(--canvas)}
+.scell{padding:20px 24px 24px;border-right:1px solid var(--rule);min-width:0}
+.scell:first-child{padding-left:48px}
+.scell:last-child{border-right:0;padding-right:48px}
+.scell header{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.scell .q{font-size:17px;line-height:1.35;font-weight:500;margin:6px 0 2px;letter-spacing:-.005em}
+.scell .why{color:var(--muted);font-size:13px;margin-bottom:12px}
+.srcs li{display:grid;grid-template-columns:28px minmax(0,1fr) auto;gap:2px 12px;padding:10px 0;border-top:1px solid var(--rule);align-items:start}
+.sid{font-family:var(--mono);font-size:12px;font-weight:500;background:var(--sunken);border:1px solid var(--rule);display:grid;place-items:center;height:22px;width:28px;border-radius:2px;margin-top:1px}
+.scell .sid{background:var(--raised)}
+.srcs .t{font-weight:500;font-size:14px;line-height:1.4}
+.srcs .t a{color:var(--ink);text-decoration-color:var(--ctl)}
+.srcs .t a:hover{color:var(--accent);text-decoration-color:var(--accent)}
+.srcs .host{font-family:var(--mono);font-size:12px;color:var(--muted);display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.srcs .side{display:flex;flex-direction:column;align-items:flex-end;gap:4px}
+.srcs .rd{font-size:12px;color:var(--muted);display:inline-flex;gap:4px;align-items:center}
+.srcs .also{font-size:12px;color:var(--muted)}
+
+/* ------- lanes ------- */
+.lanes-head{padding:20px 48px 12px;display:flex;justify-content:space-between;align-items:center;border-top:1px solid var(--rule)}
+.lane-tabs{display:none}
+.lanes{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));border-top:1px solid var(--rule)}
+.lane{border-right:1px solid var(--rule);min-width:0;display:flex;flex-direction:column;height:660px}
+.lane:last-child{border-right:0}
+.lane-h{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:0 16px;height:52px;border-bottom:1px solid var(--rule);background:var(--canvas);flex:none}
+.lane:first-child .lane-h{padding-left:48px}
+.lane:last-child .lane-h{padding-right:48px}
+.lane-h h3{font-size:12px;line-height:20px;font-weight:500;text-transform:uppercase;letter-spacing:.14em;color:var(--ink);display:flex;gap:10px;align-items:baseline}
+.lane-h h3 .n{font-family:var(--mono);color:var(--muted);letter-spacing:0;font-size:12px}
+.scroll{overflow:auto;flex:1;padding:0 0 16px}
+.lane:first-child .ent,.lane:first-child .chat-t,.lane:first-child .read-row{padding-left:48px}
+.lane:last-child .ent,.lane:last-child .chat-t,.lane:last-child .read-row{padding-right:48px}
+.lane:last-child .notice{margin-right:48px}
+.lane:first-child .notice{margin-left:48px}
+.scroll:focus-visible{outline-offset:-2px}
+.chat-t{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:12px 16px 4px;font-size:13px;font-weight:500}
+.chat-t .c{color:var(--muted);font-weight:400;font-size:12px}
+.ent{padding:10px 16px 12px;border-top:1px solid var(--rule);position:relative}
+.chat-t+.ent{border-top:0}
+.ent .erow{display:flex;justify-content:space-between;gap:8px}
+time{font-family:var(--mono);font-size:11px;color:var(--muted)}
+.ent time{font-family:var(--mono);font-size:11px;color:var(--muted)}
+.ent p{font-size:14px;line-height:1.55;margin-top:2px;overflow-wrap:anywhere}
+.ent.live{background:linear-gradient(90deg,var(--run-bg),transparent 70%);box-shadow:inset 2px 0 0 var(--accent)}
+.ent.live .eyebrow{color:var(--accent)}
+.codeline{font-family:var(--mono);font-size:12.5px;line-height:1.55;background:var(--sunken);border-radius:2px;padding:6px 8px;margin-top:4px;overflow-wrap:anywhere;color:var(--ink)}
+.codeline .fn{font-weight:500}
+.codeline .arg{color:#3d3f46}
+.kept{font-size:12px;color:var(--muted);margin-top:4px;display:flex;gap:6px;align-items:center}
+.ent details summary,.read-row summary{cursor:pointer;font-size:13px;color:var(--muted);list-style:none;display:flex;align-items:center;gap:6px;min-height:24px}
+.ent details summary::-webkit-details-marker,.read-row summary::-webkit-details-marker{display:none}
+.ent details summary:hover,.read-row summary:hover{color:var(--ink)}
+.ent details[open] .chev,.read-row[open] .chev{transform:rotate(90deg)}
+.chev{font-size:14px;transition:transform .15s}
+.plan-list{margin-top:6px;font-size:14px}
+.plan-list dt{font-size:12px;text-transform:uppercase;letter-spacing:.14em;font-weight:500;color:var(--muted);margin-top:10px;line-height:20px}
+.plan-list dd{line-height:1.5;margin-top:2px}
+.plan-list ol{counter-reset:o}
+.plan-list ol li{counter-increment:o;display:grid;grid-template-columns:20px 1fr;gap:4px}
+.plan-list ol li::before{content:counter(o);font-family:var(--mono);color:var(--muted);font-size:12px;padding-top:2px}
+.plan-list .qp{color:var(--muted)}
+.read-row{border-top:1px solid var(--rule);padding:10px 16px}
+.read-row>summary{justify-content:space-between;color:var(--ink)}
+.read-row>summary .l{display:flex;gap:8px;align-items:center;min-width:0}
+.read-row>summary b{font-weight:500}
+.read-row .body{padding-top:6px}
+.read-row.live{background:linear-gradient(90deg,var(--run-bg),transparent 70%);box-shadow:inset 2px 0 0 var(--accent)}
+.notice{display:grid;grid-template-columns:20px 1fr;gap:8px;background:var(--warn-bg);color:var(--warn);padding:10px 12px;margin:10px 16px;border-radius:2px;font-size:13px;line-height:1.5}
+.notice .ti{font-size:18px;margin-top:1px}
+.notice b{font-weight:600}
+.notice span{color:#4d2e00}
+
+/* ------- report ------- */
+.rep-slot{padding:64px 48px;display:grid;grid-template-columns:200px minmax(0,680px);gap:0 64px;border-top:1px solid var(--rule)}
+.rep-slot .ph{border:1px dashed var(--ctl);padding:32px;color:#3d3f46}
+.plist li{display:flex;justify-content:space-between;padding:10px 0;border-top:1px solid var(--rule)}
+.plist li:last-child{border-bottom:1px solid var(--rule)}
+.rep-band{border-top:1px solid var(--rule);background:var(--raised);padding:48px 48px 96px}
+.rep-grid{display:grid;grid-template-columns:200px minmax(0,680px);gap:0 64px;max-width:944px;margin:0 auto}
+.outline{position:sticky;top:24px;align-self:start}
+.outline h2{margin-bottom:12px}
+.outline a{display:block;padding:6px 0 6px 12px;color:var(--ink);text-decoration:none;font-size:14px;border-left:1px solid var(--rule);line-height:1.4}
+.outline a:hover{color:var(--accent);border-left-color:var(--accent)}
+.outline a[aria-current]{border-left:2px solid var(--accent);padding-left:11px;font-weight:500}
+.outline .meta{margin-top:20px;font-size:12px;color:var(--muted);line-height:1.5}
+.notice-top{max-width:680px;margin:0 0 40px;grid-template-columns:20px 1fr;margin-left:0;margin-right:0}
+.report{font-family:var(--serif);font-size:19px;line-height:1.65;max-width:66ch;color:var(--ink);font-variant-numeric:oldstyle-nums}
+.report h1{font-weight:400;font-size:40px;line-height:1.15;letter-spacing:-.02em;margin:4px 0 12px;text-wrap:balance}
+.report .sum{font-family:var(--sans);font-size:14px;color:var(--muted);line-height:1.5;font-variant-numeric:tabular-nums}
+.report .acts{display:flex;gap:12px;margin:24px 0 8px;font-family:var(--sans);flex-wrap:wrap}
+.report h2{font-weight:400;font-size:28px;line-height:1.2;letter-spacing:-.015em;margin:56px 0 12px;padding-top:24px;border-top:1px solid var(--rule);text-wrap:balance}
+.report h2 .s{font-family:var(--mono);font-size:12px;letter-spacing:0;color:var(--muted);display:block;margin-bottom:6px;font-weight:400}
+.report p{margin:0 0 1em;text-wrap:pretty}
+.report .lede{font-size:21px;line-height:1.55;margin-top:32px}
+.report ol.obj{margin:0 0 1em;padding-left:1.4em;list-style:decimal}
+.report ol.obj li{padding-left:.3em;margin-bottom:.2em}
+.cs{border-radius:2px;transition:background-color .12s}
+.cs.hl{background:var(--mark);box-decoration-break:clone;-webkit-box-decoration-break:clone}
+a.cite{font-family:var(--sans);font-size:13px;font-weight:500;vertical-align:super;line-height:0;text-decoration:none;display:inline-flex;align-items:center;justify-content:center;min-width:24px;min-height:24px;color:var(--accent);margin:0 -2px;border-radius:2px;font-variant-numeric:tabular-nums}
+a.cite:hover{text-decoration:underline;text-decoration-thickness:2px}
+.refs{margin-top:8px}
+.ref{display:grid;grid-template-columns:32px minmax(0,1fr) auto;gap:2px 8px;padding:16px 8px 16px 0;border-top:1px solid var(--rule);font-family:var(--sans);font-size:14px;line-height:1.5;scroll-margin-top:24px;border-radius:0}
+.ref:last-child{border-bottom:1px solid var(--rule)}
+.ref .num{font-family:var(--mono);font-size:13px;color:var(--muted);padding:2px 0 0 4px}
+.ref .tt{font-weight:500;font-size:15px}
+.ref .tt a{color:var(--accent)}
+.ref .url{font-family:var(--mono);font-size:13px;color:var(--muted);overflow-wrap:anywhere;display:block}
+.ref .ext{grid-column:2/4;color:#3d3f46;margin-top:4px}
+.ref .ext i{font-style:normal;font-size:12px;text-transform:uppercase;letter-spacing:.14em;font-weight:500;color:var(--muted);margin-right:8px}
+.ref .badges{display:flex;gap:6px;align-items:flex-start;flex-wrap:wrap;justify-content:flex-end}
+.ref.hl,.ref:target{background:var(--mark)}
+.ref.hl .url,.ref.hl .num,.ref.hl .ext i{color:#3d3f46}
+.foot{font-family:var(--sans);font-size:13px;color:var(--muted);margin-top:32px}
+
+/* ------- narrow ------- */
+@media (max-width:1199px){
+  .pad,.rh,.strip-head,.lanes-head,.rep-slot{padding-left:32px;padding-right:32px}
+  .nr{grid-template-columns:1fr}
+  .nr-main{border-right:0;padding:48px 32px 40px}
+  .nr-side{padding:32px}
+  .counters>div,.counters>div:first-child{padding-left:24px}
+  .rt th:first-child,.rt td:first-child,.runs h2{padding-left:32px}
+  .rep-band{padding:48px 32px 80px}
+  .rep-grid,.rep-slot{grid-template-columns:160px minmax(0,1fr);gap:0 40px}
+}
+@media (max-width:991px){
+  .span{border-inline:0}
+  .lanes{display:block;border-top:0}
+  .lane{display:none;height:auto;border-right:0}
+  .lane.is-active{display:flex}
+  .lane .scroll{padding:0 0 8px;overflow:visible}
+  .lane .ent,.lane .chat-t,.lane .read-row{padding-left:16px!important;padding-right:16px!important}
+  .lane .notice{margin-left:16px!important;margin-right:16px!important}
+  .lane-h{padding:0 16px!important}
+  .lane-tabs{display:flex;border-top:1px solid var(--rule);border-bottom:1px solid var(--rule);padding:0;position:sticky;top:0;background:var(--raised);z-index:5}
+  .tab{flex:1;min-height:44px;background:none;border:0;border-bottom:2px solid transparent;font-weight:500;font-size:14px;color:var(--muted);display:flex;align-items:center;justify-content:center;gap:6px;padding:0 4px;margin-bottom:-1px}
+  .tab[aria-selected=true]{color:var(--ink);border-bottom-color:var(--accent)}
+  .tab .livedot{width:8px;height:8px;border-radius:50%;background:var(--accent)}
+  .lanes-head{display:none}
+  .strip{display:block}
+  .scell,.scell:first-child,.scell:last-child{padding:16px;border-right:0;border-bottom:1px solid var(--rule)}
+  .strip:not(.expanded) .scell.done{display:none}
+  .strip-toggle{display:flex;width:100%;min-height:44px;align-items:center;justify-content:space-between;background:var(--raised);border:0;border-top:1px solid var(--rule);padding:0 16px;font-size:14px;font-weight:500;color:var(--ink)}
+  .strip-toggle .ti{font-size:18px}
+  .strip-head{padding:16px 16px 8px}
+  .rh{grid-template-columns:1fr;padding:24px 16px 20px;gap:16px}
+  .rh h1{font-size:30px}
+  .rh .ctl{padding-top:0}
+  .counters{grid-template-columns:1fr 1fr}
+  .counters>div,.counters>div:first-child{padding:14px 16px;border-right:1px solid var(--rule);border-bottom:1px solid var(--rule)}
+  .counters>div:nth-child(2n){border-right:0}
+  .counters>div:nth-child(n+3){border-bottom:0}
+  .counters .v{font-size:24px}
+  .closing{padding:12px 16px 16px;border-top:1px solid var(--rule)}
+  .navbar-ledger .inner{padding:0 16px;gap:12px}
+  .navbar-ledger ul,.navbar-ledger .who .tok{display:none}
+  .navbar-ledger .menu-btn{display:grid;place-items:center}
+  .navbar-ledger .who{margin-left:auto}
+  .navbar-ledger.open{height:auto;flex-wrap:wrap}
+  .navbar-ledger.open .inner{flex-wrap:wrap;padding-bottom:12px}
+  .navbar-ledger.open ul{display:flex;flex-direction:column;order:9;width:100%;margin:0}
+  .nr-main{padding:32px 16px}
+  .nr-main h1{font-size:32px}
+  .nr-main .lead{font-size:15px}
+  .ask{margin-top:28px}
+  .settings{grid-template-columns:1fr 1fr}
+  .settings>div:nth-child(3n){border-right:1px solid var(--rule)}
+  .settings>div:nth-child(2n){border-right:0}
+  .nr-side{padding:24px 16px}
+  .go .btn{width:100%;justify-content:center}
+  .runs h2{padding:24px 16px 12px}
+  .rt thead{display:none}
+  .rt,.rt tbody,.rt tr,.rt td{display:block}
+  .rt tr{padding:12px 16px;border-bottom:1px solid var(--rule)}
+  .rt td,.rt td:first-child{padding:2px 0;border:0}
+  .rt td.m{font-size:13px}
+  .rep-slot{display:block;padding:32px 16px}
+  .rep-band{padding:24px 16px 64px}
+  .rep-grid{display:block}
+  .outline{position:static;margin-bottom:24px}
+  .outline>h2{display:none}
+  .outline .full{display:none}
+  .outline details{border:1px solid var(--ctl);border-radius:2px}
+  .outline summary{min-height:44px;display:flex;align-items:center;justify-content:space-between;padding:0 12px;font-weight:500;cursor:pointer;list-style:none}
+  .outline summary::-webkit-details-marker{display:none}
+  .outline details a{padding:10px 12px;border-left:0;border-top:1px solid var(--rule)}
+  .outline details a[aria-current]{padding-left:10px;border-left:2px solid var(--accent)}
+  .report{font-size:18px;line-height:1.6}
+  .report h1{font-size:32px}
+  .report h2{font-size:24px;margin-top:40px}
+  .report .lede{font-size:19px}
+  .ref{grid-template-columns:28px 1fr;padding-right:0}
+  .ref .badges{grid-column:2;justify-content:flex-start;margin-top:6px}
+  .ref .ext{grid-column:2}
+  .notice-top{margin-bottom:28px}
+  
+}
+@media (max-width:991px){.outline .full{display:none}}
+@media (min-width:992px){.outline .compact-wrap{display:none}}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important;scroll-behavior:auto!important}}
+@media (max-width:520px){.settings{grid-template-columns:1fr}.settings>div,.settings>div:nth-child(2n),.settings>div:nth-child(3n){border-right:0}.counters .v small{display:block;margin:0}}
+</style>
+</head>
+<body>
+<a class="skip" href="#new">Skip to content</a>
+<div class="mockbar" role="note"><span><b>Mock-up A, Ledger.</b> Three screens in one file:</span>
+  <a href="#new">1 New research</a><a href="#run">2 Run, part-way</a><a href="#done">3 Finished report</a></div>
+
+<!-- ============ SCREEN 1: NEW RESEARCH ============ -->
+<section class="screen" id="new" aria-label="Screen 1, New research">
+<header class="navbar-ledger" data-nav>
+  <div class="inner">
+    <a class="brand" href="#new" aria-label="Gannet, home"><img src="lockup-white.svg" alt="gannet"></a>
+    <ul>
+      <li><a href="#new" aria-current="page"><i class="ti ti-plus" aria-hidden="true"></i>New research</a></li>
+      <li><a href="#run"><i class="ti ti-list-details" aria-hidden="true"></i>Runs</a></li>
+      <li><a href="#new"><i class="ti ti-adjustments-horizontal" aria-hidden="true"></i>Settings</a></li>
+    </ul>
+    <div class="who"><span class="user"><span class="av" aria-hidden="true">D</span>Dan</span></div>
+    <button class="menu-btn" type="button" aria-label="Menu" aria-expanded="false" data-menu><i class="ti ti-menu-2" aria-hidden="true"></i></button>
+  </div>
+</header>
+
+<main class="span">
+  <div class="nr band">
+    <div class="nr-main">
+      <p class="eyebrow">New research</p>
+      <h1>Ask a question, get a cited report</h1>
+      <p class="lead">Gannet plans the research, searches the web, weighs each source and writes a report in which every claim points at a page it read.</p>
+
+      <form class="ask" onsubmit="return false">
+        <label class="eyebrow big" for="q">Your question</label>
+        <textarea id="q" class="form-control" placeholder="For example: How do gannets dive?" rows="4">How do gannets dive?</textarea>
+        <div class="settings">
+          <div><label class="eyebrow" for="m">Main model</label>
+            <select id="m" class="form-select"><option>Standard</option><option>Deep</option></select>
+            <p class="hint">Plans, searches and writes</p></div>
+          <div><label class="eyebrow" for="s">Search service</label>
+            <select id="s" class="form-select"><option>Parallel</option><option>DuckDuckGo</option></select>
+            <p class="hint">Where the searches run</p></div>
+          <div><label class="eyebrow" for="r">Readers</label>
+            <select id="r" class="form-select"><option>Built-in, then browser</option><option>Built-in only</option></select>
+            <p class="hint">Tried in this order</p></div>
+          <div><label class="eyebrow" for="b1">Searches per round</label>
+            <input id="b1" class="form-control tnum" type="number" value="3" min="1" max="6">
+            <p class="hint">Up to 2 rounds</p></div>
+          <div><label class="eyebrow" for="b2">Pages to read</label>
+            <input id="b2" class="form-control tnum" type="number" value="8" min="1" max="30">
+            <p class="hint">Shared across rounds</p></div>
+          <div><label class="eyebrow" for="cs">Citation style</label>
+            <select id="cs" class="form-select"><option>APA</option><option>Numbered links</option></select>
+            <p class="hint">How references read</p></div>
+        </div>
+        <div class="go">
+          <button class="btn btn-primary" type="submit"><i class="ti ti-search" aria-hidden="true"></i>Start research</button>
+          <span class="note"><i class="ti ti-clock" aria-hidden="true"></i>A run usually takes 3 to 5 minutes. You can leave the page and come back</span>
+        </div>
+      </form>
+    </div>
+    <aside class="nr-side" aria-labelledby="how-h">
+      <h2 id="how-h">How a run goes</h2>
+      <ol class="how">
+        <li><span class="n">01</span><div><b>Plan</b><span class="d">Splits the question into objectives and a few searches, then checks for gaps after the first round</span></div></li>
+        <li><span class="n">02</span><div><b>Search</b><span class="d">Runs the searches and chooses which pages are worth reading</span></div></li>
+        <li><span class="n">03</span><div><b>Read</b><span class="d">One reader per page, several at once. Each source gets a score</span></div></li>
+        <li><span class="n">04</span><div><b>Write</b><span class="d">One section at a time. Any citation to a page that was not read is removed</span></div></li>
+      </ol>
+      <p style="margin-top:20px;font-size:13px;color:var(--muted);line-height:1.5">Page text is held for the run only. Gannet keeps the findings, the scores and the report, not the pages</p>
+    </aside>
+  </div>
+
+  <div class="runs">
+    <h2 class="eyebrow" id="rr">Recent runs</h2>
+    <table class="rt" aria-labelledby="rr">
+      <thead><tr><th scope="col">Question</th><th scope="col">State</th><th scope="col">Sources</th><th scope="col">Started</th><th scope="col"><span class="visually-hidden">Open</span></th></tr></thead>
+      <tbody>
+        <tr><td class="q">How do gannets dive?</td><td><span class="state run"><span class="dot" aria-hidden="true"></span>Running</span></td><td class="num">4 found, 3 read</td><td class="m">Today, 02:40</td><td><a href="#run">Open run<span class="visually-hidden"> for How do gannets dive?</span></a></td></tr>
+        <tr><td class="q">Is sodium-ion viable for grid storage?</td><td><span class="state done"><i class="ti ti-check" aria-hidden="true"></i>Finished</span></td><td class="num">17 found, 8 read</td><td class="m">Yesterday, 16:12</td><td><a href="#done">Open run<span class="visually-hidden"> for Is sodium-ion viable for grid storage?</span></a></td></tr>
+        <tr><td class="q">How are UK ISA limits set each year?</td><td><span class="state done"><i class="ti ti-check" aria-hidden="true"></i>Finished</span></td><td class="num">12 found, 6 read</td><td class="m">30th November, 09:05</td><td><a href="#done">Open run<span class="visually-hidden"> for How are UK ISA limits set each year?</span></a></td></tr>
+        <tr><td class="q">What changed in the 2026 building regulations?</td><td><span class="state bad"><i class="ti ti-player-stop" aria-hidden="true"></i>Stopped</span></td><td class="num">5 found, 2 read</td><td class="m">28th November, 14:31</td><td><a href="#done">Open run<span class="visually-hidden"> for What changed in the 2026 building regulations?</span></a></td></tr>
+      </tbody>
+    </table>
+  </div>
+</main>
+</section>
+<div class="screen-gap" aria-hidden="true"></div>
+
+<!-- ============ SCREEN 2: RUN, PART-WAY ============ -->
+<section class="screen" id="run" aria-label="Screen 2, Run part-way through">
+<header class="navbar-ledger" data-nav>
+  <div class="inner">
+    <a class="brand" href="#new" aria-label="Gannet, home"><img src="lockup-white.svg" alt="gannet"></a>
+    <ul>
+      <li><a href="#new"><i class="ti ti-plus" aria-hidden="true"></i>New research</a></li>
+      <li><a href="#run" aria-current="page"><i class="ti ti-list-details" aria-hidden="true"></i>Runs</a></li>
+      <li><a href="#new"><i class="ti ti-adjustments-horizontal" aria-hidden="true"></i>Settings</a></li>
+    </ul>
+    <div class="who"><span class="tok">tokens <b class="tnum">21.7k</b></span><span class="user"><span class="av" aria-hidden="true">D</span>Dan</span></div>
+    <button class="menu-btn" type="button" aria-label="Menu" aria-expanded="false" data-menu><i class="ti ti-menu-2" aria-hidden="true"></i></button>
+  </div>
+</header>
+
+<main class="span">
+  <div class="rh">
+    <div>
+      <p class="eyebrow">Run 7f3a, started 02:40</p>
+      <h1>How do gannets dive?</h1>
+      <p class="meta"><span><i class="ti ti-route" aria-hidden="true"></i>Round 1 of 2</span><span><i class="ti ti-world-search" aria-hidden="true"></i>Parallel</span><span><i class="ti ti-book-2" aria-hidden="true"></i>Reader: built-in</span><span><i class="ti ti-clock" aria-hidden="true"></i><span class="tnum">1m 48s</span> elapsed</span></p>
+    </div>
+    <div class="ctl">
+      <span class="state run" role="status"><span class="dot" aria-hidden="true"></span>Running: writing section 2 of 2</span>
+      <button class="btn btn-danger-line" type="button"><i class="ti ti-player-stop" aria-hidden="true"></i>Stop run</button>
+    </div>
+  </div>
+  <div class="counters band" role="group" aria-label="Run totals">
+    <div><div class="eyebrow">Searches</div><div class="v">3<small>of 3</small></div></div>
+    <div><div class="eyebrow">Pages read</div><div class="v">3<small>of 4</small></div></div>
+    <div><div class="eyebrow">Sections</div><div class="v">1<small>of 2</small></div></div>
+    <div><div class="eyebrow">Tokens</div><div class="v">21.7k<small>18.4k in, 3.3k out</small></div></div>
+  </div>
+
+  <div class="strip-head"><h2 class="eyebrow" id="sh">Searches</h2><span class="eyebrow tnum" style="text-transform:none;letter-spacing:.02em;font-size:13px">4 sources found, 3 scored</span></div>
+  <button class="strip-toggle" type="button" aria-expanded="false" data-strip><span>3 searches, 4 sources</span><i class="ti ti-chevron-down" aria-hidden="true"></i></button>
+  <div class="strip band" aria-labelledby="sh" data-strip-body>
+    <article class="scell done">
+      <header><span class="eyebrow">Round 0, search 1</span><span class="state done"><i class="ti ti-check" aria-hidden="true"></i>Done</span></header>
+      <h3 class="q">gannet diving</h3>
+      <p class="why">Why: start with the main topic</p>
+      <ol class="srcs">
+        <li><span class="sid">S1</span><div><span class="t"><a href="#">Diving</a></span><span class="host">a.example/dive</span></div><div class="side"><span class="score high"><b>78</b> high</span><span class="rd"><i class="ti ti-file-text" aria-hidden="true"></i>builtin</span></div></li>
+        <li><span class="sid">S2</span><div><span class="t"><a href="#">Plunge</a></span><span class="host">b.example/dive2</span></div><div class="side"><span class="score medium"><b>55</b> medium</span><span class="rd"><i class="ti ti-file-text" aria-hidden="true"></i>builtin</span></div></li>
+      </ol>
+    </article>
+    <article class="scell done">
+      <header><span class="eyebrow">Round 0, search 2</span><span class="state done"><i class="ti ti-check" aria-hidden="true"></i>Done</span></header>
+      <h3 class="q">gannet colonies</h3>
+      <p class="why">Why: nesting</p>
+      <ol class="srcs">
+        <li><span class="sid">S3</span><div><span class="t"><a href="#">Colonies</a></span><span class="host">c.example/colony</span></div><div class="side"><span class="score medium"><b>62</b> medium</span><span class="rd"><i class="ti ti-file-text" aria-hidden="true"></i>builtin</span></div></li>
+        <li><span class="sid">S1</span><div><span class="t"><a href="#">Diving</a></span><span class="host">a.example/dive</span></div><div class="side"><span class="also">Already found in search 1</span></div></li>
+      </ol>
+    </article>
+    <article class="scell">
+      <header><span class="eyebrow">Round 1, search 1</span><span class="state run"><span class="dot" aria-hidden="true"></span>Reading</span></header>
+      <h3 class="q">gannet nesting sites</h3>
+      <p class="why">Why: the gap check found no nesting sites</p>
+      <ol class="srcs">
+        <li><span class="sid">S4</span><div><span class="t"><a href="#">Nesting</a></span><span class="host">d.example/nest</span></div><div class="side"><span class="score pending">Waiting</span><span class="rd">for a reader</span></div></li>
+      </ol>
+    </article>
+  </div>
+
+  <div class="lanes-head"><h2 class="eyebrow" id="ch">Chats</h2><span class="eyebrow" style="text-transform:none;letter-spacing:.02em;font-size:13px">Each lane scrolls on its own</span></div>
+  <div class="lane-tabs" role="tablist" aria-label="Chats">
+    <button class="tab" role="tab" id="tab-plan" aria-selected="false" aria-controls="lane-plan" data-lane="plan">Plan</button>
+    <button class="tab" role="tab" id="tab-search" aria-selected="false" aria-controls="lane-search" data-lane="search">Search<span class="livedot" aria-hidden="true"></span><span class="visually-hidden">, live</span></button>
+    <button class="tab" role="tab" id="tab-read" aria-selected="false" aria-controls="lane-read" data-lane="read">Read<span class="livedot" aria-hidden="true"></span><span class="visually-hidden">, live</span></button>
+    <button class="tab" role="tab" id="tab-write" aria-selected="true" aria-controls="lane-write" data-lane="write">Write<span class="livedot" aria-hidden="true"></span><span class="visually-hidden">, live</span></button>
+  </div>
+  <div class="lanes band">
+
+    <!-- PLAN -->
+    <section class="lane" id="lane-plan" aria-labelledby="ch-plan" data-lane-pane="plan">
+      <div class="lane-h"><h3 id="ch-plan"><span class="n">01</span>Plan</h3><span class="state done"><i class="ti ti-check" aria-hidden="true"></i>Done</span></div>
+      <div class="scroll" tabindex="0" role="region" aria-label="Plan chats, scrollable">
+        <div class="chat-t"><span>Planner</span><span class="c">3 entries</span></div>
+        <div class="ent"><details><summary><i class="ti ti-chevron-right chev" aria-hidden="true"></i>Instructions</summary><p style="color:var(--muted);font-size:13px">You are gannet's planner. You plan web research for a question. Reply with one JSON object and nothing else</p></details></div>
+        <div class="ent"><div class="erow"><span class="eyebrow">Input</span><time>02:40:24</time></div><p>Question: How do gannets dive?</p></div>
+        <div class="ent"><div class="erow"><span class="eyebrow">Reply</span><time>02:40:24</time></div>
+          <dl class="plan-list">
+            <dt>Topic</dt><dd>Gannets</dd>
+            <dt>Objectives</dt><dd><ol><li>How gannets dive</li><li>How the body survives the impact</li><li>Where gannets nest</li></ol></dd>
+            <dt>Searches</dt><dd><ol><li><span>gannet diving <span class="qp">(diving)</span></span></li><li><span>gannet colonies <span class="qp">(nesting)</span></span></li></ol></dd>
+            <dt>Outline</dt><dd>Diving, Colonies</dd>
+          </dl></div>
+        <div class="chat-t" style="margin-top:8px;border-top:1px solid var(--rule);padding-top:16px"><span>Gap check, round 0</span><span class="c">3 entries</span></div>
+        <div class="ent"><div class="erow"><span class="eyebrow">Input</span><time>02:41:52</time></div><p>Question, objectives and the 2 searches already run</p></div>
+        <div class="ent"><div class="erow"><span class="eyebrow">Reply</span><time>02:41:55</time></div>
+          <dl class="plan-list"><dt>Gaps</dt><dd>Nesting sites</dd><dt>Follow-up search</dt><dd>gannet nesting sites <span class="qp">(nesting)</span></dd></dl>
+          <p style="margin-top:10px"><span class="state run"><i class="ti ti-refresh" aria-hidden="true"></i>Searching again</span></p></div>
+      </div>
+    </section>
+
+    <!-- SEARCH -->
+    <section class="lane" id="lane-search" aria-labelledby="ch-search" data-lane-pane="search">
+      <div class="lane-h"><h3 id="ch-search"><span class="n">02</span>Search</h3><span class="state run"><span class="dot" aria-hidden="true"></span>Running</span></div>
+      <div class="scroll" tabindex="0" role="region" aria-label="Search chats, scrollable">
+        <div class="chat-t"><span>Search, round 0</span><span class="c">Finished</span></div>
+        <div class="ent"><div class="erow"><span class="eyebrow">Tool call</span><time>02:41:01</time></div><div class="codeline"><span class="fn">search</span><span class="arg">("gannet diving", "start with the main topic")</span></div></div>
+        <div class="ent"><div class="erow"><span class="eyebrow">Tool result</span><time>02:41:03</time></div><div class="codeline">2 results: S1 Diving; S2 Plunge</div></div>
+        <div class="ent"><div class="erow"><span class="eyebrow">Tool result</span><time>02:41:09</time></div><div class="codeline">S1 read with builtin (280 characters)</div><p class="kept"><i class="ti ti-eye-off" aria-hidden="true"></i>Page text not kept</p></div>
+        <div class="ent"><div class="erow"><span class="eyebrow">Reply</span><time>02:41:22</time></div><p>Search finished: 1 search run, 2 pages read</p></div>
+      <div class="chat-t" style="margin-top:8px;border-top:1px solid var(--rule);padding-top:16px"><span>Search, round 1</span><span class="c">1 search, 1 page</span></div>
+        <div class="ent"><details><summary><i class="ti ti-chevron-right chev" aria-hidden="true"></i>Instructions</summary><p style="color:var(--muted);font-size:13px">You are gannet's searcher. You research a question on the web with two tools: search and read_page</p></details></div>
+        <div class="ent"><div class="erow"><span class="eyebrow">Input</span><time>02:41:56</time></div><p>Question, objectives, and the search to start from: gannet nesting sites (nesting)</p></div>
+        <div class="ent"><div class="erow"><span class="eyebrow">Tool call</span><time>02:41:57</time></div>
+          <div class="codeline"><span class="fn">search</span><span class="arg">("gannet nesting sites", "nesting")</span></div></div>
+        <div class="ent"><div class="erow"><span class="eyebrow">Tool result</span><time>02:41:58</time></div>
+          <div class="codeline">1 result: S4 Nesting</div>
+          <p class="kept"><i class="ti ti-eye-off" aria-hidden="true"></i>Search text not kept</p></div>
+        <div class="ent"><div class="erow"><span class="eyebrow">Tool call</span><time>02:42:00</time></div>
+          <div class="codeline"><span class="fn">read_page</span><span class="arg">(S4)</span></div></div>
+        <div class="ent live"><div class="erow"><span class="eyebrow">Tool result, live</span><time>02:42:03</time></div>
+          <div class="codeline" aria-live="polite" aria-atomic="false">Text of https://d.example/nest. Gannets return to the same cliff ledge each spring and rebuild the nest from seaweed and grass, and each pair keeps a small territory just out of reach of its neighbours<span class="caret" aria-hidden="true"></span></div>
+          <p class="kept"><i class="ti ti-clock-hour-4" aria-hidden="true"></i>This text is not saved. It is replaced by a short note when the page is read</p></div>
+        </div>
+    </section>
+
+    <!-- READ -->
+    <section class="lane" id="lane-read" aria-labelledby="ch-read" data-lane-pane="read">
+      <div class="lane-h"><h3 id="ch-read"><span class="n">03</span>Read</h3><span class="state run"><span class="dot" aria-hidden="true"></span>3 of 4 done</span></div>
+      <div class="scroll" tabindex="0" role="region" aria-label="Read chats, scrollable">
+        <details class="read-row"><summary><span class="l"><i class="ti ti-chevron-right chev" aria-hidden="true"></i><span class="sid">S1</span><b>Diving</b></span><span class="state done"><i class="ti ti-check" aria-hidden="true"></i>Done</span></summary>
+          <div class="body"><div class="eyebrow">Input</div><p style="font-size:14px">S1 Diving: page text (280 characters)</p><p class="kept"><i class="ti ti-eye-off" aria-hidden="true"></i>Page text not kept</p><div class="eyebrow" style="margin-top:8px">Reply</div><div class="codeline">{"findings":["Dives from up to 30 m, wings folded back"]}</div></div></details>
+        <details class="read-row"><summary><span class="l"><i class="ti ti-chevron-right chev" aria-hidden="true"></i><span class="sid">S2</span><b>Plunge</b></span><span class="state done"><i class="ti ti-check" aria-hidden="true"></i>Done</span></summary>
+          <div class="body"><div class="eyebrow">Reply</div><div class="codeline">{"findings":["Air sacs in the face and chest cushion the impact"]}</div></div></details>
+        <details class="read-row"><summary><span class="l"><i class="ti ti-chevron-right chev" aria-hidden="true"></i><span class="sid">S3</span><b>Colonies</b></span><span class="state done"><i class="ti ti-check" aria-hidden="true"></i>Done</span></summary>
+          <div class="body"><div class="eyebrow">Reply</div><div class="codeline">{"findings":["Breeds on cliffs and rocky islands in the North Atlantic"]}</div></div></details>
+        <details class="read-row live" open><summary><span class="l"><i class="ti ti-chevron-right chev" aria-hidden="true"></i><span class="sid">S4</span><b>Nesting</b></span><span class="state run"><span class="dot" aria-hidden="true"></span>Reading</span></summary>
+          <div class="body">
+            <div class="erow" style="display:flex;justify-content:space-between"><span class="eyebrow" style="color:var(--accent)">Input, live</span><time>02:42:05</time></div>
+            <div class="codeline" style="margin-bottom:8px">Question: How do gannets dive?<br>Source: Nesting (https://d.example/nest)</div>
+            <div class="erow" style="display:flex;justify-content:space-between"><span class="eyebrow" style="color:var(--accent)">Reply, live</span><time>02:42:07</time></div>
+            <div class="codeline" aria-live="polite" aria-atomic="false">{"findings":["Pairs reuse the same ledge each year","Nests are built from seaweed and grass<span class="caret" aria-hidden="true"></span></div>
+          </div></details>
+      </div>
+    </section>
+
+    <!-- WRITE -->
+    <section class="lane is-active" id="lane-write" aria-labelledby="ch-write" data-lane-pane="write">
+      <div class="lane-h"><h3 id="ch-write"><span class="n">04</span>Write</h3><span class="state run"><span class="dot" aria-hidden="true"></span>Section 2 of 2</span></div>
+      <div class="scroll" tabindex="0" role="region" aria-label="Write chats, scrollable">
+        <div class="chat-t"><span>Section 1, Diving</span><span class="c">Written</span></div>
+        <div class="ent"><details><summary><i class="ti ti-chevron-right chev" aria-hidden="true"></i>Instructions</summary><p style="color:var(--muted);font-size:13px">You are gannet's writer. You write one section of a research report from findings, citing every claim</p></details></div>
+        <div class="ent"><div class="erow"><span class="eyebrow">Input</span><time>02:42:12</time></div><p>Section: Diving. Findings from S1 and S2</p></div>
+        <div class="ent"><div class="erow"><span class="eyebrow">Reply</span><time>02:42:29</time></div>
+          <p>Northern gannets dive into the sea from heights of up to thirty metres and fold their wings just before they hit the water [S1]. Air sacs in the face and chest cushion the impact [S2]. A claim with an invented source should not survive [S99]</p></div>
+        <div class="notice" role="note"><i class="ti ti-alert-triangle" aria-hidden="true"></i><div><b>Citation removed in Diving</b><br><span>[S99] was dropped. No source S99 was given to the writer in this run</span></div></div>
+        <div class="chat-t" style="margin-top:8px;border-top:1px solid var(--rule);padding-top:16px"><span>Section 2, Colonies</span><span class="c">Writing</span></div>
+        <div class="ent"><div class="erow"><span class="eyebrow">Input</span><time>02:42:31</time></div><p>Section: Colonies. Findings from S3, with S4 still arriving</p></div>
+        <div class="ent live"><div class="erow"><span class="eyebrow">Reply, live</span><time>02:42:36</time></div>
+          <p aria-live="polite" aria-atomic="false">Northern gannets nest in large, noisy colonies on cliffs and rocky islands around the North Atlantic [S3]. Pairs return to the same ledge each year, and<span class="caret" aria-hidden="true"></span></p></div>
+      </div>
+    </section>
+  </div>
+
+  <div class="rep-slot">
+    <div><h2 class="eyebrow" id="rs">Report</h2></div>
+    <div>
+      <div class="ph"><b style="font-weight:500">The report appears here when both sections are written</b>
+        <p style="margin-top:6px;font-size:13px;color:var(--muted)">Citations are checked against the pages Gannet read before the report is shown</p>
+        <ul class="plist" style="margin-top:20px">
+          <li><span>1 Diving</span><span class="state done"><i class="ti ti-check" aria-hidden="true"></i>Written</span></li>
+          <li><span>2 Colonies</span><span class="state run"><span class="dot" aria-hidden="true"></span>Writing</span></li>
+        </ul></div>
+    </div>
+  </div>
+</main>
+</section>
+<div class="screen-gap" aria-hidden="true"></div>
+
+<!-- ============ SCREEN 3: FINISHED REPORT ============ -->
+<section class="screen" id="done" aria-label="Screen 3, Finished run and report">
+<header class="navbar-ledger" data-nav>
+  <div class="inner">
+    <a class="brand" href="#new" aria-label="Gannet, home"><img src="lockup-white.svg" alt="gannet"></a>
+    <ul>
+      <li><a href="#new"><i class="ti ti-plus" aria-hidden="true"></i>New research</a></li>
+      <li><a href="#run" aria-current="page"><i class="ti ti-list-details" aria-hidden="true"></i>Runs</a></li>
+      <li><a href="#new"><i class="ti ti-adjustments-horizontal" aria-hidden="true"></i>Settings</a></li>
+    </ul>
+    <div class="who"><span class="tok">tokens <b class="tnum">34.9k</b></span><span class="user"><span class="av" aria-hidden="true">D</span>Dan</span></div>
+    <button class="menu-btn" type="button" aria-label="Menu" aria-expanded="false" data-menu><i class="ti ti-menu-2" aria-hidden="true"></i></button>
+  </div>
+</header>
+
+<main class="span">
+  <div class="rh">
+    <div>
+      <p class="eyebrow">Run 7f3a, finished 02:44</p>
+      <p class="closing" style="padding:0;margin:8px 0 0;font-size:15px">Finished in <span class="tnum">3m 41s</span>: <span class="tnum">3</span> searches, <span class="tnum">4</span> pages read, <span class="tnum">2</span> sections, <span class="tnum">34.9k</span> tokens</p>
+    </div>
+    <div class="ctl" style="padding-top:12px">
+      <span class="state done"><i class="ti ti-check" aria-hidden="true"></i>Finished</span>
+      <a class="btn btn-ghost" href="#run" style="text-decoration:none"><i class="ti ti-messages" aria-hidden="true"></i>View chats</a>
+    </div>
+  </div>
+
+  <div class="rep-band">
+    <div class="rep-grid">
+      <nav class="outline" aria-label="Report sections">
+        <h2 class="eyebrow">Sections</h2>
+        <div class="full">
+          <a href="#r-obj" aria-current="location">Research objectives</a>
+          <a href="#r-dive">Diving</a>
+          <a href="#r-col">Colonies</a>
+          <a href="#r-refs">References</a>
+          <p class="meta tnum">4 sources read<br>4 cited<br>Citation coverage 100%</p>
+        </div>
+        <div class="compact-wrap"><details><summary>Sections<i class="ti ti-chevron-down" aria-hidden="true"></i></summary>
+          <a href="#r-obj" aria-current="location">Research objectives</a><a href="#r-dive">Diving</a><a href="#r-col">Colonies</a><a href="#r-refs">References</a></details></div>
+      </nav>
+
+      <article class="report-wrap">
+        <div class="notice notice-top" role="note"><i class="ti ti-alert-triangle" aria-hidden="true"></i><div><b>2 citations removed</b><br><span>[S99] in Diving and [S99] in Colonies pointed at no page Gannet read, so they are not in the report</span></div></div>
+        <div class="report">
+          <p class="eyebrow" style="font-family:var(--sans)">Report</p>
+          <h1>How do gannets dive?</h1>
+          <p class="sum">4 sources, 2 sections, citation coverage 100%</p>
+          <div class="acts">
+            <button class="btn btn-ghost" type="button"><i class="ti ti-copy" aria-hidden="true"></i>Copy report</button>
+            <button class="btn btn-ghost" type="button"><i class="ti ti-download" aria-hidden="true"></i>Download Markdown</button>
+          </div>
+          <p class="lede">Gannets dive from a height of up to thirty metres, with their wings folded, and the anatomy of the head and chest absorbs the impact. Pairs nest in dense colonies and return to the same ledge each year.</p>
+
+          <h2 id="r-obj">Research objectives</h2>
+          <ol class="obj"><li>How gannets dive</li><li>How the body survives the impact</li><li>Where gannets nest</li></ol>
+
+          <h2 id="r-dive"><span class="s">Section 1</span>Diving</h2>
+          <p><span class="cs" data-ref="1">Northern gannets dive into the sea from heights of up to thirty metres, and fold their wings back just before they hit the water<a class="cite" href="#ref-1" data-ref="1" aria-label="Reference 1: Diving">[1]</a>.</span> <span class="cs" data-ref="2">Air sacs in the face and chest cushion the impact of each dive, which is why the birds can fish this way all day<a class="cite" href="#ref-2" data-ref="2" aria-label="Reference 2: Plunge">[2]</a>.</span></p>
+          <p>Speed matters as much as height. <span class="cs hl" data-ref="2" data-demo>The long, narrow wings are swept back into a dart shape, so the bird enters the water at close to a hundred kilometres an hour<a class="cite" href="#ref-2" data-ref="2" aria-label="Reference 2: Plunge">[2]</a>.</span></p>
+
+          <h2 id="r-col"><span class="s">Section 2</span>Colonies</h2>
+          <p><span class="cs" data-ref="3">Northern gannets nest in large, noisy colonies on cliffs and rocky islands around the North Atlantic<a class="cite" href="#ref-3" data-ref="3" aria-label="Reference 3: Colonies">[3]</a>.</span> <span class="cs" data-ref="4">Pairs return to the same ledge each year, rebuild the nest from seaweed and grass, and keep a territory just out of reach of their neighbours<a class="cite" href="#ref-4" data-ref="4" aria-label="Reference 4: Nesting">[4]</a>.</span></p>
+          <p>The crowding is part of the strategy. Birds in a colony take turns to leave for the sea, and a returning bird finds its own ledge by call and by sight.</p>
+
+          <h2 id="r-refs"><span class="s">Sources</span>References</h2>
+          <ol class="refs">
+            <li class="ref" id="ref-1" data-ref="1"><span class="num tnum">1</span><div><span class="tt"><a href="#">Diving</a></span><span class="url">https://a.example/dive</span></div><div class="badges"><span class="score high"><b>78</b> high</span><span class="score medium" style="background:transparent;border-color:var(--rule)">builtin</span></div><p class="ext"><i>Extract</i>Dives from up to 30 m, wings folded back</p></li>
+            <li class="ref hl" id="ref-2" data-ref="2" data-demo><span class="num tnum">2</span><div><span class="tt"><a href="#">Plunge</a></span><span class="url">https://b.example/dive2</span></div><div class="badges"><span class="score medium"><b>55</b> medium</span><span class="score medium" style="background:transparent;border-color:var(--rule)">builtin</span></div><p class="ext"><i>Extract</i>Air sacs in the face and chest cushion the impact</p></li>
+            <li class="ref" id="ref-3" data-ref="3"><span class="num tnum">3</span><div><span class="tt"><a href="#">Colonies</a></span><span class="url">https://c.example/colony</span></div><div class="badges"><span class="score medium"><b>62</b> medium</span><span class="score medium" style="background:transparent;border-color:var(--rule)">builtin</span></div><p class="ext"><i>Extract</i>Breeds on cliffs and rocky islands in the North Atlantic</p></li>
+            <li class="ref" id="ref-4" data-ref="4"><span class="num tnum">4</span><div><span class="tt"><a href="#">Nesting</a></span><span class="url">https://d.example/nest</span></div><div class="badges"><span class="score medium"><b>66</b> medium</span><span class="score medium" style="background:transparent;border-color:var(--rule)">builtin</span></div><p class="ext"><i>Extract</i>Pairs reuse the same ledge each year</p></li>
+          </ol>
+          <p class="foot">Gannet keeps this report, the scores and the findings. It does not keep the text of the pages it read</p>
+        </div>
+      </article>
+    </div>
+  </div>
+</main>
+</section>
+
+<script>
+(function(){
+  var mq = window.matchMedia('(max-width: 991px)');
+  // lane tabs (narrow only)
+  var tabs = document.querySelectorAll('[data-lane]'), panes = document.querySelectorAll('[data-lane-pane]');
+  function show(name){
+    tabs.forEach(function(t){ var on = t.dataset.lane===name; t.setAttribute('aria-selected', on); t.tabIndex = on?0:-1; });
+    panes.forEach(function(p){ p.classList.toggle('is-active', p.dataset.lanePane===name); });
+  }
+  tabs.forEach(function(t,i){
+    t.addEventListener('click', function(){ show(t.dataset.lane); });
+    t.addEventListener('keydown', function(e){
+      var n = e.key==='ArrowRight'?1:e.key==='ArrowLeft'?-1:0; if(!n) return;
+      var j=(i+n+tabs.length)%tabs.length; tabs[j].focus(); show(tabs[j].dataset.lane); e.preventDefault();
+    });
+  });
+  function roles(){ panes.forEach(function(p){ if(mq.matches){p.setAttribute('role','tabpanel'); p.setAttribute('aria-labelledby','tab-'+p.dataset.lanePane);} else {p.removeAttribute('role'); p.setAttribute('aria-labelledby','ch-'+p.dataset.lanePane);} }); }
+  show('write'); roles(); document.querySelectorAll('#lane-search .scroll,#lane-write .scroll').forEach(function(e){ if(!mq.matches) e.scrollTop=e.scrollHeight; }); (mq.addEventListener||mq.addListener).call(mq,'change',roles);
+  // strip disclosure (narrow only)
+  var sb=document.querySelector('[data-strip]'), sbody=document.querySelector('[data-strip-body]');
+  if(sb){ sb.addEventListener('click', function(){ var o=sb.getAttribute('aria-expanded')!=='true'; sb.setAttribute('aria-expanded',o); sbody.classList.toggle('expanded',o); }); }
+  // menu
+  document.querySelectorAll('[data-menu]').forEach(function(b){ b.addEventListener('click', function(){ var nav=b.closest('[data-nav]'); var o=!nav.classList.contains('open'); nav.classList.toggle('open',o); b.setAttribute('aria-expanded',o); }); });
+  // citation <-> reference highlight
+  function mark(n,on){ document.querySelectorAll('.cs[data-ref="'+n+'"], .ref[data-ref="'+n+'"]').forEach(function(el){ el.classList.toggle('hl',on); }); }
+  var cleared=false; function clearDemo(){ if(cleared) return; cleared=true; document.querySelectorAll('[data-demo]').forEach(function(e){e.classList.remove('hl');}); }
+  document.querySelectorAll('.cs[data-ref], .ref[data-ref]').forEach(function(el){
+    var n=el.dataset.ref;
+    el.addEventListener('mouseenter',function(){clearDemo();mark(n,true);}); el.addEventListener('mouseleave',function(){mark(n,false);});
+    el.addEventListener('focusin',function(){clearDemo();mark(n,true);}); el.addEventListener('focusout',function(){mark(n,false);});
+  });
+})();
+</script>
+</body>
+</html>

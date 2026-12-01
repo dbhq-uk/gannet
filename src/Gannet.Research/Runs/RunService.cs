@@ -92,6 +92,16 @@ public sealed partial class RunService(IRunStore store, ResearchRunner runner, I
         }
     }
 
+    public async Task<IReadOnlyList<RunEvent>> EventsAsync(string id, Caller caller, CancellationToken ct)
+    {
+        if (await GetAsync(id, caller, ct) is null)
+        {
+            return [];
+        }
+
+        return live.TryGetValue(id, out var running) ? running.Snapshot() : await store.GetEventsAsync(id, ct);
+    }
+
     public async Task<RunView?> WaitAsync(string id, Caller caller, TimeSpan wait, CancellationToken ct)
     {
         if (await GetAsync(id, caller, ct) is null)
@@ -247,6 +257,7 @@ public sealed partial class RunService(IRunStore store, ResearchRunner runner, I
                 ReportMarkdown = final.Report?.Markdown,
                 References = final.Report?.References ?? [],
                 CitationCoverage = final.Report?.CitationCoverage,
+                CitationOffsets = final.Report?.CitationOffsets,
             }, deleteCheckpoints: true);
         }
         catch (Exception) when (cts.IsCancellationRequested && running.CancelRequested)

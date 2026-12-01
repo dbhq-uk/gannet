@@ -23,6 +23,18 @@ public class CitationNumbererTests
     }
 
     [Fact]
+    public void Prose_is_left_as_the_model_wrote_it_and_the_real_citations_are_recorded_by_position()
+    {
+        var numbered = CitationNumberer.Number([new("A", "Typed [1] and `[S1]`. Real [S1] then [S1].")], [S(1)], CitationStyles.Get("apa"), Accessed);
+
+        var text = numbered.Sections[0].Markdown;
+        Assert.Equal("Typed [1] and `[S1]`. Real [1] then [1].", text);
+        Assert.Equal(2, numbered.CitationOffsets[0].Count);
+        Assert.All(numbered.CitationOffsets[0], at => Assert.Equal("[1]", text.Substring(at, 3)));
+        Assert.Equal(text.IndexOf("Real [1]", StringComparison.Ordinal) + 5, numbered.CitationOffsets[0][0]);
+    }
+
+    [Fact]
     public void Sources_never_cited_get_no_reference()
     {
         var numbered = CitationNumberer.Number([new("A", "No citations here.")], [S(1)], CitationStyles.Get("apa"), Accessed);

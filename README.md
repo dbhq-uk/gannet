@@ -37,6 +37,12 @@ Sai Goddu, a Python project on LangGraph. Its default list of trusted domains
 for credibility scoring is adapted from that project, which is why its MIT
 notice is in [`LICENSE`](LICENSE).
 
+## Credits
+
+The web interface is built on [Tabler](https://tabler.io) and its icon font (MIT), and is set in
+[Geist](https://vercel.com/font) (SIL Open Font Licence 1.1). Their files are vendored under
+`src/Gannet.Web/wwwroot/lib/` by `scripts/vendor-tabler.sh`, with their licences beside them.
+
 ## Licence
 
 MIT. See [`LICENSE`](LICENSE).

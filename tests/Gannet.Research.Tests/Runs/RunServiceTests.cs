@@ -54,6 +54,9 @@ public sealed class RunServiceTests : IAsyncDisposable
     {
         public bool Frozen { get; set; }
 
+        /// <summary>Every step-progress key written, so a test can show there was something to clean up.</summary>
+        public System.Collections.Concurrent.ConcurrentBag<string> ProgressWrites { get; } = [];
+
         /// <summary>When set, reading a checkpoint blob (not its index) throws this, like a storage fault.</summary>
         public Func<Exception>? CheckpointReadFault { get; set; }
 
@@ -62,6 +65,11 @@ public sealed class RunServiceTests : IAsyncDisposable
 
         public async Task PutAsync(string key, ReadOnlyMemory<byte> content, CancellationToken ct)
         {
+            if (key.Contains("/progress/", StringComparison.Ordinal))
+            {
+                ProgressWrites.Add(key);
+            }
+
             if (BeforePut is { } hook)
             {
                 await hook(key, content);
@@ -158,7 +166,24 @@ public sealed class RunServiceTests : IAsyncDisposable
         Assert.NotEmpty(done.Sources);
         Assert.True(done.Usage.Calls > 0);
         Assert.Contains(await service.WatchAsync(started.Id, Caller.Local, CancellationToken.None).ToListAsync(), e => e is RunFinished { Status: RunStatus.Completed });
+        Assert.NotEmpty(blobs.ProgressWrites);   // there was step progress, and it is gone with the checkpoints
         Assert.Empty(await blobs.ListAsync($"checkpoints/{started.Id}/", CancellationToken.None));
+    }
+
+    [Fact]
+    public async Task A_finished_runs_citation_offsets_are_saved_and_survive_the_stores_json_round_trip()
+    {
+        var (service, host, _) = Start();
+        await host.StartAsync(CancellationToken.None);
+
+        var started = await service.StartAsync(Request(), CancellationToken.None);
+        await UntilAsync(service, started.Id, r => r.Status == RunStatus.Completed);
+
+        // Read straight from the store: the record as it was written to and parsed from JSON.
+        var saved = await new RunStore(blobs, TimeProvider.System).GetAsync(started.Id, CancellationToken.None);
+        Assert.NotNull(saved?.CitationOffsets);
+        Assert.NotEmpty(saved.CitationOffsets);
+        Assert.All(saved.CitationOffsets, at => Assert.Matches(@"^\[\d+\]", saved.ReportMarkdown!.Substring(at)));
     }
 
     [Fact]
@@ -235,6 +260,28 @@ public sealed class RunServiceTests : IAsyncDisposable
         Assert.Empty(await service.ListAsync(stranger, all: true, CancellationToken.None));
         Assert.NotNull(await service.GetAsync(started.Id, new Caller("admin@example.com", IsAdmin: true), CancellationToken.None));
         await UntilAsync(service, started.Id, r => r.Status == RunStatus.Completed);
+    }
+
+    [Fact]
+    public async Task Events_of_another_owners_run_are_empty_for_a_stranger_and_a_live_snapshot_for_the_owner()
+    {
+        var gate = new TaskCompletionSource();
+        var (service, host, h) = Start(extractGate: gate);
+        await host.StartAsync(CancellationToken.None);
+        var started = await service.StartAsync(Request(owner: "dan@dbhq.uk"), CancellationToken.None);
+        await h.World.ExtractStarted.Task.WaitAsync(Limit);
+        await SettledAtExtractAsync(service, started.Id);
+
+        // The run is held in the extract step, so it is live: the owner reads the live snapshot, which has no end yet.
+        var owner = new Caller("dan@dbhq.uk", IsAdmin: false);
+        var snapshot = await service.EventsAsync(started.Id, owner, CancellationToken.None);
+        Assert.NotEmpty(snapshot);
+        Assert.DoesNotContain(snapshot, e => e is RunFinished);
+        Assert.Empty(await service.EventsAsync(started.Id, new Caller("someone@example.com", IsAdmin: false), CancellationToken.None));
+
+        gate.TrySetResult();
+        await UntilAsync(service, started.Id, r => r.Status == RunStatus.Completed);
+        Assert.Contains(await service.EventsAsync(started.Id, Caller.Local, CancellationToken.None), e => e is RunFinished);
     }
 
     [Fact]
@@ -671,6 +718,7 @@ public sealed class RunServiceTests : IAsyncDisposable
         var saved = await SavedEventsAsync(started.Id);
         Assert.Single(saved, e => e is ChatEntry { Kind: ChatEntryKind.Note, Text: "The saved progress could not be restored, so the run started again." });
         Assert.Single(saved, e => e is RunFinished);
+        Assert.NotEmpty(blobs.ProgressWrites);
         Assert.Empty(await blobs.ListAsync($"checkpoints/{started.Id}/", CancellationToken.None));
     }
 

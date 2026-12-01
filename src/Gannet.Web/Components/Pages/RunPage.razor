@@ -1,0 +1,401 @@
+@page "/runs/{Id}"
+@implements IAsyncDisposable
+@using Gannet.Core.Domain
+@using Gannet.Core.Events
+@using Gannet.Core.Storage
+@using Gannet.Research.Runs
+@using Gannet.Web.Components.Run
+@using Microsoft.JSInterop
+@inject IRunService Runs
+@inject CurrentCaller CurrentCaller
+@inject TimeProvider Time
+@inject IJSRuntime Js
+@inject ILogger<RunPage> Log
+
+<PageTitle>@(run?.Question ?? "Run") - gannet</PageTitle>
+
+@if (loaded && run is null)
+{
+    <section class="run-missing">
+        <h1>Run not found</h1>
+        <p class="lede">There is no run here.</p>
+        <p><a href="/runs">See your runs</a></p>
+    </section>
+}
+else if (run is not null)
+{
+    <section class="run-header run-h" aria-labelledby="run-t">
+        <div class="top">
+            <div>
+                <div class="eyebrow">Run @run.Id[2..Math.Min(run.Id.Length, 6)] · started @UiDates.Long(run.StartedAt ?? run.CreatedAt)</div>
+                <h1 id="run-t">@run.Question</h1>
+                <div class="status @run.Status.ToString().ToLowerInvariant()" role="status">@StatusLine()</div>
+                @if (model.Started is { } started)
+                {
+                    <p class="settings">@started.Mode.ToString().ToLowerInvariant() mode; main @started.MainModel, fast @started.FastModel; search @started.Search; readers @string.Join(", ", started.Readers)</p>
+                }
+            </div>
+            <div class="actions">
+                @if (Active)
+                {
+                    <button type="button" class="btn btn-outline cancel" @onclick="CancelAsync"><i class="ti ti-player-stop" aria-hidden="true"></i>Stop run</button>
+                }
+
+                @if (run.Status is RunStatus.Failed or RunStatus.Interrupted)
+                {
+                    <button type="button" class="btn btn-pill-primary resume" @onclick="ResumeAsync">Resume</button>
+                }
+
+                @if (run.Status is RunStatus.Completed or RunStatus.Failed or RunStatus.Cancelled)
+                {
+                    <button type="button" class="btn btn-outline replay" @onclick="ReplayAsync" disabled="@replaying"><i class="ti ti-player-play" aria-hidden="true"></i>Replay timeline</button>
+                }
+            </div>
+        </div>
+
+        @if (watchFailed)
+        {
+            <div class="notice failure watch-lost" role="alert"><i class="ti ti-plug-connected-x" aria-hidden="true"></i><span>Live updates stopped. Reload the page to see where the run has got to.</span></div>
+        }
+
+        @if (run.Status is RunStatus.Failed or RunStatus.Interrupted && run.Error is not null)
+        {
+            <div class="notice failure" role="alert"><i class="ti ti-alert-circle" aria-hidden="true"></i><span>@RunText.FailureText(run.Error)</span></div>
+        }
+
+        <div class="counters" aria-label="Run totals">
+            @if (!modelLoaded)
+            {
+                <span class="loading">Loading the run</span>
+            }
+            else
+            {
+                <span>searches <b>@model.SearchCount</b></span>
+                <span>pages read <b>@model.PagesRead/@model.Sources.Count</b></span>
+                <span>sections <b>@model.SectionsDone/@model.SectionTotal</b></span>
+                <span>tokens <b>@RunText.Number(Usage.InputTokens)</b> in, <b>@RunText.Number(Usage.OutputTokens)</b> out</span>
+                @if (Elapsed is { } elapsed)
+                {
+                    <span>elapsed <b>@RunText.Duration(elapsed)</b></span>
+                }
+            }
+        </div>
+    </section>
+
+    <SearchStrip Model="model" Active="Active" Loading="!modelLoaded" />
+
+    <div class="lanes-h">
+        <h2>Conversations</h2>
+        <span class="eyebrow">what each stage said and did</span>
+    </div>
+    <ChatColumns Model="model" Active="Active" Loading="!modelLoaded" />
+
+    @if (run.Status == RunStatus.Completed && run.ReportMarkdown is not null)
+    {
+        <section class="report-section" aria-label="Finished report">
+            <div class="rep-meta report-tools">
+                <span><span class="dot" aria-hidden="true"></span>@FinishedText()</span>
+                <span><b>@run.References.Count</b> @(run.References.Count == 1 ? "source" : "sources")</span>
+                <span class="coverage">citation coverage <b>@RunText.Percent(run.CitationCoverage ?? 0)</b></span>
+                <span>@run.Usage.Calls model calls, tokens <b>@RunText.Number(run.Usage.InputTokens)</b> in, <b>@RunText.Number(run.Usage.OutputTokens)</b> out</span>
+                <span class="acts">
+                    <span class="copy-state @(copy == CopyState.Failed ? "bad" : null)" role="status">@(copy switch { CopyState.Copied => "Copied", CopyState.Failed => "Copy failed", _ => string.Empty })</span>
+                    <button type="button" class="btn btn-outline copy-md" @onclick="CopyAsync"><i class="ti ti-copy" aria-hidden="true"></i>Copy markdown</button>
+                    <a class="btn btn-outline export-md" href="/runs/@run.Id/export?format=md&download=true"><i class="ti ti-download" aria-hidden="true"></i>Markdown</a>
+                    <a class="btn btn-outline export-html" href="/runs/@run.Id/export?format=html&download=true"><i class="ti ti-download" aria-hidden="true"></i>HTML</a>
+                    <a class="btn btn-outline export-txt" href="/runs/@run.Id/export?format=txt&download=true"><i class="ti ti-download" aria-hidden="true"></i>Text</a>
+                </span>
+            </div>
+            <ReportView Run="run" RemovedCitations="model.RemovedCitations" />
+        </section>
+    }
+}
+
+@code {
+    private static readonly TimeSpan RenderInterval = TimeSpan.FromMilliseconds(100);
+    private static readonly TimeSpan ReplayStep = TimeSpan.FromMilliseconds(40);
+
+    [Parameter] public string Id { get; set; } = string.Empty;
+
+    private RunRecord? run;
+    private bool loaded;
+    private bool replaying;
+    private bool needsWatch;
+    private bool modelLoaded;
+    private TimelineModel? watchTarget;
+    private TimelineModel model = new();
+    private CancellationTokenSource? watching;
+    private Caller caller = Caller.Local;
+    private DateTimeOffset lastRender = DateTimeOffset.MinValue;
+    private ITimer? trailing;
+    private ITimer? copyReset;
+    private bool watchFailed;
+    private CopyState copy;
+
+    private enum CopyState
+    {
+        None,
+        Copied,
+        Failed,
+    }
+
+    private bool Active => run?.Status is RunStatus.Queued or RunStatus.Running;
+
+    private UsageTotals Usage => model.Usage.Calls > 0 ? model.Usage : run?.Usage ?? UsageTotals.Zero;
+
+    private TimeSpan? Elapsed => model.Elapsed ?? (run?.StartedAt is { } s && run.FinishedAt is { } f ? f - s : null);
+
+    protected override async Task OnParametersSetAsync()
+    {
+        caller = await CurrentCaller.GetAsync();
+        var found = await Runs.GetAsync(Id, caller, CancellationToken.None);
+
+        // The saved events seed the timeline, so a first paint (the prerender, which never opens a watch) shows the run as far as it has got.
+        // They are read into a model of their own and swapped in with the run, so the old page stays on screen until the new one is ready.
+        var seeded = new TimelineModel();
+        if (found is not null)
+        {
+            if (run?.Id != found.Id)
+            {
+                // A different run: stop the old run's watch first, so it cannot write its timeline under the new header,
+                // then show the new header now, with the loading wording, rather than the previous run's timeline.
+                StopWatching();
+                run = found;
+                model = new TimelineModel();
+                modelLoaded = false;
+                loaded = true;
+            }
+
+            foreach (var e in await Runs.EventsAsync(Id, caller, CancellationToken.None))
+            {
+                seeded.Apply(e);
+            }
+        }
+
+        run = found;
+        model = seeded;
+        loaded = true;
+        modelLoaded = true;
+
+        // The subscription starts after the first render, so a page that is only prerendered never opens one.
+        needsWatch = run is not null;
+    }
+
+    protected override void OnAfterRender(bool firstRender)
+    {
+        if (needsWatch)
+        {
+            needsWatch = false;
+            StartWatching();
+        }
+    }
+
+    /// <summary>Follows the run. The watch folds its history into a model of its own and takes over from the one on screen once it has caught up, so a seeded page never flashes empty.</summary>
+    private void StartWatching()
+    {
+        StopWatching();
+        watching = new CancellationTokenSource();
+        var into = new TimelineModel();
+        var shown = model.Applied;
+        watchTarget = into;
+        if (shown == 0)
+        {
+            model = into;
+        }
+
+        watchFailed = false;
+        _ = WatchAsync(into, shown, watching.Token);
+    }
+
+    private void StopWatching()
+    {
+        watchTarget = null;
+        watching?.Cancel();
+        watching?.Dispose();
+        watching = null;
+        trailing?.Dispose();
+        trailing = null;
+    }
+
+    private async Task WatchAsync(TimelineModel into, int shown, CancellationToken ct)
+    {
+        try
+        {
+            await foreach (var e in Runs.WatchAsync(Id, caller, ct))
+            {
+                var now = e is RunFinished or ReportReady;
+                if (e is RunFinished)
+                {
+                    // RunService publishes this only after the record is saved, so the record read here is the final one.
+                    var final = await Runs.GetAsync(Id, caller, ct);
+                    await InvokeAsync(() => run = final ?? run);
+                }
+
+                await InvokeAsync(() =>
+                {
+                    // A watch that has since been replaced (Resume, Replay, another run) must not write into the new model.
+                    if (ReferenceEquals(into, watchTarget))
+                    {
+                        into.Apply(e);
+                        model = into.Applied >= shown ? into : model;
+                        Invalidate(now);
+                    }
+                });
+            }
+
+            var latest = await Runs.GetAsync(Id, caller, ct);
+            await InvokeAsync(() =>
+            {
+                if (ReferenceEquals(into, watchTarget))
+                {
+                    model = into;
+                }
+
+                run = latest ?? run;
+                Invalidate(true);
+            });
+        }
+        catch (OperationCanceledException)
+        {
+            // Left the page, or the watch was replaced.
+        }
+        catch (Exception e)
+        {
+            // Never shown: it can name paths or services. The user gets gannet's own words, and the log gets the detail.
+            Log.LogError(e, "The live watch of run {RunId} failed", Id);
+            await InvokeAsync(() =>
+            {
+                if (ReferenceEquals(into, watchTarget))
+                {
+                    watchFailed = true;
+                    Invalidate(true);
+                }
+            });
+        }
+    }
+
+    private async Task CopyAsync()
+    {
+        try
+        {
+            await Js.InvokeVoidAsync("navigator.clipboard.writeText", run?.ReportMarkdown ?? string.Empty);
+            copy = CopyState.Copied;
+        }
+        catch (JSException)
+        {
+            copy = CopyState.Failed;
+        }
+
+        copyReset?.Dispose();
+        copyReset = Time.CreateTimer(
+            _ => _ = InvokeAsync(() =>
+            {
+                copy = CopyState.None;
+                StateHasChanged();
+            }),
+            null,
+            TimeSpan.FromSeconds(2),
+            Timeout.InfiniteTimeSpan);
+    }
+
+    /// <summary>Draws now, or at most every 100 ms: a skipped draw is made by a timer, so the last event is never left unshown. Runs on the renderer's dispatcher.</summary>
+    private void Invalidate(bool now)
+    {
+        var since = Time.GetUtcNow() - lastRender;
+        if (now || since >= RenderInterval)
+        {
+            trailing?.Dispose();
+            trailing = null;
+            lastRender = Time.GetUtcNow();
+            StateHasChanged();
+        }
+        else if (trailing is null)
+        {
+            trailing = Time.CreateTimer(
+                _ => _ = InvokeAsync(() =>
+                {
+                    trailing?.Dispose();
+                    trailing = null;
+                    lastRender = Time.GetUtcNow();
+                    StateHasChanged();
+                }),
+                null,
+                RenderInterval - since,
+                Timeout.InfiniteTimeSpan);
+        }
+    }
+
+    private async Task CancelAsync() => await Runs.CancelAsync(Id, caller, CancellationToken.None);
+
+    private async Task ResumeAsync()
+    {
+        if (await Runs.ResumeAsync(Id, caller, CancellationToken.None))
+        {
+            run = await Runs.GetAsync(Id, caller, CancellationToken.None);
+            StartWatching();
+        }
+    }
+
+    private async Task ReplayAsync()
+    {
+        replaying = true;
+        StopWatching();
+        watching = new CancellationTokenSource();
+        var ct = watching.Token;
+        try
+        {
+            var events = new List<RunEvent>();
+            await foreach (var e in Runs.WatchAsync(Id, caller, ct))
+            {
+                events.Add(e);
+            }
+
+            model = new TimelineModel();
+            foreach (var e in events)
+            {
+                model.Apply(e);
+                StateHasChanged();
+                await Task.Delay(ReplayStep, Time, ct);
+            }
+        }
+        catch (OperationCanceledException)
+        {
+            // Left the page.
+        }
+        finally
+        {
+            replaying = false;
+        }
+
+        StateHasChanged();
+    }
+
+    private MarkupString StatusLine()
+    {
+        var word = UiRuns.Status(run!.Status);
+        var text = System.Net.WebUtility.HtmlEncode(run.Status switch
+        {
+            RunStatus.Queued => $"{word} · waiting for its turn",
+            RunStatus.Running when model.Sections.Count > 0 => $"{word} · writing section {Math.Min(model.SectionsDone + 1, Math.Max(model.SectionTotal, 1))} of {model.SectionTotal}",
+            RunStatus.Running => $"{word} · researching",
+            RunStatus.Completed => $"{word} {FinishedAtText()}",
+            _ => word,
+        });
+        return new MarkupString(Active
+            ? $"<span class=\"dot\" aria-hidden=\"true\"></span><span class=\"live\">{text}</span>"
+            : run.Status is RunStatus.Failed or RunStatus.Interrupted
+                ? $"<span class=\"dot bad\" aria-hidden=\"true\"></span><span class=\"failed\">{text}</span>"
+                : $"<span class=\"dot off\" aria-hidden=\"true\"></span><span class=\"done\">{text}</span>");
+    }
+
+    private string FinishedAtText() => run!.FinishedAt is { } at ? $"{UiDates.Long(at)}, {at:HH:mm}" : string.Empty;
+
+    private string FinishedText() => Elapsed is { } elapsed ? $"finished in {RunText.Duration(elapsed)}" : "finished";
+
+    public ValueTask DisposeAsync()
+    {
+        StopWatching();
+        copyReset?.Dispose();
+        return ValueTask.CompletedTask;
+    }
+}

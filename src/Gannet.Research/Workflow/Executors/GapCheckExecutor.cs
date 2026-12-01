@@ -72,7 +72,7 @@ public sealed class GapCheckExecutor(RunContext run) : Executor<ResearchState, R
         if (usable < 2)
         {
             throw new ResearchGuardException(ExecutorIds.GapCheck,
-                $"Only {usable} usable {(usable == 1 ? "source was" : "sources were")} found; at least 2 are needed. Try a broader question, another search service, or a lower minimum credibility.");
+                (usable == 0 ? "No usable sources were found;" : "Only 1 usable source was found;") + " at least 2 are needed. Try a broader question, another search service, or a lower minimum credibility.");
         }
 
         return state with { SearchAgain = false, PendingQueries = [], Usage = usage };

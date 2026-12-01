@@ -1,0 +1,644 @@
+<!doctype html>
+<!--
+Gannet UI mockup, direction 2: Workbench (round 2). Built on Tabler 1.7.0 with variable overrides.
+References used (docs/design/refero-research.md, Refero MCP, 1st December 2026):
+ R2 Firecrawl (primary): one #f9f9f9 canvas, ruled contiguous cells, numbered mono chapter markers, 500 weight, one heat accent, shadow only on the start form.
+ R14 / R15: run-page density, four equal columns, sticky headers, 32px rows. R13: timestamp log rows. R8: sticky right sources rail.
+Decision ledger:
+ 1. Square ruled cells, no cards. Rules are #e0e0e0 (layout only, not needed for contrast); controls use #8c8c8c.
+ 2. Chapters "[ 01 / 04 ] PLAN" in mono, index in deep heat #b93a0a. Heat also on the primary button, outcome numbers and citation numbers. Never on body links.
+ 3. Search strip is one dense table (sticky header, 32px rows, grouped by search). At 390px the same table turns into stacked rows by CSS.
+ 4. Chats: timestamp rows, tool calls in a mono panel, saved result under it. Redaction line "page text not kept" is plain muted text.
+ 5. Report: 768px story column + 360px sticky references rail with current section marked. Closing line copies R17.
+ 6. Status blue #2a6dfb is the 6px dot only. Weight 500, never 700.
+ 7. Fonts: Tabler system-ui and ui-monospace stacks. No web fonts loaded.
+ 8. Narrow: sidebar becomes offcanvas, columns become sticky 44px tabs with a live dot, counters 2 by 2.
+Computed contrast (WCAG 2.2): ink #262626 on #f9f9f9 14.4; support #616161 5.9; muted #727272 4.6 (4.8 on white); annotation #6b6b6b 5.1;
+ deep heat #b93a0a text on canvas 5.4; white on deep heat button 5.7; control border #8c8c8c on white 3.4 (needs 3); focus ring #b93a0a on canvas 5.4.
+ Status: success #1f6b2e on #eaf6ec 5.9; danger #a8201a on #fdecea 6.4; warning #7a4a00 on #fff4d6 6.8.
+-->
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Gannet - Workbench mockup</title>
+<link rel="icon" href="../../assets/logo.svg" type="image/svg+xml">
+<link rel="stylesheet" href="vendor/tabler/css/tabler.min.css">
+<link rel="stylesheet" href="vendor/tabler-icons/tabler-icons.min.css">
+<style>
+:root,[data-bs-theme=light]{
+  --tblr-body-bg:#f9f9f9;--tblr-bg-surface:#f9f9f9;--tblr-bg-surface-secondary:#eaeaea;
+  --tblr-body-color:#262626;--tblr-secondary-color:#616161;--tblr-border-color:#e0e0e0;
+  --tblr-primary:#b93a0a;--tblr-primary-rgb:185,58,10;--tblr-link-color:#262626;
+  --tblr-border-radius:0;--tblr-border-radius-sm:6px;--tblr-border-radius-lg:10px;
+  --tblr-card-box-shadow:none;--tblr-focus-ring-color:#b93a0a;--tblr-font-weight-bold:500;
+  --tblr-font-monospace:ui-monospace,"Geist Mono",SFMono-Regular,Menlo,Consolas,monospace;
+  --canvas:#f9f9f9;--ink:#262626;--support:#616161;--muted:#727272;--rule:#e0e0e0;--ctl:#8c8c8c;
+  --heat:#fa5d19;--deep:#b93a0a;--blue:#2a6dfb;--sel:#eaeaea;--code:#f1f1f1;
+  --mono:ui-monospace,"Geist Mono",SFMono-Regular,Menlo,Consolas,monospace;
+}
+*{box-sizing:border-box}
+body{background:var(--canvas);color:var(--ink);font-size:14px;line-height:20px;font-weight:400;font-variant-numeric:tabular-nums;-webkit-font-smoothing:antialiased}
+h1,h2,h3,h4{font-weight:500;color:var(--ink);margin:0}
+a{color:inherit}
+:focus-visible{outline:2px solid var(--deep)!important;outline-offset:2px!important;box-shadow:none!important}
+.mono{font-family:var(--mono)}
+.eyebrow{font-family:var(--mono);font-size:12px;line-height:16px;letter-spacing:.04em;text-transform:uppercase;color:var(--annot,#6b6b6b);font-weight:400}
+.idx{color:var(--deep)}
+/* mockup chrome, not part of the product */
+.mock-bar{background:#262626;color:#fff;font-family:var(--mono);font-size:12px;letter-spacing:.04em;text-transform:uppercase;padding:10px 24px;display:flex;gap:16px}
+.mock-bar b{font-weight:500;color:#ffb89c}
+/* frame */
+.app{display:grid;grid-template-columns:208px minmax(0,1fr);min-height:640px;border-bottom:1px solid var(--rule)}
+.side{border-right:1px solid var(--rule);padding:20px 12px 16px;display:flex;flex-direction:column;gap:20px;align-self:stretch}
+.side .brand img{height:28px;display:block;margin:0 4px}
+.side .grp{display:flex;flex-direction:column;gap:2px}
+.side .grp .eyebrow{padding:0 8px 6px}
+.nv{display:flex;align-items:center;gap:10px;height:36px;padding:0 8px;border-radius:6px;text-decoration:none;color:var(--ink);font-weight:500}
+.nv i{font-size:18px;color:var(--support)}
+.nv:hover{background:#f0f0f0}
+.nv.on{background:var(--sel)}
+.nv.on i{color:var(--deep)}
+.nv .n{margin-left:auto;font-family:var(--mono);font-size:12px;color:var(--support)}
+.side .foot{margin-top:auto;font-size:12px;line-height:16px;color:var(--support);display:flex;flex-direction:column;gap:8px;padding:0 8px}
+.dot{display:inline-block;width:6px;height:6px;border-radius:50%;background:var(--blue);margin-right:8px;vertical-align:middle}
+.dot.live{animation:pulse 1.6s ease-in-out infinite}
+@keyframes pulse{50%{opacity:.35}}
+.topbar{display:none;align-items:center;justify-content:space-between;height:56px;padding:0 12px 0 16px;border-bottom:1px solid var(--rule);background:var(--canvas);position:sticky;top:0;z-index:20}
+.topbar img{height:26px}
+.menu-btn{width:44px;height:44px;border:1px solid var(--ctl);border-radius:10px;background:#fff;display:grid;place-items:center;color:var(--ink);font-size:20px}
+.main{padding:24px 24px 56px;min-width:0}
+.crumb{font-size:12px;line-height:16px;color:var(--support);margin-bottom:12px}
+.crumb a{text-decoration:none;color:var(--support)}
+.crumb a:hover{text-decoration:underline}
+.crumb span{color:var(--muted);margin:0 6px}
+.pagehead{display:flex;align-items:flex-start;justify-content:space-between;gap:16px;margin-bottom:24px}
+.pagehead h1{font-size:28px;line-height:1.2}
+.pagehead.run h1{font-size:32px;line-height:1.15;letter-spacing:-.01em}
+.sub{color:var(--support);margin-top:6px;max-width:68ch}
+.meta{color:var(--support);font-size:13px;line-height:20px;margin-top:8px;display:flex;flex-wrap:wrap;gap:4px 16px}
+.meta b{font-weight:500;color:var(--ink)}
+/* controls */
+.btn{font-weight:500;border-radius:10px;min-height:36px;padding:0 14px;display:inline-flex;align-items:center;gap:8px;font-size:14px}
+.btn-primary{--tblr-btn-bg:#b93a0a;--tblr-btn-border-color:#b93a0a;--tblr-btn-hover-bg:#9c3008;--tblr-btn-hover-border-color:#9c3008;--tblr-btn-color:#fff;--tblr-btn-hover-color:#fff;--tblr-btn-active-bg:#8a2a07;--tblr-btn-box-shadow:none;background:#b93a0a;border-color:#b93a0a;color:#fff}
+.btn-primary:hover{background:#9c3008;border-color:#9c3008;color:#fff}
+.btn-sec{background:#efefef;border:1px solid var(--ctl);color:var(--ink)}
+.btn-sec:hover{background:#e6e6e6;color:var(--ink)}
+.btn-sm36{min-height:36px}
+.form-control,.form-select{border:1px solid var(--ctl);background-color:#fff;border-radius:10px;min-height:36px;font-size:14px;color:var(--ink);padding:6px 12px}
+.form-control::placeholder{color:var(--muted)}
+.form-label{font-weight:500;font-size:13px;margin-bottom:6px;color:var(--ink)}
+.hint{font-size:12px;line-height:16px;color:var(--support);margin-top:6px}
+.tag{display:inline-flex;align-items:center;gap:6px;height:24px;padding:0 8px;border-radius:6px;font-size:12px;font-weight:500;white-space:nowrap}
+.tag.run{background:#eaeaea;color:var(--ink)}
+.tag.ok{background:#eaf6ec;color:#1f6b2e}
+.tag.bad{background:#fdecea;color:#a8201a}
+.tag.warn{background:#fff4d6;color:#7a4a00}
+.tag.plain{background:transparent;border:1px solid var(--ctl);color:var(--support)}
+/* start form: the one instrument */
+.start-grid{display:grid;grid-template-columns:minmax(0,760px) minmax(0,1fr);gap:32px;align-items:start}
+.start-form{background:#fff;border-radius:20px;padding:24px;box-shadow:0 0 0 1px rgba(0,0,0,.05),0 16px 24px -12px rgba(0,0,0,.03),0 32px 32px -20px rgba(0,0,0,.03)}
+.start-form textarea{font-size:16px;line-height:24px;min-height:112px;resize:vertical;padding:12px 14px}
+.opts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;margin-top:20px;padding-top:20px;border-top:1px solid var(--rule)}
+.opts .wide{grid-column:1/-1}
+.seg{display:grid;grid-template-columns:1fr 1fr;border:1px solid var(--ctl);border-radius:10px;overflow:hidden;background:#fff}
+.seg label{display:block;padding:10px 12px;cursor:pointer;margin:0;font-weight:500;border-right:1px solid var(--ctl)}
+.seg label:last-child{border-right:0}
+.seg small{display:block;font-weight:400;color:var(--support);font-size:12px;line-height:16px;margin-top:2px}
+.seg input{position:absolute;opacity:0}
+.seg input:checked+span{display:block}
+.seg label:has(input:checked){background:var(--sel);box-shadow:inset 0 -2px 0 var(--deep)}
+.seg label:has(input:focus-visible){outline:2px solid var(--deep);outline-offset:-2px}
+.stepper{display:flex;align-items:stretch}
+.stepper button{width:36px;border:1px solid var(--ctl);background:#efefef;color:var(--ink);font-size:16px;min-height:36px}
+.stepper button:first-child{border-radius:10px 0 0 10px;border-right:0}
+.stepper button:last-child{border-radius:0 10px 10px 0;border-left:0}
+.stepper input{border-radius:0;width:64px;text-align:center;font-family:var(--mono)}
+.formfoot{display:flex;align-items:center;justify-content:space-between;gap:16px;margin-top:24px;flex-wrap:wrap}
+.formfoot .note{color:var(--support);font-size:13px;display:flex;gap:8px;align-items:center}
+.recent{border-top:1px solid var(--rule)}
+.recent .row-r{display:grid;grid-template-columns:1fr auto;gap:2px 16px;padding:10px 0;border-bottom:1px solid var(--rule);text-decoration:none}
+.recent .row-r:hover b{text-decoration:underline}
+.recent b{font-weight:500}
+.recent small{color:var(--support);font-size:12px;line-height:16px}
+.recent .src{font-family:var(--mono);font-size:12px;color:var(--support);text-align:right}
+/* counters */
+.counters{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));border:1px solid var(--rule);border-right:0;margin-bottom:24px}
+.counters>div{padding:12px 16px;border-right:1px solid var(--rule)}
+.counters .num{font-size:28px;line-height:36px;font-weight:500;letter-spacing:-.01em}
+.counters .num small{font-size:14px;color:var(--support);font-weight:400;letter-spacing:0}
+.counters .out .num{color:var(--deep)}
+.counters .sub2{font-size:12px;line-height:16px;color:var(--support)}
+/* chapter cell */
+.cellhead{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:0 16px;height:44px;border-bottom:1px solid var(--rule);background:var(--canvas)}
+.chap{font-family:var(--mono);font-size:12px;letter-spacing:.04em;text-transform:uppercase;font-weight:500;color:var(--ink)}
+.chap .idx{margin-right:2px}
+.chap-sec{margin:0 0 0;border:1px solid var(--rule);margin-bottom:24px}
+/* search strip */
+.strip details>summary{list-style:none;cursor:pointer}
+.strip details>summary::-webkit-details-marker{display:none}
+.strip summary .cellhead{border-bottom:1px solid var(--rule)}
+.strip summary .chev{transition:transform .15s;color:var(--support)}
+.strip details[open] summary .chev{transform:rotate(90deg)}
+.strip .now{display:none;color:var(--support);font-size:13px;padding:8px 16px;border-bottom:1px solid var(--rule)}
+.scroller{max-height:300px;overflow:auto}
+table.st{width:100%;border-collapse:separate;border-spacing:0;font-size:13px;line-height:20px}
+.st thead th{position:sticky;top:0;background:var(--canvas);z-index:2;font-family:var(--mono);font-weight:400;font-size:12px;letter-spacing:.04em;text-transform:uppercase;color:#6b6b6b;text-align:left;padding:0 12px;height:32px;border-bottom:1px solid var(--rule);white-space:nowrap}
+.st td{padding:0 12px;height:32px;border-bottom:1px solid var(--rule);white-space:nowrap}
+.st tr.g td{background:#f2f2f2;height:36px;white-space:normal}
+.st .gq{font-family:var(--mono);font-weight:500;font-size:13px}
+.st .gr{font-family:var(--mono);color:var(--ink);margin-right:10px;font-size:12px}
+.st .why{color:var(--support)}
+.st td.mono{font-family:var(--mono);font-size:12px}
+.st .c-title{font-weight:500;width:100%}
+.score{display:inline-flex;align-items:center;gap:6px;font-size:12px;font-weight:500;height:22px;padding:0 8px;border-radius:6px}
+.score.high{background:#eaf6ec;color:#1f6b2e}
+.score.med{background:#fff4d6;color:#7a4a00}
+.score.wait{color:var(--muted);font-weight:400;padding:0}
+.state{display:inline-flex;align-items:center;gap:6px;color:var(--ink)}
+.state i{font-size:16px}
+.state.ok i{color:#1f6b2e}
+.spin{animation:spin 1s linear infinite;display:inline-block}
+@keyframes spin{to{transform:rotate(360deg)}}
+.st tr.wait-row td{color:var(--support)}
+/* columns */
+.cols{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));border:1px solid var(--rule);margin-bottom:24px;background:var(--canvas)}
+.col{border-right:1px solid var(--rule);min-width:0;display:flex;flex-direction:column}
+.col:last-child{border-right:0}
+.col .cellhead{position:sticky;top:0;z-index:2}
+.colbody{height:560px;overflow:auto;overscroll-behavior:contain}
+.tablist-narrow{display:none}
+.chat-h{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:8px 16px;background:#f2f2f2;border-bottom:1px solid var(--rule);position:sticky;top:0;z-index:1;font-weight:500}
+.chat-h small{font-weight:400;color:var(--support);font-size:12px}
+.ent{display:grid;grid-template-columns:58px minmax(0,1fr);gap:0 8px;padding:8px 12px 8px 16px;border-bottom:1px solid var(--rule);margin:0}
+.ent time{font-family:var(--mono);font-size:11.5px;line-height:20px;color:#6b6b6b}
+.ent .k{font-family:var(--mono);font-size:11px;line-height:16px;letter-spacing:.04em;text-transform:uppercase;color:#6b6b6b;display:block}
+.ent p{margin:2px 0 0;font-size:13px;line-height:20px;overflow-wrap:anywhere}
+.ent .code{font-family:var(--mono);font-size:12.5px;line-height:18px;background:var(--code);border:1px solid var(--rule);padding:6px 8px;margin-top:3px;overflow-wrap:anywhere;color:var(--ink)}
+.ent .res{font-family:var(--mono);font-size:12.5px;line-height:18px;color:var(--ink);margin-top:3px;overflow-wrap:anywhere}
+.ent .res.kept{color:var(--support);font-family:inherit;font-size:12px}
+.ent.live{background:#fff;box-shadow:inset 2px 0 0 var(--blue)}
+.ent.live .k::after{content:" · live";color:#1a49b0;text-transform:none}
+.caret{display:inline-block;width:2px;height:1em;background:var(--ink);vertical-align:-2px;margin-left:2px;animation:blink 1s steps(2,jump-none) infinite}
+@keyframes blink{50%{opacity:0}}
+details.fold{border-bottom:1px solid var(--rule)}
+details.fold>summary{list-style:none;cursor:pointer;display:grid;grid-template-columns:58px 1fr auto;gap:8px;padding:8px 12px 8px 16px;align-items:center;min-height:36px}
+details.fold>summary::-webkit-details-marker{display:none}
+details.fold>summary:hover{background:#f2f2f2}
+details.fold>summary .t{font-family:var(--mono);font-size:11.5px;color:#6b6b6b}
+details.fold>summary .l{font-size:13px}
+details.fold>summary .c{color:var(--support);transition:transform .15s}
+details.fold[open]>summary .c{transform:rotate(90deg)}
+details.fold .body{padding:0 12px 8px 82px;font-size:12.5px;line-height:18px;color:var(--support)}
+.summary-card{padding:12px 16px;border-bottom:1px solid var(--rule);background:#fff}
+.summary-card h4{font-family:var(--mono);font-size:12px;letter-spacing:.04em;text-transform:uppercase;font-weight:500;margin-bottom:6px}
+.summary-card ol{margin:0;padding-left:18px;font-size:13px}
+.summary-card .q{font-family:var(--mono);font-size:12px;color:var(--support)}
+.waiting{padding:12px 16px;color:var(--support);font-size:13px;display:flex;gap:8px;align-items:center}
+.notice{display:grid;grid-template-columns:20px 1fr;gap:8px;padding:10px 12px 10px 16px;background:#fff4d6;color:#7a4a00;border-bottom:1px solid var(--rule);font-size:13px;line-height:18px}
+.notice i{font-size:18px}
+.notice b{font-weight:500}
+.notice code{font-family:var(--mono);font-size:12px}
+/* lane summary (finished screen) */
+.lanes{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));border:1px solid var(--rule);border-right:0;margin-bottom:24px}
+.lanes>div{border-right:1px solid var(--rule);padding:12px 16px;display:flex;flex-direction:column;gap:4px}
+.lanes a{font-size:13px;color:var(--ink);text-decoration:underline;text-underline-offset:3px;font-weight:500}
+.lanes .s{color:var(--support);font-size:13px}
+/* report */
+.report-wrap{display:grid;grid-template-columns:minmax(0,768px) 360px;gap:56px;align-items:start;justify-content:start}
+.story{padding:8px 0 0;min-width:0}
+.story .kicker{display:flex;gap:12px;align-items:center;margin-bottom:16px;flex-wrap:wrap}
+.story h1{font-size:32px;line-height:1.2;letter-spacing:-.01em;margin-bottom:12px}
+.story .lede{color:var(--support);font-size:16px;line-height:1.6;margin:0 0 24px}
+.story h2{font-size:22px;line-height:1.3;margin:40px 0 12px;padding-top:24px;border-top:1px solid var(--rule)}
+.story h2 .mono{font-size:12px;color:var(--deep);letter-spacing:.04em;margin-right:10px;font-weight:500;vertical-align:2px}
+.story p,.story li{font-size:16px;line-height:1.6;max-width:68ch}
+.story p{margin:0 0 16px}
+.story ol{padding-left:22px;margin:0 0 8px}
+a.cite{font-family:var(--mono);font-size:12.5px;color:var(--deep);text-decoration:none;font-weight:500;display:inline-flex;align-items:center;justify-content:center;min-width:24px;height:24px;vertical-align:baseline;border-radius:4px;margin:0 1px}
+a.cite:hover{background:#fbe9e1;text-decoration:underline}
+.closing{margin-top:32px;padding:12px 0;border-top:1px solid var(--rule);color:var(--support);font-size:13px}
+.closing b{font-weight:500;color:var(--ink)}
+.rail{position:sticky;top:16px;border:1px solid var(--rule);background:var(--canvas)}
+.rail ol{list-style:none;margin:0;padding:0;max-height:calc(100vh - 140px);overflow:auto}
+.rail li{padding:12px 16px 12px 16px;border-bottom:1px solid var(--rule);position:relative;display:grid;grid-template-columns:28px minmax(0,1fr);gap:0 4px}
+.rail li:last-child{border-bottom:0}
+.rail li.in,.rail li.is-hot{background:#fff;box-shadow:inset 3px 0 0 var(--heat)}
+.rail .n{font-family:var(--mono);font-size:12.5px;color:var(--deep);font-weight:500;line-height:20px}
+.rail .rt{font-weight:500;color:var(--ink);text-decoration:underline;text-underline-offset:3px;text-decoration-color:var(--ctl)}
+.rail .u{font-family:var(--mono);font-size:12px;color:var(--support);overflow-wrap:anywhere;line-height:18px;margin-top:2px}
+.rail .x{font-size:13px;line-height:18px;color:var(--support);margin:6px 0 8px}
+.rail .row-b{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.rail .sec{font-size:12px;color:var(--support)}
+.rail .sec i{vertical-align:-2px}
+.refs-h{display:flex;justify-content:space-between;align-items:center;height:44px;padding:0 16px;border-bottom:1px solid var(--rule)}
+.actions{display:flex;gap:8px}
+/* tabs narrow */
+@media (min-width:1200px){
+  .tabs-n{display:none!important}
+  .cols .tab-pane{display:block!important;opacity:1!important}
+}
+@media (max-width:1199.98px){
+  .cols{display:block;border:1px solid var(--rule)}
+  .col{border-right:0}
+  .tabs-n{display:flex;position:sticky;top:0;z-index:15;background:var(--canvas);border:1px solid var(--rule);border-bottom:0;margin:0;padding:0;flex-wrap:nowrap}
+  .app .tabs-n{top:0}
+  .tabs-n .nav-link{min-height:44px;flex:1;border-radius:0;border:0;border-right:1px solid var(--rule);font-family:var(--mono);font-size:12px;text-transform:uppercase;letter-spacing:.04em;color:var(--support);display:flex;align-items:center;justify-content:center;gap:6px;padding:0 4px;margin:0;font-weight:500}
+  .tabs-n .nav-item{flex:1;display:flex}
+  .tabs-n .nav-link.active{background:#fff;color:var(--ink);box-shadow:inset 0 -2px 0 var(--deep)}
+  .tabs-n .nav-link .idx{color:var(--deep)}
+  .cols .tab-pane .cellhead{display:none}
+  .colbody{height:520px}
+  .report-wrap{grid-template-columns:minmax(0,1fr);gap:32px}
+  .rail{position:static}
+  .rail ol{max-height:none}
+  .start-grid{grid-template-columns:minmax(0,1fr)}
+}
+@media (max-width:991.98px){
+  .app{display:block}
+  .side{display:none}
+  .topbar{display:flex}
+  .main{padding:20px 16px 40px}
+}
+@media (max-width:767.98px){
+  .pagehead{flex-direction:column}
+  .pagehead.run h1{font-size:26px}
+  .pagehead h1{font-size:24px}
+  .counters{grid-template-columns:1fr 1fr}
+  .counters>div{border-bottom:1px solid var(--rule)}
+  .counters>div:last-child{grid-column:1/-1;border-bottom:0}
+  .counters .num{font-size:24px}
+  .opts{grid-template-columns:1fr}
+  .start-form{padding:16px;border-radius:16px}
+  .formfoot .btn{width:100%;justify-content:center;min-height:44px}
+  .btn,.form-control,.form-select{min-height:44px}
+  .stepper button{min-height:44px}
+  .lanes{grid-template-columns:1fr 1fr}
+  .lanes>div{border-bottom:1px solid var(--rule)}
+  .story h1{font-size:26px}
+  .story p,.story li{font-size:16px}
+  .actions .btn{min-height:44px}
+  .strip .now{display:block}
+  .scroller{max-height:none;overflow:visible}
+  table.st,.st tbody,.st tr,.st td{display:block}
+  .st thead{display:none}
+  .st tr.g{display:block;padding:8px 16px;background:#f2f2f2;border-bottom:1px solid var(--rule)}
+  .st tr.g td{display:block;height:auto;border:0;padding:0;background:none}
+  .st tr.r{display:grid;grid-template-columns:36px minmax(0,1fr) auto;gap:0 8px;padding:10px 16px;border-bottom:1px solid var(--rule)}
+  .st tr.r td{height:auto;border:0;padding:0;white-space:normal}
+  .st .c-id{grid-row:1;grid-column:1}
+  .st .c-title{grid-row:1;grid-column:2;width:auto}
+  .st .c-score{grid-row:1;grid-column:3;text-align:right}
+  .st .c-host{grid-row:2;grid-column:2;color:var(--support)}
+  .st .c-reader{grid-row:3;grid-column:2;color:var(--support)}
+  .st .c-state{grid-row:2/4;grid-column:3;text-align:right;align-self:end}
+  .rail li{padding:12px}
+  .mock-bar{padding:10px 16px;flex-wrap:wrap;gap:4px 16px}
+  .colbody{height:480px}
+}
+@media (prefers-reduced-motion:reduce){
+  .caret{animation:none;opacity:1}
+  .dot.live,.spin{animation:none}
+  *{scroll-behavior:auto!important;transition:none!important}
+}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+.skip{position:absolute;left:8px;top:-48px;background:#fff;padding:8px 12px;border:1px solid var(--ctl);z-index:99;border-radius:6px}
+.skip:focus{top:8px}
+.offcanvas{background:var(--canvas);width:260px!important}
+</style>
+</head>
+<body>
+<a class="skip" href="#new">Skip to content</a>
+
+<template id="nav">
+  <a class="brand" href="#" aria-label="gannet, home"><img src="lockup.svg" alt="gannet"></a>
+  <nav aria-label="Main" class="grp">
+    <span class="eyebrow">Research</span>
+    <a class="nv" data-k="new" href="#new"><i class="ti ti-plus" aria-hidden="true"></i>New research</a>
+    <a class="nv" data-k="runs" href="#run"><i class="ti ti-activity" aria-hidden="true"></i>Runs<span class="n">1 live</span></a>
+    <a class="nv" data-k="reports" href="#report"><i class="ti ti-file-text" aria-hidden="true"></i>Reports<span class="n">11</span></a>
+  </nav>
+  <nav aria-label="Workspace" class="grp">
+    <span class="eyebrow">Workspace</span>
+    <a class="nv" href="#"><i class="ti ti-key" aria-hidden="true"></i>API keys</a>
+    <a class="nv" href="#"><i class="ti ti-plug-connected" aria-hidden="true"></i>MCP</a>
+    <a class="nv" href="#"><i class="ti ti-settings" aria-hidden="true"></i>Settings</a>
+  </nav>
+  <div class="foot">
+    <span><span class="dot" aria-hidden="true"></span>Server connected</span>
+    <span>Signed in as Dan</span>
+  </div>
+</template>
+
+<div class="offcanvas offcanvas-start" tabindex="-1" id="drawer" aria-labelledby="drawer-t">
+  <div class="offcanvas-header"><span id="drawer-t" class="eyebrow">Menu</span><button type="button" class="menu-btn" data-bs-dismiss="offcanvas" aria-label="Close menu"><i class="ti ti-x" aria-hidden="true"></i></button></div>
+  <div class="offcanvas-body side-inner" style="display:flex;flex-direction:column;gap:20px" data-nav="runs"></div>
+</div>
+
+<!-- ============ SCREEN 1: NEW RESEARCH ============ -->
+<div class="mock-bar"><span><b>01 / 03</b></span><span>New research</span><span>Mockup label, not part of the product</span></div>
+<div class="app" id="new">
+  <aside class="side" data-nav="new" aria-label="Sidebar"></aside>
+  <div>
+  <div class="topbar"><img src="lockup.svg" alt="gannet"><button class="menu-btn" data-bs-toggle="offcanvas" data-bs-target="#drawer" aria-label="Open menu"><i class="ti ti-menu-2" aria-hidden="true"></i></button></div>
+  <main class="main">
+    <div class="crumb"><a href="#">Gannet</a><span aria-hidden="true">/</span>New research</div>
+    <div class="pagehead">
+      <div>
+        <h1>New research</h1>
+        <p class="sub">Ask a question. Gannet plans the searches, reads the sources and writes a report where every claim is cited.</p>
+      </div>
+      <span class="eyebrow" style="white-space:nowrap"><i class="ti ti-clock" aria-hidden="true"></i> Usually 4 to 8 minutes</span>
+    </div>
+
+    <div class="start-grid">
+      <form class="start-form" onsubmit="return false" aria-label="Start a research run">
+        <div class="eyebrow" style="margin-bottom:10px"><span class="idx">[ 01 ]</span> Question</div>
+        <label class="sr" for="q">Your question</label>
+        <textarea class="form-control" id="q" rows="3" aria-describedby="qh">How do gannets dive?</textarea>
+        <div class="hint" id="qh">One clear question works best. Add a place or a time frame if it matters.</div>
+
+        <div class="opts">
+          <fieldset class="wide" style="border:0;padding:0;margin:0">
+            <legend class="form-label" style="float:none">Search mode</legend>
+            <div class="seg" role="radiogroup">
+              <label><input type="radio" name="mode" value="fixed" checked><span>Fixed<small>Runs the planned searches in order</small></span></label>
+              <label><input type="radio" name="mode" value="agent"><span>Agent<small>The model searches as it learns</small></span></label>
+            </div>
+          </fieldset>
+          <div>
+            <label class="form-label" for="rounds">Follow-up rounds</label>
+            <div class="stepper"><button type="button" aria-label="Fewer rounds"><i class="ti ti-minus" aria-hidden="true"></i></button><input class="form-control" id="rounds" type="text" inputmode="numeric" value="1" aria-describedby="rh"><button type="button" aria-label="More rounds"><i class="ti ti-plus" aria-hidden="true"></i></button></div>
+            <div class="hint" id="rh">0 to 3. After the first round Gannet checks for gaps and searches again. 0 turns it off.</div>
+          </div>
+          <div>
+            <label class="form-label" for="svc">Search service</label>
+            <select class="form-select" id="svc"><option>duckduckgo</option><option>brave</option><option>tavily</option><option>exa</option><option>parallel</option><option>searxng</option></select>
+            <div class="hint">Results are read for this run only, never stored.</div>
+          </div>
+          <div>
+            <label class="form-label" for="model">Model</label>
+            <select class="form-select" id="model"><option>claude-sonnet-5-5</option><option>claude-opus-5-5</option><option>gpt-5.6-sol</option></select>
+            <div class="hint">Plans, searches, checks gaps and writes.</div>
+          </div>
+          <div>
+            <label class="form-label" for="fast">Reading model</label>
+            <select class="form-select" id="fast"><option>Same as model</option><option>claude-haiku-5-5</option></select>
+            <div class="hint">Pulls findings from each page. A smaller one is cheaper.</div>
+          </div>
+        </div>
+        <div class="formfoot">
+          <span class="note"><i class="ti ti-lock" aria-hidden="true"></i>Page text is never saved, and keys stay on the server</span>
+          <button class="btn btn-primary" type="submit"><i class="ti ti-player-play" aria-hidden="true"></i>Start research</button>
+        </div>
+      </form>
+
+      <section aria-labelledby="rec-h">
+        <div class="eyebrow" id="rec-h" style="margin-bottom:10px"><span class="idx">[ 02 ]</span> Recent runs</div>
+        <div class="recent">
+          <a class="row-r" href="#run"><b>How do gannets dive?</b><span class="src">4</span><small><span class="dot live" aria-hidden="true"></span>Running, 1 min 41 s</small><small class="src">sources</small></a>
+          <a class="row-r" href="#report"><b>Basking shark migration routes</b><span class="src">11</span><small>Finished yesterday, 14:12</small><small class="src">sources</small></a>
+          <a class="row-r" href="#report"><b>UK heat pump grant rules</b><span class="src">9</span><small>Finished 28th November</small><small class="src">sources</small></a>
+          <a class="row-r" href="#report"><b>Peat-free compost trials</b><span class="src">3</span><small><span class="tag bad" style="height:20px"><i class="ti ti-player-stop" aria-hidden="true"></i>Stopped</span> 26th November</small><small class="src">sources</small></a>
+        </div>
+      </section>
+    </div>
+  </main>
+  </div>
+</div>
+
+<!-- ============ SCREEN 2: RUN, PART-WAY ============ -->
+<div class="mock-bar"><span><b>02 / 03</b></span><span>Run page, part-way through</span><span>Mockup label, not part of the product</span></div>
+<div class="app" id="run">
+  <aside class="side" data-nav="runs" aria-label="Sidebar"></aside>
+  <div>
+  <div class="topbar"><img src="lockup.svg" alt="gannet"><button class="menu-btn" data-bs-toggle="offcanvas" data-bs-target="#drawer" aria-label="Open menu"><i class="ti ti-menu-2" aria-hidden="true"></i></button></div>
+  <main class="main">
+    <div class="crumb"><a href="#">Runs</a><span aria-hidden="true">/</span><span class="mono" style="margin:0">3f9c2a</span></div>
+    <div class="pagehead run">
+      <div>
+        <h1>How do gannets dive?</h1>
+        <div class="meta" style="margin-top:10px">
+          <span class="tag run"><span class="dot live" aria-hidden="true" style="margin-right:2px"></span>Reading and writing</span>
+          <span>Started <b>1st December 2026, 02:40</b></span>
+          <span>Fixed mode, round 2 of 2</span>
+          <span class="mono" style="font-size:12px">duckduckgo · claude-sonnet-5-5</span>
+        </div>
+      </div>
+      <button class="btn btn-sec" type="button"><i class="ti ti-player-stop" aria-hidden="true"></i>Stop run</button>
+    </div>
+
+    <div class="counters" role="group" aria-label="Run counters">
+      <div><div class="eyebrow">Searches</div><div class="num">3 <small>of 6</small></div><div class="sub2">1 follow-up round</div></div>
+      <div><div class="eyebrow">Pages read</div><div class="num">3 <small>of 4</small></div><div class="sub2">1 reading now</div></div>
+      <div><div class="eyebrow">Sections</div><div class="num">0 <small>of 2</small></div><div class="sub2">1 writing now</div></div>
+      <div class="out"><div class="eyebrow">Sources included</div><div class="num">3</div><div class="sub2">minimum score 40</div></div>
+      <div><div class="eyebrow">Tokens</div><div class="num">6.6<small>k</small></div><div class="sub2">5,210 in, 1,380 out</div></div>
+    </div>
+
+    <section class="chap-sec strip" aria-labelledby="strip-h">
+      <details open id="stripd">
+        <summary>
+          <div class="cellhead">
+            <span class="chap" id="strip-h"><i class="ti ti-chevron-right chev" aria-hidden="true"></i> Search strip</span>
+            <span style="font-size:13px;color:var(--support)">3 searches, 4 sources, 3 read</span>
+          </div>
+        </summary>
+        <div class="now"><span class="mono" style="font-size:12px">R1·1</span> gannet nesting sites, <span class="state"><i class="ti ti-loader-2 spin" aria-hidden="true"></i>S4 reading</span></div>
+        <div class="scroller" role="region" aria-label="Searches and the sources they found" tabindex="0">
+        <table class="st">
+          <thead><tr><th scope="col">ID</th><th scope="col">Title</th><th scope="col">Host</th><th scope="col">Reader</th><th scope="col">Score</th><th scope="col">State</th></tr></thead>
+          <tbody>
+            <tr class="g"><td colspan="6"><span class="gr">R0·1</span><span class="gq">gannet diving</span> <span class="why">&nbsp;Why: start with the main topic</span></td></tr>
+            <tr class="r"><td class="c-id mono">S1</td><td class="c-title">Diving</td><td class="c-host mono">a.example/dive</td><td class="c-reader mono">builtin · 4.1k ch</td><td class="c-score"><span class="score high">78 high</span></td><td class="c-state"><span class="state ok"><i class="ti ti-circle-check" aria-hidden="true"></i>Included</span></td></tr>
+            <tr class="r"><td class="c-id mono">S2</td><td class="c-title">Plunge</td><td class="c-host mono">b.example/dive2</td><td class="c-reader mono">jina · 3.6k ch</td><td class="c-score"><span class="score med">55 medium</span></td><td class="c-state"><span class="state ok"><i class="ti ti-circle-check" aria-hidden="true"></i>Included</span></td></tr>
+            <tr class="g"><td colspan="6"><span class="gr">R0·2</span><span class="gq">gannet colonies</span> <span class="why">&nbsp;Why: where they nest</span></td></tr>
+            <tr class="r"><td class="c-id mono">S3</td><td class="c-title">Colonies</td><td class="c-host mono">c.example/colonies</td><td class="c-reader mono">builtin · 5.2k ch</td><td class="c-score"><span class="score high">71 high</span></td><td class="c-state"><span class="state ok"><i class="ti ti-circle-check" aria-hidden="true"></i>Included</span></td></tr>
+            <tr class="g"><td colspan="6"><span class="gr">R1·1</span><span class="gq">gannet nesting sites</span> <span class="why">&nbsp;Why: gap check found nest site fidelity missing</span></td></tr>
+            <tr class="r wait-row"><td class="c-id mono">S4</td><td class="c-title">Nesting</td><td class="c-host mono">d.example/nesting</td><td class="c-reader mono">builtin · reading</td><td class="c-score"><span class="score wait">scoring after read</span></td><td class="c-state"><span class="state"><i class="ti ti-loader-2 spin" aria-hidden="true"></i>Reading</span></td></tr>
+          </tbody>
+        </table>
+        </div>
+      </details>
+    </section>
+
+    <ul class="nav tabs-n" role="tablist" aria-label="Agent chats">
+      <li class="nav-item" role="presentation"><button class="nav-link" data-bs-toggle="tab" data-bs-target="#p-plan" role="tab" aria-selected="false"><span class="idx">01</span> Plan</button></li>
+      <li class="nav-item" role="presentation"><button class="nav-link" data-bs-toggle="tab" data-bs-target="#p-search" role="tab" aria-selected="false"><span class="idx">02</span> Search</button></li>
+      <li class="nav-item" role="presentation"><button class="nav-link active" data-bs-toggle="tab" data-bs-target="#p-read" role="tab" aria-selected="true"><span class="idx">03</span> Read <span class="dot live" aria-hidden="true" style="margin:0"></span><span class="sr">streaming</span></button></li>
+      <li class="nav-item" role="presentation"><button class="nav-link" data-bs-toggle="tab" data-bs-target="#p-write" role="tab" aria-selected="false"><span class="idx">04</span> Write <span class="dot live" aria-hidden="true" style="margin:0"></span><span class="sr">streaming</span></button></li>
+    </ul>
+    <div class="cols tab-content">
+      <!-- 01 PLAN -->
+      <section class="col tab-pane fade" id="p-plan" role="tabpanel" aria-labelledby="h-plan">
+        <div class="cellhead"><h2 class="chap" id="h-plan"><span class="idx">[ 01 / 04 ]</span> Plan</h2><span class="tag ok"><i class="ti ti-check" aria-hidden="true"></i>Done</span></div>
+        <div class="colbody" tabindex="0" role="region" aria-label="Plan chat">
+          <div class="chat-h">Planner <small>3 entries</small></div>
+          <details class="fold"><summary><span class="t">02:40:24</span><span class="l">Instructions</span><i class="ti ti-chevron-right c" aria-hidden="true"></i></summary><div class="body">You are gannet's planner. You plan web research for a question. Reply with one JSON object: topic, objectives, queries, outline. At most 3 searches and 4 sections.</div></details>
+          <div class="ent"><time>02:40:24</time><div><span class="k">input</span><p>Question: How do gannets dive?</p></div></div>
+          <div class="ent"><time>02:40:31</time><div><span class="k">reply</span><div class="code">{"topic":"Gannets","objectives":["How gannets dive","Where gannets nest"],"queries":[{"query":"gannet diving"},{"query":"gannet colonies"}],"outline":["Diving","Colonies"]}</div></div></div>
+          <div class="summary-card"><h4>Plan: Gannets</h4>
+            <ol><li>How gannets dive</li><li>Where gannets nest</li></ol>
+            <div class="q" style="margin-top:8px">Outline: Diving, Colonies</div></div>
+          <div class="ent"><time>02:41:52</time><div><span class="k">gap check, round 1</span><p><b style="font-weight:500">1 gap:</b> how nest sites are chosen and reused. <span class="tag warn" style="height:20px;margin-top:4px"><i class="ti ti-search" aria-hidden="true"></i>Searching again</span></p><div class="res">follow-up: gannet nesting sites</div></div></div>
+        </div>
+      </section>
+
+      <!-- 02 SEARCH -->
+      <section class="col tab-pane fade" id="p-search" role="tabpanel" aria-labelledby="h-search">
+        <div class="cellhead"><h2 class="chap" id="h-search"><span class="idx">[ 02 / 04 ]</span> Search</h2><span class="tag ok"><i class="ti ti-check" aria-hidden="true"></i>Done</span></div>
+        <div class="colbody" tabindex="0" role="region" aria-label="Search chat">
+          <div class="chat-h">Search <small>9 entries</small></div>
+          <details class="fold"><summary><span class="t">02:41:00</span><span class="l">Instructions</span><i class="ti ti-chevron-right c" aria-hidden="true"></i></summary><div class="body">You research a question with two tools: search(query, reason) and read_page(sourceId). At most 3 searches per round and 3 pages.</div></details>
+          <div class="ent"><time>02:41:00</time><div><span class="k">input</span><p>Question: How do gannets dive? Start from: gannet diving, gannet colonies.</p></div></div>
+          <div class="ent"><time>02:41:00</time><div><span class="k">tool call</span><div class="code">search("gannet diving", "start with the main topic")</div></div></div>
+          <div class="ent"><time>02:41:01</time><div><span class="k">tool result</span><div class="res">2 results: S1 Diving; S2 Plunge</div></div></div>
+          <div class="ent"><time>02:41:01</time><div><span class="k">tool call</span><div class="code">read_page(S1)</div></div></div>
+          <div class="ent"><time>02:41:03</time><div><span class="k">tool result</span><div class="res kept">S1 read with builtin (4.1k characters); page text not kept</div></div></div>
+          <div class="ent"><time>02:41:04</time><div><span class="k">tool call</span><div class="code">search("gannet colonies", "where they nest")</div></div></div>
+          <div class="ent"><time>02:41:05</time><div><span class="k">tool result</span><div class="res">1 result: S3 Colonies</div></div></div>
+          <div class="ent"><time>02:41:06</time><div><span class="k">reply</span><p>Search finished: 2 searches run, 3 pages read.</p></div></div>
+          <div class="ent"><time>02:41:55</time><div><span class="k">tool call</span><div class="code">search("gannet nesting sites", "gap check: nest site fidelity")</div></div></div>
+          <div class="ent"><time>02:41:56</time><div><span class="k">tool result</span><div class="res">1 result: S4 Nesting</div></div></div>
+        </div>
+      </section>
+
+      <!-- 03 READ -->
+      <section class="col tab-pane fade show active" id="p-read" role="tabpanel" aria-labelledby="h-read">
+        <div class="cellhead"><h2 class="chap" id="h-read"><span class="idx">[ 03 / 04 ]</span> Read</h2><span class="tag run"><span class="dot live" aria-hidden="true" style="margin-right:2px"></span>1 running</span></div>
+        <div class="colbody" tabindex="0" role="region" aria-label="Read chats, one per source">
+          <div class="chat-h">S1 Diving <small><i class="ti ti-check" aria-hidden="true"></i> done</small></div>
+          <div class="ent"><time>02:41:03</time><div><span class="k">input</span><div class="res kept">S1 Diving: page text (4.1k characters); page text not kept</div></div></div>
+          <div class="ent"><time>02:41:09</time><div><span class="k">reply</span><div class="code">{"findings":["Dives from up to 30 m","Folds wings before impact","Air sacs cushion the strike"]}</div></div></div>
+          <div class="chat-h">S2 Plunge <small><i class="ti ti-check" aria-hidden="true"></i> done</small></div>
+          <div class="ent"><time>02:41:11</time><div><span class="k">input</span><div class="res kept">S2 Plunge: page text (3.6k characters); page text not kept</div></div></div>
+          <details class="fold"><summary><span class="t">02:41:16</span><span class="l">Reply, 3 findings</span><i class="ti ti-chevron-right c" aria-hidden="true"></i></summary><div class="body mono" style="font-family:var(--mono)">{"findings":["Speeds near 100 km/h at entry","Dives continue underwater","Binocular vision aids aim"]}</div></details>
+          <div class="chat-h">S3 Colonies <small><i class="ti ti-check" aria-hidden="true"></i> done</small></div>
+          <div class="ent"><time>02:41:08</time><div><span class="k">input</span><div class="res kept">S3 Colonies: page text (5.2k characters); page text not kept</div></div></div>
+          <details class="fold"><summary><span class="t">02:41:14</span><span class="l">Reply, 3 findings</span><i class="ti ti-chevron-right c" aria-hidden="true"></i></summary><div class="body" style="font-family:var(--mono)">{"findings":["Bass Rock holds one of the largest colonies","Colonies on cliffs and rocky islands","Pairs return to the same site"]}</div></details>
+          <div class="chat-h" style="background:#fff">S4 Nesting <small><span class="dot live" aria-hidden="true" style="margin-right:4px"></span>reading</small></div>
+          <div class="ent live"><time>02:42:03</time><div><span class="k">input</span><div class="res kept">S4 Nesting: reading page; page text will not be kept</div></div></div>
+          <div class="ent live" aria-live="polite" aria-atomic="false" aria-label="S4 reply, streaming"><time>02:42:06</time><div><span class="k">reply</span><div class="code">{"findings":["Pairs rebuild the same nest each spring","Nests are packed about one wing-span apart","Mates greet with<span class="caret" aria-hidden="true"></span></div></div></div>
+        </div>
+      </section>
+
+      <!-- 04 WRITE -->
+      <section class="col tab-pane fade" id="p-write" role="tabpanel" aria-labelledby="h-write">
+        <div class="cellhead"><h2 class="chap" id="h-write"><span class="idx">[ 04 / 04 ]</span> Write</h2><span class="tag run"><span class="dot live" aria-hidden="true" style="margin-right:2px"></span>Section 1 of 2</span></div>
+        <div class="colbody" tabindex="0" role="region" aria-label="Write chats, one per section">
+          <div class="chat-h" style="background:#fff">Section 1, Diving <small><span class="dot live" aria-hidden="true" style="margin-right:4px"></span>writing</small></div>
+          <details class="fold"><summary><span class="t">02:41:40</span><span class="l">Brief, findings from S1, S2</span><i class="ti ti-chevron-right c" aria-hidden="true"></i></summary><div class="body">Write the section "Diving". Cite only the IDs you were given, like [S1].</div></details>
+          <div class="ent live" aria-live="polite" aria-atomic="false" aria-label="Section 1, streaming"><time>02:41:44</time><div><span class="k">reply</span><p>Northern gannets dive into the sea from heights of up to thirty metres and fold their wings just before they hit the water [S1]. Speeds near the surface can approach 100 km/h [S2]. Air sacs in the face and chest cushion each strike, which is why the birds can fish this way all day [S1]. They keep diving below the surface, using<span class="caret" aria-hidden="true"></span></p></div></div>
+          <div class="chat-h">Section 2, Colonies <small>waiting for S4</small></div>
+          <div class="waiting"><i class="ti ti-hourglass-empty" aria-hidden="true"></i>Starts when the nesting source is read</div>
+        </div>
+      </section>
+    </div>
+  </main>
+  </div>
+</div>
+
+<!-- ============ SCREEN 3: FINISHED REPORT ============ -->
+<div class="mock-bar"><span><b>03 / 03</b></span><span>Finished run and report</span><span>Mockup label, not part of the product</span></div>
+<div class="app" id="report">
+  <aside class="side" data-nav="runs" aria-label="Sidebar"></aside>
+  <div>
+  <div class="topbar"><img src="lockup.svg" alt="gannet"><button class="menu-btn" data-bs-toggle="offcanvas" data-bs-target="#drawer" aria-label="Open menu"><i class="ti ti-menu-2" aria-hidden="true"></i></button></div>
+  <main class="main">
+    <div class="crumb"><a href="#">Runs</a><span aria-hidden="true">/</span><span class="mono" style="margin:0">3f9c2a</span></div>
+    <div class="pagehead run">
+      <div>
+        <h1>How do gannets dive?</h1>
+        <div class="meta" style="margin-top:10px">
+          <span class="tag ok"><i class="ti ti-circle-check" aria-hidden="true"></i>Finished</span>
+          <span>Fixed mode, 2 rounds</span>
+          <span class="mono" style="font-size:12px">duckduckgo · claude-sonnet-5-5</span>
+        </div>
+      </div>
+      <div class="actions">
+        <button class="btn btn-sec" type="button"><i class="ti ti-copy" aria-hidden="true"></i>Copy markdown</button>
+        <button class="btn btn-primary" type="button"><i class="ti ti-download" aria-hidden="true"></i>Download</button>
+      </div>
+    </div>
+    <div class="counters" role="group" aria-label="Run counters">
+      <div><div class="eyebrow">Searches</div><div class="num">3</div><div class="sub2">2 rounds</div></div>
+      <div><div class="eyebrow">Pages read</div><div class="num">4 <small>of 4</small></div><div class="sub2">1 by jina</div></div>
+      <div><div class="eyebrow">Sections</div><div class="num">2 <small>of 2</small></div><div class="sub2">1,240 words</div></div>
+      <div class="out"><div class="eyebrow">Citation coverage</div><div class="num">100<small>%</small></div><div class="sub2">4 sources included</div></div>
+      <div><div class="eyebrow">Tokens</div><div class="num">14.8<small>k</small></div><div class="sub2">11,900 in, 2,900 out</div></div>
+    </div>
+
+    <div class="lanes" role="group" aria-label="Run record">
+      <div><span class="chap"><span class="idx">[ 01 / 04 ]</span> Plan</span><span class="s">6 entries, 1 gap found</span><a href="#p-plan">Open the chat</a></div>
+      <div><span class="chap"><span class="idx">[ 02 / 04 ]</span> Search</span><span class="s">9 entries, 3 searches</span><a href="#p-search">Open the chat</a></div>
+      <div><span class="chap"><span class="idx">[ 03 / 04 ]</span> Read</span><span class="s">12 entries, 4 sources</span><a href="#p-read">Open the chat</a></div>
+      <div><span class="chap"><span class="idx">[ 04 / 04 ]</span> Write</span><span class="s">6 entries, 2 sections</span><a href="#p-write">Open the chat</a></div>
+    </div>
+
+    <div class="report-wrap">
+      <article class="story" aria-labelledby="rep-t">
+        <div class="kicker"><span class="eyebrow">Report</span><span class="tag warn"><i class="ti ti-alert-triangle" aria-hidden="true"></i>1 citation removed</span></div>
+        <div class="notice" role="note" style="margin:-4px 0 24px;border:1px solid #e7cf92"><i class="ti ti-alert-triangle" aria-hidden="true"></i><div><b>Removed [S99] from Diving.</b> It is not a source this run fetched, so the claim keeps no citation and is left out of the numbered references.</div></div>
+        <h1 id="rep-t">How do gannets dive?</h1>
+        <p class="lede">This report draws on 4 sources across 2 sections.</p>
+
+        <h2 id="objectives" style="margin-top:8px"><span class="mono">00</span>Research objectives</h2>
+        <ol><li>How gannets dive</li><li>Where gannets nest</li></ol>
+
+        <h2 id="s-diving" data-refs="1 2"><span class="mono">01</span>Diving</h2>
+        <p>Northern gannets dive into the sea from heights of up to thirty metres and fold their wings just before they hit the water<a class="cite" href="#ref-1" aria-label="Reference 1: Diving">[1]</a>. Speeds near the surface can approach 100 km/h, so the body is shaped like a spear and the wings are swept back until the moment of entry<a class="cite" href="#ref-2" aria-label="Reference 2: Plunge">[2]</a>.</p>
+        <p>Air sacs in the face and chest cushion the impact of each strike, which is why the birds can fish this way all day<a class="cite" href="#ref-1" aria-label="Reference 1: Diving">[1]</a>. Forward-facing eyes give the binocular view needed to judge the target before the dive begins<a class="cite" href="#ref-2" aria-label="Reference 2: Plunge">[2]</a>.</p>
+
+        <h2 id="s-colonies" data-refs="3 4"><span class="mono">02</span>Colonies</h2>
+        <p>Gannets nest in large, noisy colonies on cliffs and rocky islands around the North Atlantic. Bass Rock, off the Scottish coast, holds one of the largest colonies in the world<a class="cite" href="#ref-3" aria-label="Reference 3: Colonies">[3]</a>.</p>
+        <p>Pairs return to the same site each year and rebuild the same nest each spring<a class="cite" href="#ref-4" aria-label="Reference 4: Nesting">[4]</a>. Nests are packed about one wing-span apart, and mates greet each other with a ritual display that renews the pair bond<a class="cite" href="#ref-4" aria-label="Reference 4: Nesting">[4]</a><a class="cite" href="#ref-3" aria-label="Reference 3: Colonies">[3]</a>.</p>
+
+        <p class="closing"><b>Finished in 3 min 12 s</b>, 4 sources, 2 sections, citation coverage 100%</p>
+      </article>
+
+      <aside class="rail" aria-labelledby="refs-t">
+        <div class="refs-h"><h2 class="chap" id="refs-t">References <span class="idx">4</span></h2><span style="font-size:12px;color:var(--support)">In order of first use</span></div>
+        <ol>
+          <li id="ref-1" class="in"><span class="n">[1]</span><div><a class="rt" href="https://a.example/dive">Diving</a><div class="u">a.example/dive</div><div class="x">Dives from up to 30 m, folds wings before impact, air sacs cushion the strike.</div><div class="row-b"><span class="score high">78 high</span><span class="sec"><i class="ti ti-point-filled" aria-hidden="true" style="color:var(--deep)"></i>Cited in Diving</span></div></div></li>
+          <li id="ref-2" class="in"><span class="n">[2]</span><div><a class="rt" href="https://b.example/dive2">Plunge</a><div class="u">b.example/dive2</div><div class="x">Speeds near 100 km/h at entry, binocular vision aids aim.</div><div class="row-b"><span class="score med">55 medium</span><span class="sec"><i class="ti ti-point-filled" aria-hidden="true" style="color:var(--deep)"></i>Cited in Diving</span></div></div></li>
+          <li id="ref-3"><span class="n">[3]</span><div><a class="rt" href="https://c.example/colonies">Colonies</a><div class="u">c.example/colonies</div><div class="x">Bass Rock holds one of the largest colonies; colonies sit on cliffs and rocky islands.</div><div class="row-b"><span class="score high">71 high</span><span class="sec">Cited in Colonies</span></div></div></li>
+          <li id="ref-4"><span class="n">[4]</span><div><a class="rt" href="https://d.example/nesting">Nesting</a><div class="u">d.example/nesting</div><div class="x">Pairs rebuild the same nest each spring, packed about one wing-span apart.</div><div class="row-b"><span class="score med">62 medium</span><span class="sec">Cited in Colonies</span></div></div></li>
+        </ol>
+      </aside>
+    </div>
+  </main>
+  </div>
+</div>
+
+<script src="vendor/tabler/js/tabler.min.js"></script>
+<script>
+(function(){
+  var tpl=document.getElementById('nav');
+  document.querySelectorAll('[data-nav]').forEach(function(el){
+    el.appendChild(tpl.content.cloneNode(true));
+    var k=el.getAttribute('data-nav');
+    var a=el.querySelector('.nv[data-k="'+k+'"]');
+    if(a){a.classList.add('on');a.setAttribute('aria-current','page');}
+  });
+  // narrow: collapse the strip to the current search
+  var d=document.getElementById('stripd');
+  if(d&&window.matchMedia('(max-width:767.98px)').matches){d.removeAttribute('open');}
+  // citation to rail highlight
+  var lis=document.querySelectorAll('.rail li');
+  function hot(id,on){var li=document.getElementById(id);if(li)li.classList.toggle('is-hot',on);}
+  document.querySelectorAll('a.cite').forEach(function(c){
+    var id=c.getAttribute('href').slice(1);
+    ['mouseenter','focus'].forEach(function(e){c.addEventListener(e,function(){hot(id,true);});});
+    ['mouseleave','blur'].forEach(function(e){c.addEventListener(e,function(){hot(id,false);});});
+  });
+  if('IntersectionObserver' in window){
+    var io=new IntersectionObserver(function(es){es.forEach(function(e){
+      if(e.isIntersecting){var r=(e.target.getAttribute('data-refs')||'').split(' ');
+        lis.forEach(function(li){li.classList.toggle('in',r.indexOf(li.id.replace('ref-',''))>-1);});}
+    });},{rootMargin:'-20% 0px -60% 0px'});
+    document.querySelectorAll('.story h2[data-refs]').forEach(function(h){io.observe(h);});
+  }
+})();
+</script>
+</body>
+</html>

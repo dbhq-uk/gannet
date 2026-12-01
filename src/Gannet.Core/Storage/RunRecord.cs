@@ -19,6 +19,9 @@ public sealed record RunRecord
     public string? ReportMarkdown { get; init; }
     public IReadOnlyList<Reference> References { get; init; } = [];
     public double? CitationCoverage { get; init; }
+
+    /// <summary>Where each real citation starts in <see cref="ReportMarkdown"/>. Null for a run saved before gannet recorded them: its "[n]" are all read as citations, as they were then.</summary>
+    public IReadOnlyList<int>? CitationOffsets { get; init; }
     public UsageTotals Usage { get; init; } = UsageTotals.Zero;
     public string? Error { get; init; }
 }

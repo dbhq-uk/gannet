@@ -1,0 +1,692 @@
+<!doctype html>
+<html lang="en-GB" data-bs-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Gannet - Console mockup</title>
+<link rel="icon" type="image/svg+xml" href="../../assets/logo.svg">
+<!--
+Direction 3, Console (docs/design/refero-research.md). Round 2, built on Tabler 1.7.0 dark theme. Revised 1st December 2026: midnight navy palette (Dan chose Console in navy). The navy is a tuning of the same R3 structure; no new reference was needed, the Refero tokens for hue are replaced by hand: canvas #0b1424, panel #111d33, well #0a1220, edge #22344f, control border #7388ab, body #d6e0f0, muted #92a5c6.
+References used (Refero, looked at again 1st December 2026): R3 Reflag (primary: near-black canvas, recessed panels,
+1px edges, left rail, right annotation gutter, white pill, mono annotations, green status dot only); R12 Gladia (kind
+filter chips, stop pill); R11 Factory (folded instructions and results); R9 Delphi (drawer row for gutter notes at
+390 px); R23 Hark (dark research workspace, compact composer, looked at for the start page); R17 ChatGPT flow (closing
+counters line). Rejected: Neon green wash, glow, gradients, blur, serif quotes.
+Fonts: Geist and Geist Mono (SIL OFL 1.1), self-hosted by fetch-fonts-c.sh into vendor/fonts/geist/ with licences.
+Decision ledger:
+1. Canvas #0b1424, panels #111d33, 1px #22344f edges, no shadows: R3 surfaces. Layout rules only; they are not control edges.
+2. Control and checkbox borders #7388ab (3.89:1 on panel): R3's edge is 1.27:1 and fails WCAG 2.2 1.4.11.
+3. 176px sticky rail at 1440, 44px top bar at 390: R3 layout and its responsive rule.
+4. Search strip is one stdout-style panel with tree guides, different in kind from the four conversation panels.
+5. Kind chips (input, reply, call, result, note) above each column toggle entries: R12. Long entries fold: R11.
+6. Green #48bb78 is the 6px status dot and the word beside it, never a fill. Amber and red only in notices.
+7. White pill is the only primary action (35px). Stop run is an outlined pill.
+8. Report: 680px column at 18/1.6 silver, 224px right gutter with a note per paragraph joined by a 1px rule: R3 annotation gutter.
+9. At 390 px the gutter note becomes a "Sources for this paragraph" disclosure row under the paragraph: R9 drawer, R3 responsive rule.
+10. Focus: 2px white outline, 2px offset (19.9:1 on canvas). Citation hover or focus: 2px white left rule on the note and row, no colour change.
+Computed contrast on navy (WCAG relative luminance): white on canvas 18.42, on panel 16.84; body #d6e0f0 on canvas 13.84, on panel 12.65;
+muted #92a5c6 on canvas 7.39, on panel 6.75, on well 7.52; subtle #7d90b2 on canvas 5.71; green #48bb78 on panel 6.94; amber #e0a43a on panel 7.65;
+red #f08a8a on panel 6.98; control border #7388ab on panel 4.68, on canvas 5.12, on well 5.21; canvas on white pill 18.42; tree guide #5f759c 3.62 (decorative); edge #22344f on canvas 1.47 (layout only).
+-->
+<link rel="stylesheet" href="vendor/tabler/css/tabler.min.css">
+<link rel="stylesheet" href="vendor/tabler-icons/tabler-icons.min.css">
+<style>
+@font-face{font-family:"Geist";src:url(vendor/fonts/geist/geist-sans-latin-400-normal.woff2) format("woff2");font-weight:400;font-display:swap}
+@font-face{font-family:"Geist";src:url(vendor/fonts/geist/geist-sans-latin-500-normal.woff2) format("woff2");font-weight:500;font-display:swap}
+@font-face{font-family:"Geist";src:url(vendor/fonts/geist/geist-sans-latin-600-normal.woff2) format("woff2");font-weight:600;font-display:swap}
+@font-face{font-family:"Geist Mono";src:url(vendor/fonts/geist/geist-mono-latin-400-normal.woff2) format("woff2");font-weight:400;font-display:swap}
+@font-face{font-family:"Geist Mono";src:url(vendor/fonts/geist/geist-mono-latin-500-normal.woff2) format("woff2");font-weight:500;font-display:swap}
+@font-face{font-family:"Geist Mono";src:url(vendor/fonts/geist/geist-mono-latin-600-normal.woff2) format("woff2");font-weight:600;font-display:swap}
+
+[data-bs-theme=dark]{
+  --tblr-body-bg:#0b1424; --tblr-bg-surface:#111d33; --tblr-bg-surface-secondary:#0a1220;
+  --tblr-body-color:#d6e0f0; --tblr-secondary-color:#92a5c6; --tblr-heading-color:#fff;
+  --tblr-border-color:#22344f;
+  --tblr-primary:#fff; --tblr-primary-rgb:255,255,255; --tblr-primary-fg:#0b1424; --tblr-link-color:#fff;
+  --tblr-border-radius:8px; --tblr-border-radius-pill:48px; --tblr-card-box-shadow:none;
+  --tblr-focus-ring-color:#fff; --tblr-success:#48bb78; --tblr-warning:#e0a43a; --tblr-danger:#f08a8a;
+  --tblr-font-sans-serif:"Geist",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
+  --tblr-font-monospace:"Geist Mono",ui-monospace,SFMono-Regular,Menlo,monospace;
+  --c-canvas:#0b1424; --c-panel:#111d33; --c-media:#0a1220; --c-rule:#22344f; --c-ctl:#7388ab;
+  --c-silver:#d6e0f0; --c-muted:#92a5c6; --c-subtle:#7d90b2;
+  --c-green:#48bb78; --c-amber:#e0a43a; --c-red:#f08a8a;
+  --mono:"Geist Mono",ui-monospace,SFMono-Regular,Menlo,monospace;
+}
+html{scroll-behavior:smooth}
+body{font-family:"Geist",system-ui,sans-serif;font-size:14px;line-height:1.5;background:var(--c-canvas);color:var(--c-silver);-webkit-font-smoothing:antialiased}
+h1,h2,h3,h4{color:#fff;font-weight:600;letter-spacing:-.01em;margin:0}
+a{color:#fff;text-decoration:underline;text-decoration-color:#92a5c6;text-underline-offset:3px}
+a:hover{text-decoration-color:#fff}
+:focus-visible{outline:2px solid #fff!important;outline-offset:2px!important;box-shadow:none!important}
+.mono{font-family:var(--mono)}
+.muted{color:var(--c-muted)}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+
+/* buttons */
+.btn{border-radius:48px;height:35px;padding:0 18px;font-weight:500;font-size:14px;display:inline-flex;align-items:center;gap:8px;box-shadow:none;border-width:1px}
+.btn-pill-primary{background:#fff;color:#0b1424;border-color:#fff}
+.btn-pill-primary:hover{background:#e6ecf7;color:#0b1424;border-color:#e6ecf7}
+.btn-pill-outline{background:transparent;color:#fff;border-color:var(--c-ctl)}
+.btn-pill-outline:hover{background:#19273f;color:#fff;border-color:#a4b4d1}
+.btn-sm35{min-width:44px}
+
+/* shell */
+.shell{display:grid;grid-template-columns:176px minmax(0,1fr);min-height:100vh}
+.rail{position:sticky;top:0;height:100vh;border-right:1px solid var(--c-rule);background:var(--c-canvas);display:flex;flex-direction:column;padding:20px 12px 16px}
+.rail .brand{display:block;padding:0 8px 24px}
+.rail .brand img{height:24px;width:auto;display:block}
+.rail .grp{font-family:var(--mono);font-size:11px;letter-spacing:.06em;text-transform:uppercase;color:var(--c-subtle);padding:16px 8px 6px}
+.rail a.nav-i{display:flex;align-items:center;gap:10px;padding:7px 8px;border-radius:6px;color:var(--c-silver);text-decoration:none;font-size:14px}
+.rail a.nav-i i{font-size:18px;color:var(--c-muted)}
+.rail a.nav-i:hover{background:#16243c;color:#fff}
+.rail a.nav-i[aria-current=page]{background:#19273f;color:#fff}
+.rail a.nav-i[aria-current=page] i{color:#fff}
+.rail .foot{margin-top:auto;padding:12px 8px 0;border-top:1px solid var(--c-rule);font-family:var(--mono);font-size:12px;line-height:1.5;color:var(--c-muted)}
+.rail .who{display:flex;align-items:center;gap:8px;margin-bottom:10px;font-family:"Geist",sans-serif;font-size:14px;color:var(--c-silver)}
+.rail .who .av{width:24px;height:24px;border-radius:50%;background:#22344f;color:#fff;display:grid;place-items:center;font-size:12px;font-weight:600}
+.dot{display:inline-block;width:6px;height:6px;border-radius:50%;background:var(--c-green);margin-right:8px;vertical-align:middle;position:relative;top:-1px}
+.dot.off{background:var(--c-subtle)}
+.topbar{display:none}
+main{padding:0 32px 96px;min-width:0}
+.screen-tag{font-family:var(--mono);font-size:12px;letter-spacing:.04em;color:var(--c-subtle);display:flex;align-items:center;gap:12px;padding:40px 0 0}
+.screen-tag::after{content:"";flex:1;height:1px;background:var(--c-rule)}
+.screen-tag b{font-weight:500;color:var(--c-muted)}
+
+/* new research */
+.nr{display:grid;grid-template-columns:minmax(0,760px) minmax(0,1fr);gap:48px;padding-top:40px}
+.eyebrow{font-family:var(--mono);font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:var(--c-muted)}
+.nr h1{font-size:40px;line-height:1.1;margin:10px 0 12px;letter-spacing:-.02em}
+.nr .lede{max-width:56ch;font-size:16px;color:var(--c-silver);margin:0 0 28px}
+.composer{background:var(--c-panel);border:1px solid var(--c-rule);border-radius:8px}
+.composer label.q{display:flex;justify-content:space-between;align-items:baseline;padding:14px 16px 0;font-weight:500;color:#fff}
+.composer label.q span{font-family:var(--mono);font-size:12px;font-weight:400;color:var(--c-muted)}
+.composer textarea{display:block;width:100%;background:transparent;border:0;color:#fff;font-size:18px;line-height:1.5;padding:8px 16px 16px;resize:vertical;min-height:112px;border-radius:0}
+.composer textarea:focus{outline-offset:-2px!important}
+.composer .opts{display:grid;grid-template-columns:1fr 1fr;gap:16px;border-top:1px solid var(--c-rule);padding:16px}
+.field label{display:block;font-size:13px;color:var(--c-muted);margin-bottom:6px}
+.field select{width:100%;height:35px;background:var(--c-canvas);color:#fff;border:1px solid var(--c-ctl);border-radius:8px;padding:0 32px 0 12px;font-size:14px}
+.composer .check{grid-column:1/-1;display:flex;gap:10px;align-items:flex-start;color:var(--c-silver)}
+.composer .check input{width:18px;height:18px;margin:2px 0 0;background-color:var(--c-canvas);border:1px solid var(--c-ctl);border-radius:4px;flex:none}
+.composer .check input:checked{background-color:#fff;border-color:#fff;--tblr-form-check-bg-image:none;background-image:url("data:image/svg+xml,%3csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20'%3e%3cpath fill='none' stroke='%230b1424' stroke-linecap='round' stroke-linejoin='round' stroke-width='3' d='m6 10 3 3 6-6'/%3e%3c/svg%3e")}
+.composer .check small{display:block;color:var(--c-muted);font-size:13px}
+.composer .bar{display:flex;align-items:center;gap:12px;border-top:1px solid var(--c-rule);padding:12px 16px}
+.composer .bar .hint{margin-left:auto;font-family:var(--mono);font-size:12px;color:var(--c-muted)}
+.examples{display:flex;flex-wrap:wrap;gap:8px;margin-top:16px}
+.examples a{font-size:13px;color:var(--c-silver);text-decoration:none;border:1px solid var(--c-ctl);border-radius:48px;padding:4px 12px;min-height:28px;display:inline-flex;align-items:center}
+.examples a:hover{background:#16243c;color:#fff}
+.recent h2{font-size:12px;font-family:var(--mono);font-weight:500;letter-spacing:.06em;text-transform:uppercase;color:var(--c-muted);margin-bottom:8px}
+.recent ul{list-style:none;margin:0;padding:0;border-top:1px solid var(--c-rule)}
+.recent li{border-bottom:1px solid var(--c-rule)}
+.recent li a{display:grid;grid-template-columns:1fr auto;gap:2px 16px;padding:12px 8px;text-decoration:none;border-radius:6px;color:var(--c-silver)}
+.recent li a:hover{background:#16243c}
+.recent li a b{font-weight:500;color:#fff}
+.recent li a .m{font-family:var(--mono);font-size:12px;color:var(--c-muted);grid-column:1}
+.recent li a .s{grid-row:1/3;grid-column:2;align-self:center;font-family:var(--mono);font-size:12px;color:var(--c-silver);text-align:right}
+.recent .note{margin-top:12px;font-size:13px;color:var(--c-muted)}
+.st-fail{color:var(--c-red)}
+
+/* run header */
+.run-h{padding-top:32px}
+.run-h .top{display:flex;gap:24px;align-items:flex-start;justify-content:space-between}
+.run-h h1{font-size:32px;line-height:1.15;margin:6px 0 10px}
+.state{font-family:var(--mono);font-size:13px;color:var(--c-silver);display:flex;align-items:center;gap:0}
+.state .live{color:var(--c-green)}
+.counters{font-family:var(--mono);font-size:13px;color:var(--c-muted);margin-top:16px;padding:10px 0;border-top:1px solid var(--c-rule);border-bottom:1px solid var(--c-rule);display:flex;flex-wrap:wrap;gap:4px 28px}
+.counters b{font-weight:500;color:#fff}
+.counters .sep{display:none}
+
+/* strip */
+.strip{margin-top:24px;background:var(--c-panel);border:1px solid var(--c-rule);border-radius:8px;font-family:var(--mono);font-size:13px;line-height:1.5}
+.strip .hd{display:flex;justify-content:space-between;gap:16px;padding:10px 16px;border-bottom:1px solid var(--c-rule);font-size:12px;letter-spacing:.04em;text-transform:uppercase;color:var(--c-muted)}
+.strip .hd b{font-weight:500;color:#fff}
+.srch{padding:12px 16px 4px}
+.srch+.srch{border-top:1px solid var(--c-rule)}
+.srch .q{display:flex;gap:12px;color:#fff;align-items:baseline}
+.srch .q .id{color:var(--c-muted);flex:none;width:40px}
+.srch .why{padding-left:52px;color:var(--c-muted);font-family:"Geist",sans-serif;font-size:13px;margin-bottom:6px}
+.srch .src{display:grid;grid-template-columns:52px 20px 88px minmax(0,1fr) 150px 96px 190px;gap:0 8px;padding:3px 0 3px 0;align-items:baseline;border-radius:4px}
+.srch .src .tree{color:#5f759c;grid-column:1;text-align:right}
+.srch .src .sid{color:#fff}
+.srch .src .t{color:var(--c-silver);font-family:"Geist",sans-serif;font-size:14px}
+.srch .src .u{color:var(--c-muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.srch .src .rd{color:var(--c-muted)}
+.srch .src .sc{color:var(--c-silver)}
+.srch .src .rules{color:var(--c-muted);text-align:right;white-space:nowrap}
+.srch .more-sp{height:8px}
+.caret{display:inline-block;width:7px;height:14px;background:#fff;vertical-align:-2px;margin-left:3px;animation:blink 1.1s steps(1) infinite}
+@keyframes blink{50%{opacity:0}}
+.pulse{animation:blink 1.1s steps(1) infinite}
+.strip details>summary,.strip .mob-sum{display:none}
+
+/* lanes */
+.lanes-h{display:flex;align-items:baseline;justify-content:space-between;margin:32px 0 12px}
+.lanes-h h2{font-size:16px}
+.lanes-h .eyebrow{text-transform:none;letter-spacing:0}
+.lane-tabs{display:none}
+.lanes{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:16px}
+.lane{display:block!important;opacity:1!important;min-width:0}
+.panel{background:var(--c-panel);border:1px solid var(--c-rule);border-radius:8px;height:640px;display:flex;flex-direction:column;overflow:hidden}
+.panel .ph{padding:12px 12px 10px;border-bottom:1px solid var(--c-rule);background:var(--c-panel)}
+.panel .ph .r1{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.panel .ph h3{font-size:14px;display:flex;gap:8px;align-items:center}
+.panel .ph h3 i{font-size:17px;color:var(--c-muted)}
+.panel .ph .stt{font-family:var(--mono);font-size:12px;color:var(--c-muted);white-space:nowrap}
+.panel .ph .stt.is-live{color:var(--c-green)}
+.chips{display:flex;flex-wrap:wrap;gap:4px;margin-top:8px}
+.chip{font-family:var(--mono);font-size:12px;height:24px;padding:0 9px;border-radius:48px;background:transparent;color:var(--c-silver);border:1px solid var(--c-ctl);cursor:pointer;display:inline-flex;align-items:center;gap:5px;line-height:1}
+.chip[aria-pressed=false]{color:var(--c-muted);border-style:dashed;text-decoration:line-through;text-decoration-color:#5d7096}
+.chip[aria-pressed=true]::before{content:"";width:5px;height:5px;border-radius:50%;background:#fff}
+.chip:hover{background:#16243c}
+.scroll{overflow:auto;flex:1;padding:4px 12px 16px;scrollbar-width:thin;scrollbar-color:#2c3f5e transparent}
+.chat+.chat{margin-top:20px}
+.chat-t{position:sticky;top:0;background:var(--c-panel);z-index:1;display:flex;justify-content:space-between;align-items:center;font-size:13px;font-weight:500;color:#fff;padding:12px 0 6px;border-bottom:1px solid var(--c-rule);margin-bottom:4px}
+.chat-t .id{font-family:var(--mono);font-weight:400;font-size:12px;color:var(--c-muted)}
+.chat-t .st{font-family:var(--mono);font-weight:400;font-size:12px;color:var(--c-muted)}
+.chat-t .st.is-live{color:var(--c-green)}
+.entry{font-family:var(--mono);font-size:13px;line-height:1.5;display:grid;grid-template-columns:46px minmax(0,1fr);gap:0 8px;padding:8px 0;border-bottom:1px solid #19273f;overflow-wrap:anywhere}
+.entry:last-child{border-bottom:0}
+.entry .k{color:var(--c-muted);font-size:11.5px;letter-spacing:.03em;text-transform:uppercase;padding-top:1px}
+.entry .tx{color:var(--c-silver);min-width:0}
+.entry[data-kind=tool-call] .tx{color:#fff}
+.entry[data-kind=reply] .tx,.entry[data-kind=input] .tx{color:var(--c-silver)}
+.entry.hide{display:none}
+.entry.blk{display:block}
+.entry details{grid-column:1/-1}
+.entry summary{list-style:none;cursor:pointer;display:grid;grid-template-columns:46px minmax(0,1fr);gap:0 8px;border-radius:4px}
+.entry summary::-webkit-details-marker{display:none}
+.entry summary .tx{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:var(--c-muted)}
+.entry summary .k i{font-size:12px;vertical-align:-1px;transition:transform .12s}
+.entry details[open] summary .k i{transform:rotate(90deg)}
+.entry details[open] summary .tx{white-space:normal;color:var(--c-muted)}
+.entry details .body{padding:6px 0 2px 54px;color:var(--c-silver);white-space:pre-wrap}
+.entry.redacted .tx{color:var(--c-muted)}
+.entry .tag{display:inline-block;font-size:11.5px;color:var(--c-muted);border:1px solid #2f4263;border-radius:4px;padding:0 5px;margin-left:6px;white-space:nowrap}
+.live-row{position:relative}
+.live-row .k{color:var(--c-green)}
+.live-row .k::before{content:"";display:inline-block;width:6px;height:6px;border-radius:50%;background:var(--c-green);margin-right:5px;vertical-align:1px;animation:blink 1.1s steps(1) infinite}
+.live-tag{color:var(--c-green)}
+.json .a{color:#fff}
+.notice{display:flex;gap:10px;align-items:flex-start;border:1px solid var(--c-amber);border-radius:8px;padding:10px 12px;margin:8px 0;font-size:13px;line-height:1.45;color:var(--c-silver);background:rgba(224,164,58,.04)}
+.notice i{color:var(--c-amber);font-size:18px;flex:none;margin-top:0}
+.notice b{color:var(--c-amber);font-weight:600}
+.facts{margin:8px 0 4px;padding:12px;border:1px solid var(--c-rule);border-radius:8px;background:var(--c-media);font-family:"Geist",sans-serif;font-size:13px}
+.facts dt{font-family:var(--mono);font-size:11.5px;letter-spacing:.04em;text-transform:uppercase;color:var(--c-muted);font-weight:500;margin-top:8px}
+.facts dt:first-child{margin-top:0}
+.facts dd{margin:2px 0 0;color:var(--c-silver)}
+.facts ol,.facts ul{margin:2px 0 0;padding-left:18px}
+.gap-row{display:flex;gap:8px;align-items:flex-start}
+
+/* report */
+.rep-meta{display:flex;flex-wrap:wrap;gap:8px 24px;align-items:center;margin:20px 0 0;padding:10px 0;border-top:1px solid var(--c-rule);border-bottom:1px solid var(--c-rule);font-family:var(--mono);font-size:13px;color:var(--c-muted)}
+.rep-meta b{font-weight:500;color:#fff}
+.rep-meta .acts{margin-left:auto;display:flex;gap:8px}
+.report-wrap{display:grid;grid-template-columns:680px 224px;gap:0 40px;padding-top:32px}
+.report-wrap .nt{grid-column:1/-1;margin:0 0 24px;max-width:944px}
+.report h1.rt{font-size:32px;line-height:1.15;letter-spacing:-.02em;margin-bottom:12px}
+.rp{display:grid;grid-template-columns:680px 224px;gap:0 40px;align-items:start}
+.rp p,.rp h2,.rp ol,.rp>div.span{grid-column:1}
+.rp .lede{font-size:18px;line-height:1.6;color:var(--c-silver);margin:0 0 8px}
+.rp h2{font-size:22px;line-height:1.25;margin:40px 0 12px;color:#fff;scroll-margin-top:16px}
+.rp p.b{font-size:18px;line-height:1.6;color:var(--c-silver);margin:0 0 20px;max-width:66ch}
+.rp ol.obj{font-size:18px;line-height:1.6;padding-left:24px;margin:0;color:var(--c-silver)}
+.cite{display:inline-flex;align-items:center;justify-content:center;min-width:24px;min-height:24px;font-family:var(--mono);font-size:13px;color:#fff;text-decoration:underline;text-underline-offset:3px;text-decoration-color:#92a5c6;margin:0 1px;vertical-align:baseline;border-radius:4px;padding:0 2px}
+.cite:hover{text-decoration-color:#fff;background:#1a2a45}
+.gnote{grid-column:2;font-family:var(--mono);font-size:14px;line-height:1.4;letter-spacing:-.014em;color:var(--c-muted);position:relative;padding-left:16px;margin-top:3px}
+.gnote::before{content:"";position:absolute;left:-16px;top:13px;width:32px;height:1px;background:#5f759c}
+.gnote details>summary{display:none}
+.gnote .ni{border-left:2px solid transparent;padding:0 0 12px 10px;margin-left:-12px;transition:none}
+.gnote .ni:last-child{padding-bottom:0}
+.gnote .ni .h{color:#fff;font-weight:500;display:block}
+.gnote .ni .h a{text-decoration:none}
+.gnote .ni .u{display:block;color:var(--c-muted);overflow-wrap:anywhere}
+.gnote .ni .s{display:block;color:var(--c-silver)}
+.gnote .ni .s i{font-size:13px;color:var(--c-muted);vertical-align:-1px}
+.hl{border-left-color:#fff!important}
+tr.hl td:first-child,.refrow.hl{box-shadow:inset 2px 0 0 #fff}
+.refs{margin-top:48px;max-width:944px}
+.refs h2{font-size:22px;margin-bottom:12px;color:#fff}
+.reftab{width:100%;border-collapse:collapse;font-family:var(--mono);font-size:13px;--tblr-table-bg:transparent}
+.reftab th{font-weight:500;font-size:12px;letter-spacing:.05em;text-transform:uppercase;color:var(--c-muted);text-align:left;padding:8px 12px 8px 0;border-bottom:1px solid var(--c-rule)}
+.reftab td{padding:12px 12px 12px 0;border-bottom:1px solid var(--c-rule);color:var(--c-silver);vertical-align:top;background:transparent}
+.reftab td.n{width:44px;color:#fff}
+.reftab td .tt{font-family:"Geist",sans-serif;font-size:15px;font-weight:500}
+.reftab td .uu{display:block;color:var(--c-muted);margin-top:2px;overflow-wrap:anywhere}
+.reftab tr.refrow{scroll-margin-top:24px}
+.foot-note{margin-top:32px;font-family:var(--mono);font-size:12px;color:var(--c-muted)}
+
+/* responsive */
+@media (max-width:1280px){
+  .report-wrap,.rp{grid-template-columns:minmax(0,1fr) 224px}
+  .srch .src{grid-template-columns:52px 20px 80px minmax(0,1fr) 130px 96px}
+  .srch .src .rules{display:none}
+}
+@media (max-width:1099px){
+  .shell{display:block}
+  .rail{display:none}
+  .topbar{display:flex;position:sticky;top:0;z-index:30;height:44px;align-items:center;justify-content:space-between;padding:0 12px 0 16px;background:var(--c-canvas);border-bottom:1px solid var(--c-rule)}
+  .topbar img{height:20px;display:block}
+  .menu-btn{width:44px;height:44px;margin-right:-12px;background:transparent;border:0;color:#fff;font-size:22px;display:grid;place-items:center}
+  .menu-pan{background:var(--c-panel);border-bottom:1px solid var(--c-rule);padding:8px 16px 12px}
+  .menu-pan a{display:flex;align-items:center;gap:10px;min-height:44px;color:#fff;text-decoration:none;font-size:15px}
+  .menu-pan a i{color:var(--c-muted);font-size:18px}
+  main{padding:0 16px 64px}
+  .screen-tag{padding-top:32px}
+  .nr{grid-template-columns:1fr;gap:32px;padding-top:28px}
+  .nr h1{font-size:30px}
+  .nr .lede{font-size:15px;margin-bottom:20px}
+  .composer .opts{grid-template-columns:1fr}
+  .composer .bar{flex-wrap:wrap}
+  .composer .bar .hint{margin-left:0;width:100%;order:3}
+  .field select{height:44px}
+  .btn{height:44px}
+  .examples a{min-height:36px}
+  .run-h .top{flex-direction:column;gap:12px}
+  .run-h h1{font-size:28px}
+  .counters{gap:4px 16px;font-size:12.5px}
+  .strip .src{display:block}
+  .strip{font-size:12.5px}
+  .srch .src{display:grid;grid-template-columns:28px 24px 1fr;gap:0 6px;padding:5px 0}
+  .srch .src .t{grid-column:3}
+  .srch .src .u,.srch .src .rd,.srch .src .sc,.srch .src .rules{grid-column:3;display:block;white-space:normal}
+  .srch .src .rules{text-align:left}
+  .srch .src .tree{grid-column:1;grid-row:1}
+  .srch .src .sid{grid-column:2;grid-row:1}
+  .srch .q .id{width:32px}
+  .srch .why{padding-left:44px}
+  .strip details>summary.mob-sum{display:flex;align-items:center;gap:8px;min-height:44px;padding:0 16px;border-top:1px solid var(--c-rule);color:#fff;cursor:pointer;list-style:none;font-size:13px}
+  .strip details>summary::-webkit-details-marker{display:none}
+  .strip details>summary i{transition:transform .12s}
+  .strip details[open]>summary i{transform:rotate(90deg)}
+  .lanes-h{margin-top:28px}
+  .lane-tabs{display:flex;gap:0;border-bottom:1px solid var(--c-rule);margin:0 -16px;padding:0 16px;flex-wrap:nowrap}
+  .lane-tabs .nav-link{flex:1;height:44px;min-width:44px;padding:0 4px;display:flex;align-items:center;justify-content:center;gap:6px;color:var(--c-muted);background:none;border:0;border-bottom:2px solid transparent;border-radius:0;font-size:14px;font-weight:500;margin-bottom:-1px}
+  .lane-tabs .nav-link.active{color:#fff;border-bottom-color:#fff;background:none}
+  .lane-tabs .dot{margin:0}
+  .lanes{display:block}
+  .lane{display:none!important}
+  .lane.active{display:block!important}
+  .panel{height:auto;border:0;border-radius:0;background:transparent;overflow:visible;margin:0 -16px}
+  .panel .ph .r1 h3{display:none}
+  .panel .ph{background:transparent;border-bottom:0;padding:12px 16px 4px}
+  .panel .ph .r1{justify-content:flex-start}
+  .scroll{max-height:none;overflow:visible;padding:4px 16px 8px}
+  .chat-t{background:var(--c-canvas)}
+  .chip{height:32px;font-size:12.5px;padding:0 12px}
+  .rep-meta{gap:6px 16px;font-size:12.5px}
+  .rep-meta .acts{margin-left:0;width:100%}
+  .rep-meta .acts .btn{flex:1;justify-content:center}
+  .report-wrap{display:block;padding-top:24px}
+  .rp{display:block}
+  .report h1.rt{font-size:28px}
+  .rp .lede,.rp p.b,.rp ol.obj{font-size:17px}
+  .rp h2{font-size:21px;margin-top:32px}
+  .gnote{padding-left:0;margin:-8px 0 20px}
+  .gnote::before{display:none}
+  .gnote>details{border:1px solid var(--c-rule);border-radius:8px;background:var(--c-panel)}
+  .gnote details>summary{display:flex;align-items:center;gap:8px;min-height:44px;padding:0 12px;color:var(--c-silver);cursor:pointer;list-style:none;font-size:13px}
+  .gnote details>summary::-webkit-details-marker{display:none}
+  .gnote details>summary i{transition:transform .12s;color:var(--c-muted)}
+  .gnote details[open]>summary i{transform:rotate(90deg)}
+  .gnote details>summary .ct{margin-left:auto;color:var(--c-muted)}
+  .gnote .nis{padding:4px 12px 12px;border-top:1px solid var(--c-rule)}
+  .gnote .ni{margin-left:0;padding-top:8px}
+  .refs{margin-top:40px}
+  .reftab thead{display:none}
+  .reftab,.reftab tbody,.reftab tr,.reftab td{display:block;width:100%}
+  .reftab tr{display:grid;grid-template-columns:36px 1fr;border-bottom:1px solid var(--c-rule);padding:12px 0}
+  .reftab td{border:0;padding:0}
+  .reftab td.n{width:auto;grid-row:1/4}
+  .reftab td.sc,.reftab td.rdr{color:var(--c-muted);grid-column:2;font-size:12.5px}
+  .reftab td.sc{margin-top:4px}
+}
+@media (max-width:1099px) and (min-width:700px){
+  .nr{grid-template-columns:1fr}
+}
+@media (prefers-reduced-motion:reduce){
+  *,*::before,*::after{animation:none!important;transition:none!important;scroll-behavior:auto!important}
+  .caret{opacity:1}
+}
+</style>
+</head>
+<body>
+<a class="sr" href="#new">Skip to content</a>
+<div class="shell">
+
+<!-- rail (1440) -->
+<aside class="rail" aria-label="Main">
+  <a class="brand" href="#new" aria-label="Gannet home"><img src="lockup-white.svg" alt="gannet"></a>
+  <nav aria-label="Primary">
+    <div class="grp">Research</div>
+    <a class="nav-i" href="#new"><i class="ti ti-plus" aria-hidden="true"></i>New research</a>
+    <a class="nav-i" href="#run" aria-current="page"><i class="ti ti-terminal-2" aria-hidden="true"></i>Runs</a>
+    <a class="nav-i" href="#report"><i class="ti ti-file-text" aria-hidden="true"></i>Reports</a>
+    <div class="grp">Account</div>
+    <a class="nav-i" href="#new"><i class="ti ti-settings" aria-hidden="true"></i>Settings</a>
+  </nav>
+  <div class="foot">
+    <div class="who"><span class="av" aria-hidden="true">D</span>Dan</div>
+    <span class="dot" aria-hidden="true"></span>connected<br>keys stay on the server
+  </div>
+</aside>
+
+<div>
+<!-- top bar (390) -->
+<header class="topbar">
+  <a href="#new" aria-label="Gannet home"><img src="lockup-white.svg" alt="gannet"></a>
+  <button class="menu-btn" type="button" data-bs-toggle="collapse" data-bs-target="#menu" aria-expanded="false" aria-controls="menu" aria-label="Menu"><i class="ti ti-menu-2" aria-hidden="true"></i></button>
+</header>
+<div class="collapse menu-pan" id="menu">
+  <a href="#new"><i class="ti ti-plus" aria-hidden="true"></i>New research</a>
+  <a href="#run"><i class="ti ti-terminal-2" aria-hidden="true"></i>Runs</a>
+  <a href="#report"><i class="ti ti-file-text" aria-hidden="true"></i>Reports</a>
+  <a href="#new"><i class="ti ti-settings" aria-hidden="true"></i>Settings</a>
+</div>
+
+<main>
+
+<!-- SCREEN 1 -->
+<div class="screen-tag" id="new"><span>01</span><b>New research</b></div>
+<section class="nr" aria-labelledby="nr-h">
+  <div>
+    <div class="eyebrow">New research</div>
+    <h1 id="nr-h">What do you want to find out</h1>
+    <p class="lede">Gannet plans the research, searches the web, weighs each source and writes a report in which every claim is cited.</p>
+    <form class="composer" onsubmit="return false">
+      <label class="q" for="question">Your question <span>one question works best</span></label>
+      <textarea id="question" name="question" rows="3" spellcheck="true">How do gannets dive?</textarea>
+      <div class="opts">
+        <div class="field"><label for="svc">Search service</label>
+          <select id="svc" class="form-select"><option>Tavily</option><option>Brave</option><option>Exa</option><option>Serper</option><option>SearXNG (your own)</option><option>DuckDuckGo (no key)</option></select></div>
+        <div class="field"><label for="model">Model</label>
+          <select id="model" class="form-select"><option>claude-sonnet-5-5 (default)</option><option>claude-opus-5-5</option><option>claude-haiku-5-5</option><option>llama3.3 on Ollama</option></select></div>
+        <div class="field"><label for="mode">Search mode</label>
+          <select id="mode" class="form-select"><option>Agent: searches and reads as it goes</option><option>Fixed: the plan's searches, in order</option></select></div>
+        <div class="field"><label for="rounds">Follow-up rounds</label>
+          <select id="rounds" class="form-select"><option>One, if the gap check asks</option><option>None</option><option>Up to three</option></select></div>
+        <label class="check"><input class="form-check-input" type="checkbox" checked><span>Weigh each source and leave out low-credibility ones<small>Scores come from HTTPS, known publishers and other rules you can read in the run.</small></span></label>
+      </div>
+      <div class="bar">
+        <button class="btn btn-pill-primary" type="submit"><i class="ti ti-player-play-filled" aria-hidden="true"></i>Start research</button>
+        <button class="btn btn-pill-outline" type="reset">Clear</button>
+        <span class="hint">at most three searches a round</span>
+      </div>
+    </form>
+    <div class="examples" aria-label="Example questions">
+      <a href="#new">Why do puffins return to the same burrow</a>
+      <a href="#new">How long does a razorbill chick stay on the ledge</a>
+      <a href="#new">Are there gannets in the Pacific</a>
+    </div>
+  </div>
+  <aside class="recent" aria-labelledby="rec-h">
+    <h2 id="rec-h">Recent runs</h2>
+    <ul>
+      <li><a href="#run"><b>How do gannets dive?</b><span class="s"><span class="dot"></span>running</span><span class="m">today, 02:40 · 3 of 4 pages read</span></a></li>
+      <li><a href="#report"><b>Why do puffins return to the same burrow?</b><span class="s">finished</span><span class="m">yesterday, 17:12 · 9 sources</span></a></li>
+      <li><a href="#report"><b>How long does a razorbill chick stay on the ledge?</b><span class="s">finished</span><span class="m">30th November, 09:05 · 7 sources</span></a></li>
+      <li><a href="#report"><b>Are there gannets in the Pacific?</b><span class="s st-fail"><i class="ti ti-circle-x" aria-hidden="true"></i> stopped</span><span class="m">29th November, 21:48 · 2 sources</span></a></li>
+    </ul>
+    <p class="note">A run keeps its metadata and findings only. Page text is dropped when the run ends.</p>
+  </aside>
+</section>
+
+<!-- SCREEN 2 -->
+<div class="screen-tag" id="run"><span>02</span><b>The run, part-way</b></div>
+<section class="run-h" aria-labelledby="run-t">
+  <div class="top">
+    <div>
+      <div class="eyebrow">Run 7f3a · started 02:40</div>
+      <h1 id="run-t">How do gannets dive?</h1>
+      <div class="state" role="status"><span class="dot" aria-hidden="true"></span><span class="live">writing</span>&nbsp;·&nbsp;section 2 of 2, round 1 of 2</div>
+    </div>
+    <button class="btn btn-pill-outline" type="button"><i class="ti ti-player-stop" aria-hidden="true"></i>Stop run</button>
+  </div>
+  <div class="counters" aria-label="Run totals">
+    <span>searches <b>3</b></span><span>pages read <b>3/4</b></span><span>sections <b>1/2</b></span><span>tokens <b>80</b> in, <b>40</b> out</span><span>elapsed <b>1m 48s</b></span>
+  </div>
+</section>
+
+<section class="strip" aria-labelledby="strip-h">
+  <div class="hd"><span id="strip-h"><b>Live search</b> &nbsp;each search, why it ran, the sources it found</span><span class="d-none d-lg-inline">score · level · rules</span></div>
+  <details class="srch-open" open><summary class="mob-sum"><i class="ti ti-chevron-right" aria-hidden="true"></i>2 earlier searches, 3 sources</summary>
+  <div class="srch">
+    <div class="q"><span class="id">R0.1</span><span>gannet diving</span></div>
+    <div class="why">Why: start with the main topic</div>
+    <div class="src"><span class="tree">├─</span><span class="sid">S1</span><span class="t">Diving</span><span class="u">a.example/dive</span><span class="rd">builtin · 280 ch</span><span class="sc">78 high</span><span class="rules">HTTPS, known publisher</span></div>
+    <div class="src"><span class="tree">└─</span><span class="sid">S2</span><span class="t">Plunge</span><span class="u">b.example/dive2</span><span class="rd">builtin · 312 ch</span><span class="sc">55 medium</span><span class="rules">HTTPS</span></div>
+    <div class="more-sp"></div>
+  </div>
+  <div class="srch">
+    <div class="q"><span class="id">R0.2</span><span>gannet colonies</span></div>
+    <div class="why">Why: find where they nest</div>
+    <div class="src"><span class="tree">└─</span><span class="sid">S3</span><span class="t">Colonies</span><span class="u">c.example/colony</span><span class="rd">builtin · 296 ch</span><span class="sc">62 medium</span><span class="rules">HTTPS</span></div>
+    <div class="more-sp"></div>
+  </div>
+  </details>
+  <div class="srch" id="live-srch">
+    <div class="q"><span class="id">R1.1</span><span>gannet nesting sites<span class="caret" aria-hidden="true"></span></span></div>
+    <div class="why">Why: the gap check found no detail on where nests are placed</div>
+    <div class="src" aria-live="polite" aria-atomic="false"><span class="tree">└─</span><span class="sid">S4</span><span class="t">Nesting</span><span class="u">d.example/nest</span><span class="rd">waiting, no reader</span><span class="sc">not scored</span><span class="rules"></span></div>
+    <div class="more-sp"></div>
+  </div>
+</section>
+
+<div class="lanes-h">
+  <h2>Conversations</h2><span class="eyebrow">what each stage said and did</span>
+</div>
+
+<div class="nav lane-tabs" role="tablist" aria-label="Stage">
+  <button class="nav-link" id="t-plan" data-bs-toggle="tab" data-bs-target="#l-plan" type="button" role="tab" aria-controls="l-plan" aria-selected="false">Plan</button>
+  <button class="nav-link active" id="t-search" data-bs-toggle="tab" data-bs-target="#l-search" type="button" role="tab" aria-controls="l-search" aria-selected="true">Search<span class="dot" aria-hidden="true"></span><span class="sr">streaming</span></button>
+  <button class="nav-link" id="t-read" data-bs-toggle="tab" data-bs-target="#l-read" type="button" role="tab" aria-controls="l-read" aria-selected="false">Read<span class="dot" aria-hidden="true"></span><span class="sr">streaming</span></button>
+  <button class="nav-link" id="t-write" data-bs-toggle="tab" data-bs-target="#l-write" type="button" role="tab" aria-controls="l-write" aria-selected="false">Write<span class="dot" aria-hidden="true"></span><span class="sr">streaming</span></button>
+</div>
+
+<div class="lanes tab-content">
+
+<!-- PLAN -->
+<section class="lane tab-pane" id="l-plan" role="tabpanel" aria-labelledby="t-plan">
+ <div class="panel" data-lane>
+  <div class="ph">
+    <div class="r1"><h3><i class="ti ti-list-details" aria-hidden="true"></i>Plan</h3><span class="stt"><i class="ti ti-check" aria-hidden="true"></i> done</span></div>
+    <div class="chips" role="group" aria-label="Show in Plan"><button class="chip" type="button" aria-pressed="true" data-k="input">input</button><button class="chip" type="button" aria-pressed="true" data-k="reply">reply</button><button class="chip" type="button" aria-pressed="true" data-k="note">notes</button></div>
+  </div>
+  <div class="scroll" tabindex="0" role="region" aria-label="Plan conversations">
+    <div class="chat">
+      <div class="chat-t"><span>Planner</span><span class="id">plan</span></div>
+      <div class="entry" data-kind="instructions"><details><summary><span class="k"><i class="ti ti-chevron-right" aria-hidden="true"></i> sys</span><span class="tx">You are gannet's planner. You plan web research for a question.</span></summary><div class="body">You are gannet's planner. You plan web research for a question.
+
+Reply with one JSON object and nothing else.
+- objectives: 2 to 5 things the report must find out.
+- queries: at most 3 web searches, each short.
+- outline: at most 4 section titles.</div></details></div>
+      <div class="entry" data-kind="input"><span class="k">input</span><span class="tx">Question: How do gannets dive?</span></div>
+      <div class="entry" data-kind="reply"><span class="k">reply</span><span class="tx">{"topic":"Gannets","objectives":["How gannets dive","Where gannets nest"],"queries":[{"query":"gannet diving","purpose":"diving"},{"query":"gannet colonies","purpose":"nesting"}],"outline":["Diving","Colonies"]}</span></div>
+    </div>
+    <dl class="facts" aria-label="Plan ready">
+      <dt>Plan ready · topic</dt><dd>Gannets</dd>
+      <dt>Objectives</dt><dd><ol><li>How gannets dive</li><li>Where gannets nest</li></ol></dd>
+      <dt>Searches</dt><dd><ul><li>gannet diving - diving</li><li>gannet colonies - nesting</li></ul></dd>
+      <dt>Outline</dt><dd>Diving, Colonies</dd>
+    </dl>
+    <dl class="facts" aria-label="Gap check">
+      <dt>Gap check</dt><dd><span class="gap-row"><i class="ti ti-refresh" aria-hidden="true"></i><span>Searching again</span></span></dd>
+      <dt>Gap</dt><dd>No detail on where on a cliff nests are placed</dd>
+      <dt>Follow-up</dt><dd class="mono" style="font-size:13px">gannet nesting sites</dd>
+    </dl>
+  </div>
+ </div>
+</section>
+
+<!-- SEARCH -->
+<section class="lane tab-pane active show" id="l-search" role="tabpanel" aria-labelledby="t-search">
+ <div class="panel" data-lane>
+  <div class="ph">
+    <div class="r1"><h3><i class="ti ti-search" aria-hidden="true"></i>Search</h3><span class="stt is-live"><span class="dot" aria-hidden="true"></span>running</span></div>
+    <div class="chips" role="group" aria-label="Show in Search"><button class="chip" type="button" aria-pressed="true" data-k="input">input</button><button class="chip" type="button" aria-pressed="true" data-k="tool-call">calls</button><button class="chip" type="button" aria-pressed="true" data-k="tool-result">results</button><button class="chip" type="button" aria-pressed="true" data-k="reply">reply</button></div>
+  </div>
+  <div class="scroll" tabindex="0" role="region" aria-label="Search conversations">
+    <div class="chat">
+      <div class="chat-t"><span>Search</span><span class="id">search-0</span></div>
+      <div class="entry" data-kind="instructions"><details><summary><span class="k"><i class="ti ti-chevron-right" aria-hidden="true"></i> sys</span><span class="tx">You are gannet's searcher. You research a question with two tools.</span></summary><div class="body">You are gannet's searcher. You research a question on the web with two tools.
+
+- search(query, reason)
+- read_page(sourceId)
+
+At most 3 searches per round and 3 pages in all. Stop when you have enough and reply in two or three sentences.</div></details></div>
+      <div class="entry" data-kind="input"><span class="k">input</span><span class="tx">Question: How do gannets dive? Objectives: how gannets dive; where gannets nest. Start from: gannet diving, gannet colonies.</span></div>
+      <div class="entry" data-kind="tool-call"><span class="k">call</span><span class="tx">search("gannet diving", "start with the main topic")</span></div>
+      <div class="entry redacted" data-kind="tool-result"><span class="k">result</span><span class="tx">2 results: S1 Diving; S2 Plunge</span></div>
+      <div class="entry" data-kind="tool-call"><span class="k">call</span><span class="tx">read_page(S1)</span></div>
+      <div class="entry redacted" data-kind="tool-result"><details><summary><span class="k"><i class="ti ti-chevron-right" aria-hidden="true"></i> result</span><span class="tx">S1 read with builtin (280 characters)</span></summary><div class="body">S1 read with builtin (280 characters); page text not kept</div></details></div>
+      <div class="entry" data-kind="tool-call"><span class="k">call</span><span class="tx">read_page(S2)</span></div>
+      <div class="entry redacted" data-kind="tool-result"><details><summary><span class="k"><i class="ti ti-chevron-right" aria-hidden="true"></i> result</span><span class="tx">S2 read with builtin (312 characters)</span></summary><div class="body">S2 read with builtin (312 characters); page text not kept</div></details></div>
+      <div class="entry" data-kind="reply"><span class="k">reply</span><span class="tx">Search finished: 1 search run, 2 pages read.</span></div>
+      <div class="entry" data-kind="tool-call"><span class="k">call</span><span class="tx">search("gannet nesting sites", "the gap check found no detail on nest placement")</span></div>
+      <div class="entry live-row" data-kind="tool-result"><span class="k">result</span><span class="tx" aria-live="polite" aria-atomic="false">S4 | Nesting | https://d.example/nest | Snippet for Nesting.<span class="caret" aria-hidden="true"></span></span></div>
+    </div>
+  </div>
+ </div>
+</section>
+
+<!-- READ -->
+<section class="lane tab-pane" id="l-read" role="tabpanel" aria-labelledby="t-read">
+ <div class="panel" data-lane>
+  <div class="ph">
+    <div class="r1"><h3><i class="ti ti-book-2" aria-hidden="true"></i>Read</h3><span class="stt is-live"><span class="dot" aria-hidden="true"></span>1 running</span></div>
+    <div class="chips" role="group" aria-label="Show in Read"><button class="chip" type="button" aria-pressed="true" data-k="input">input</button><button class="chip" type="button" aria-pressed="true" data-k="reply">reply</button><button class="chip" type="button" aria-pressed="true" data-k="note">notes</button></div>
+  </div>
+  <div class="scroll" tabindex="0" role="region" aria-label="Read conversations">
+    <div class="chat">
+      <div class="chat-t"><span>S1 Diving</span><span class="st"><i class="ti ti-check" aria-hidden="true"></i> done</span></div>
+      <div class="entry redacted" data-kind="input"><span class="k">input</span><span class="tx">S1 Diving: page text (280 characters)<span class="tag">page text not kept</span></span></div>
+      <div class="entry" data-kind="reply"><span class="k">reply</span><span class="tx">{"findings":["Dives from up to 30 m","Folds its wings before impact","Air sacs cushion the strike"]}</span></div>
+    </div>
+    <div class="chat">
+      <div class="chat-t"><span>S2 Plunge</span><span class="st"><i class="ti ti-check" aria-hidden="true"></i> done</span></div>
+      <div class="entry redacted" data-kind="input"><span class="k">input</span><span class="tx">S2 Plunge: page text (312 characters)<span class="tag">page text not kept</span></span></div>
+      <div class="entry" data-kind="reply"><span class="k">reply</span><span class="tx">{"findings":["Reaches about 100 km/h at the surface","Streamlined body, long neck"]}</span></div>
+    </div>
+    <div class="chat">
+      <div class="chat-t"><span>S3 Colonies</span><span class="st is-live"><span class="dot" aria-hidden="true"></span>reading</span></div>
+      <div class="entry" data-kind="input"><span class="k">input</span><span class="tx">S3 Colonies: Question: How do gannets dive? Source text follows.</span></div>
+      <div class="entry live-row" data-kind="reply"><span class="k">reply</span><span class="tx" aria-live="polite" aria-atomic="false">{"findings":["Colonies hold tens of thousands of pairs","Birds return to the same site each year"<span class="caret" aria-hidden="true"></span></span></div>
+    </div>
+    <div class="chat">
+      <div class="chat-t"><span>S4 Nesting</span><span class="st"><i class="ti ti-clock" aria-hidden="true"></i> queued</span></div>
+      <div class="entry" data-kind="note"><span class="k">wait</span><span class="tx">Starts when the search finishes</span></div>
+    </div>
+  </div>
+ </div>
+</section>
+
+<!-- WRITE -->
+<section class="lane tab-pane" id="l-write" role="tabpanel" aria-labelledby="t-write">
+ <div class="panel" data-lane>
+  <div class="ph">
+    <div class="r1"><h3><i class="ti ti-pencil" aria-hidden="true"></i>Write</h3><span class="stt is-live"><span class="dot" aria-hidden="true"></span>section 2 of 2</span></div>
+    <div class="chips" role="group" aria-label="Show in Write"><button class="chip" type="button" aria-pressed="true" data-k="input">input</button><button class="chip" type="button" aria-pressed="true" data-k="reply">reply</button><button class="chip" type="button" aria-pressed="true" data-k="note">notices</button></div>
+  </div>
+  <div class="scroll" tabindex="0" role="region" aria-label="Write conversations">
+    <div class="chat">
+      <div class="chat-t"><span>1 Diving</span><span class="st"><i class="ti ti-check" aria-hidden="true"></i> 412 chars</span></div>
+      <div class="entry" data-kind="input"><details><summary><span class="k"><i class="ti ti-chevron-right" aria-hidden="true"></i> input</span><span class="tx">Section: Diving. S1: dives from up to 30 m; folds wings before impact. S2: about 100 km/h</span></summary><div class="body">Section: Diving
+S1: dives from up to 30 m; folds wings before impact
+S2: about 100 km/h at the surface</div></details></div>
+      <div class="entry" data-kind="reply"><span class="k">reply</span><span class="tx">Northern gannets dive from up to thirty metres and fold their wings just before they hit the water [S1]. They reach about 100 km/h at the surface [S2]. [S99]</span></div>
+      <div class="entry blk" data-kind="note"><div class="notice" role="status"><i class="ti ti-alert-triangle" aria-hidden="true"></i><span><b>Citation removed</b><br>[S99] in section 1 is not a source this run fetched.</span></div></div>
+    </div>
+    <div class="chat">
+      <div class="chat-t"><span>2 Colonies</span><span class="st is-live"><span class="dot" aria-hidden="true"></span>writing</span></div>
+      <div class="entry" data-kind="input"><details><summary><span class="k"><i class="ti ti-chevron-right" aria-hidden="true"></i> input</span><span class="tx">Section: Colonies. S3: tens of thousands of pairs; same site each year</span></summary><div class="body">Section: Colonies
+S3: tens of thousands of pairs; same site each year</div></details></div>
+      <div class="entry live-row" data-kind="reply"><span class="k">reply</span><span class="tx" aria-live="polite" aria-atomic="false">Gannets nest in large, noisy colonies on cliffs and rocky islands around the North Atlantic, and pairs return to the same site each year [S3]. A single colony can hold tens of thousands of<span class="caret" aria-hidden="true"></span></span></div>
+    </div>
+  </div>
+ </div>
+</section>
+
+</div>
+
+<!-- SCREEN 3 -->
+<div class="screen-tag" id="report"><span>03</span><b>The finished report</b></div>
+<section class="report" aria-labelledby="rep-t">
+  <div class="rep-meta">
+    <span><span class="dot" aria-hidden="true"></span>finished in <b>3m 12s</b></span><span><b>4</b> sources</span><span><b>2</b> sections</span><span>citation coverage <b>100%</b></span><span>tokens <b>160</b> in, <b>80</b> out</span>
+    <span class="acts"><button class="btn btn-pill-outline" type="button"><i class="ti ti-copy" aria-hidden="true"></i>Copy markdown</button><button class="btn btn-pill-outline" type="button"><i class="ti ti-download" aria-hidden="true"></i>Download</button></span>
+  </div>
+  <div class="report-wrap">
+    <div class="notice nt" role="status"><i class="ti ti-alert-triangle" aria-hidden="true"></i><span><b>One citation was removed.</b> Section 1 cited [S99], which this run never fetched. The claim stays, without a reference.</span></div>
+    <div class="rp">
+      <h1 class="rt" id="rep-t" style="grid-column:1">How do gannets dive?</h1>
+      <p class="lede" style="grid-column:1">This report draws on 4 sources across 2 sections.</p>
+      <h2 style="margin-top:32px">Research objectives</h2>
+      <ol class="obj"><li>How gannets dive</li><li>Where gannets nest</li></ol>
+
+      <h2 id="s-diving">Diving</h2>
+      <p class="b">Northern gannets dive into the sea from heights of up to thirty metres and fold their wings back just before they hit the water <a class="cite" href="#ref-1" data-ref="1" aria-label="Reference 1: Diving">[1]</a>&#8288;. They reach about 100 km/h at the surface, helped by a streamlined body and a long neck <a class="cite" href="#ref-2" data-ref="2" aria-label="Reference 2: Plunge">[2]</a>&#8288;.</p>
+      <aside class="gnote" aria-label="Sources for this paragraph"><details open><summary><i class="ti ti-chevron-right" aria-hidden="true"></i>Sources for this paragraph<span class="ct">2</span></summary><div class="nis">
+        <div class="ni" data-ref="1"><span class="h"><a href="#ref-1">[1] Diving</a></span><span class="u">a.example/dive</span><span class="s"><i class="ti ti-shield-check" aria-hidden="true"></i> 78 high</span><span class="u">HTTPS, known publisher</span></div>
+        <div class="ni" data-ref="2"><span class="h"><a href="#ref-2">[2] Plunge</a></span><span class="u">b.example/dive2</span><span class="s"><i class="ti ti-shield-half" aria-hidden="true"></i> 55 medium</span><span class="u">HTTPS</span></div>
+      </div></details></aside>
+
+      <p class="b">Air sacs in the face and chest cushion each impact, which is why the birds can fish this way all day <a class="cite" href="#ref-1" data-ref="1" aria-label="Reference 1: Diving">[1]</a>&#8288;.</p>
+      <aside class="gnote" aria-label="Sources for this paragraph"><details open><summary><i class="ti ti-chevron-right" aria-hidden="true"></i>Sources for this paragraph<span class="ct">1</span></summary><div class="nis">
+        <div class="ni" data-ref="1"><span class="h"><a href="#ref-1">[1] Diving</a></span><span class="u">a.example/dive</span><span class="s"><i class="ti ti-shield-check" aria-hidden="true"></i> 78 high</span><span class="u">HTTPS, known publisher</span></div>
+      </div></details></aside>
+
+      <h2 id="s-colonies">Colonies</h2>
+      <p class="b">Gannets nest in large, noisy colonies on cliffs and rocky islands around the North Atlantic, and pairs return to the same site each year <a class="cite" href="#ref-3" data-ref="3" aria-label="Reference 3: Colonies">[3]</a>&#8288;. Nests sit close together on ledges and flat summits, a bill's length apart <a class="cite" href="#ref-4" data-ref="4" aria-label="Reference 4: Nesting">[4]</a>&#8288;.</p>
+      <aside class="gnote" aria-label="Sources for this paragraph"><details open><summary><i class="ti ti-chevron-right" aria-hidden="true"></i>Sources for this paragraph<span class="ct">2</span></summary><div class="nis">
+        <div class="ni" data-ref="3"><span class="h"><a href="#ref-3">[3] Colonies</a></span><span class="u">c.example/colony</span><span class="s"><i class="ti ti-shield-half" aria-hidden="true"></i> 62 medium</span><span class="u">HTTPS</span></div>
+        <div class="ni" data-ref="4"><span class="h"><a href="#ref-4">[4] Nesting</a></span><span class="u">d.example/nest</span><span class="s"><i class="ti ti-shield-half" aria-hidden="true"></i> 66 medium</span><span class="u">HTTPS</span></div>
+      </div></details></aside>
+    </div>
+  </div>
+
+  <div class="refs">
+    <h2 id="refs-h">References</h2>
+    <table class="reftab" aria-labelledby="refs-h">
+      <thead><tr><th scope="col">No</th><th scope="col">Source</th><th scope="col">Reader</th><th scope="col">Score</th></tr></thead>
+      <tbody>
+        <tr class="refrow" id="ref-1" data-ref="1"><td class="n">[1]</td><td><a class="tt" href="#ref-1">Diving</a><span class="uu">https://a.example/dive</span></td><td class="rdr">builtin</td><td class="sc">78 high</td></tr>
+        <tr class="refrow" id="ref-2" data-ref="2"><td class="n">[2]</td><td><a class="tt" href="#ref-2">Plunge</a><span class="uu">https://b.example/dive2</span></td><td class="rdr">builtin</td><td class="sc">55 medium</td></tr>
+        <tr class="refrow" id="ref-3" data-ref="3"><td class="n">[3]</td><td><a class="tt" href="#ref-3">Colonies</a><span class="uu">https://c.example/colony</span></td><td class="rdr">builtin</td><td class="sc">62 medium</td></tr>
+        <tr class="refrow" id="ref-4" data-ref="4"><td class="n">[4]</td><td><a class="tt" href="#ref-4">Nesting</a><span class="uu">https://d.example/nest</span></td><td class="rdr">builtin</td><td class="sc">66 medium</td></tr>
+      </tbody>
+    </table>
+    <p class="foot-note">Page text was not kept. This report holds metadata, findings and the writer's text only.</p>
+  </div>
+</section>
+
+</main>
+</div>
+</div>
+
+<script src="vendor/tabler/js/tabler.min.js"></script>
+<script>
+(function(){
+  // kind filter chips
+  document.querySelectorAll('.chip').forEach(function(c){
+    c.addEventListener('click',function(){
+      var on=c.getAttribute('aria-pressed')!=='true';
+      c.setAttribute('aria-pressed',on);
+      var panel=c.closest('.panel'), k=c.dataset.k;
+      panel.querySelectorAll('.entry[data-kind="'+k+'"]').forEach(function(e){e.classList.toggle('hide',!on)});
+    });
+  });
+  // desktop: gutter notes and strip open; narrow: collapsed
+  var mq=matchMedia('(min-width:1100px)');
+  function sync(){
+    document.querySelectorAll('.gnote details,.srch-open').forEach(function(d){d.open=mq.matches});
+  }
+  sync(); (mq.addEventListener?mq.addEventListener('change',sync):mq.addListener(sync));
+  // citation hover/focus draws a rule on its note and row
+  function mark(n,on){document.querySelectorAll('.ni[data-ref="'+n+'"],.refrow[data-ref="'+n+'"]').forEach(function(e){e.classList.toggle('hl',on)})}
+  document.querySelectorAll('.cite').forEach(function(a){
+    ['mouseenter','focus'].forEach(function(ev){a.addEventListener(ev,function(){mark(a.dataset.ref,true)})});
+    ['mouseleave','blur'].forEach(function(ev){a.addEventListener(ev,function(){mark(a.dataset.ref,false)})});
+  });
+})();
+</script>
+</body>
+</html>
