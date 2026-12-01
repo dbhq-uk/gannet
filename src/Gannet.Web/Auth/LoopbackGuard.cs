@@ -18,6 +18,45 @@ public sealed partial class LoopbackGuard(IServer server, IHostApplicationLifeti
         return Uri.TryCreate(normalised, UriKind.Absolute, out var uri) && uri.IsLoopback;
     });
 
+    private static readonly string[] LocalHosts = ["localhost", "127.0.0.1", "[::1]"];
+    private static readonly string[] ProxyHeaders = ["X-Forwarded-For", "X-Forwarded-Host", "Forwarded"];
+
+    /// <summary>
+    /// A request this machine's own user made. Loopback is not enough: a proxy on this machine connects from loopback, and a web
+    /// page can make a browser reach localhost under another name (DNS rebinding) or post to it from another site.
+    /// </summary>
+    public static bool IsLocalRequest(HttpRequest request, IPAddress? remote)
+    {
+        if (remote is not null && !IPAddress.IsLoopback(remote))
+        {
+            return false;
+        }
+
+        if (!LocalHosts.Contains(request.Host.Host, StringComparer.OrdinalIgnoreCase) || ProxyHeaders.Any(request.Headers.ContainsKey))
+        {
+            return false;
+        }
+
+        return HttpMethods.IsGet(request.Method) || HttpMethods.IsHead(request.Method) || IsSameOrigin(request);
+    }
+
+    /// <summary>A write with no Origin is not from a browser page. One with an Origin must name this host and port.</summary>
+    private static bool IsSameOrigin(HttpRequest request)
+    {
+        if (!request.Headers.TryGetValue("Origin", out var values))
+        {
+            return true;
+        }
+
+        if (!Uri.TryCreate(values.ToString(), UriKind.Absolute, out var origin))
+        {
+            return false;
+        }
+
+        var port = request.Host.Port ?? (string.Equals(origin.Scheme, "https", StringComparison.OrdinalIgnoreCase) ? 443 : 80);
+        return string.Equals(origin.Host.Trim('[', ']'), request.Host.Host.Trim('[', ']'), StringComparison.OrdinalIgnoreCase) && origin.Port == port;
+    }
+
     public Task StartAsync(CancellationToken cancellationToken)
     {
         if (auth.Mode != AuthMode.None || auth.AllowUnauthenticatedNetwork)
@@ -56,8 +95,7 @@ public static class LoopbackGuardExtensions
 
         return app.Use(async (context, next) =>
         {
-            var remote = context.Connection.RemoteIpAddress;
-            if (remote is not null && !IPAddress.IsLoopback(remote))
+            if (!LoopbackGuard.IsLocalRequest(context.Request, context.Connection.RemoteIpAddress))
             {
                 context.Response.StatusCode = StatusCodes.Status403Forbidden;
                 await context.Response.WriteAsync(LoopbackGuard.Refusal);
