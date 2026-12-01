@@ -43,14 +43,14 @@ internal static class OpenAiCompatibleInfo
         return await TryAsync(http, ModelUrl.Under(endpoint, "health"), root => FromHealth(root, model), apiKey, ct);
     }
 
-    // Lemonade lists each loaded model with recipe_options.ctx_size (the window it runs with) and max_context_window (the most the model supports, which can be far larger).
+    // Lemonade lists each loaded model with recipe_options.ctx_size (the window it runs with) and max_context_window (the most the model supports, which can be far larger). Only ctx_size is used: the maximum would overstate the window.
     private static int? FromHealth(JsonElement root, string model)
     {
         foreach (var entry in root.Prop("all_models_loaded").Items())
         {
             if (string.Equals(entry.Str("model_name"), model, StringComparison.Ordinal))
             {
-                return Usable(entry.Prop("recipe_options").Prop("ctx_size")) ?? Usable(entry.Prop("max_context_window"));
+                return Usable(entry.Prop("recipe_options").Prop("ctx_size"));
             }
         }
 
