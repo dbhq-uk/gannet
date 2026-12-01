@@ -57,8 +57,8 @@ public class RunStoreTests
     public async Task Save_get_and_list_newest_first_for_one_owner()
     {
         var store = Store();
-        var older = Run("dan@dbhq.uk", "First?", RunStatus.Completed, time.GetUtcNow().AddHours(-2));
-        var newer = Run("dan@dbhq.uk", "Second?", RunStatus.Running, time.GetUtcNow());
+        var older = Run("owner@example.com", "First?", RunStatus.Completed, time.GetUtcNow().AddHours(-2));
+        var newer = Run("owner@example.com", "Second?", RunStatus.Running, time.GetUtcNow());
         var other = Run("someone@example.com", "Theirs?", RunStatus.Completed, time.GetUtcNow());
         foreach (var r in new[] { older, newer, other })
         {
@@ -66,7 +66,7 @@ public class RunStoreTests
         }
 
         Assert.Equal("Second?", (await store.GetAsync(newer.Id, CancellationToken.None))!.Question);
-        Assert.Equal([newer.Id, older.Id], (await store.ListAsync("dan@dbhq.uk", CancellationToken.None)).Select(s => s.Id));
+        Assert.Equal([newer.Id, older.Id], (await store.ListAsync("owner@example.com", CancellationToken.None)).Select(s => s.Id));
         Assert.Equal(3, (await store.ListAsync(null, CancellationToken.None)).Count);
     }
 
@@ -129,19 +129,19 @@ public class RunStoreTests
     public async Task FindPrevious_matches_normalised_question()
     {
         var store = Store();
-        var done = Run("dan@dbhq.uk", "What is X?", RunStatus.Completed, time.GetUtcNow().AddDays(-2));
-        var failed = Run("dan@dbhq.uk", "what is x", RunStatus.Failed, time.GetUtcNow().AddDays(-1));
+        var done = Run("owner@example.com", "What is X?", RunStatus.Completed, time.GetUtcNow().AddDays(-2));
+        var failed = Run("owner@example.com", "what is x", RunStatus.Failed, time.GetUtcNow().AddDays(-1));
         var theirs = Run("other@example.com", "What is X?", RunStatus.Completed, time.GetUtcNow());
         foreach (var r in new[] { done, failed, theirs })
         {
             await store.SaveAsync(r, CancellationToken.None);
         }
 
-        var found = await store.FindPreviousAsync("dan@dbhq.uk", "  what IS   x ", CancellationToken.None);
+        var found = await store.FindPreviousAsync("owner@example.com", "  what IS   x ", CancellationToken.None);
 
         Assert.NotNull(found);
         Assert.Equal(done.Id, found.Id);
-        Assert.Null(await store.FindPreviousAsync("dan@dbhq.uk", "What is Y?", CancellationToken.None));
+        Assert.Null(await store.FindPreviousAsync("owner@example.com", "What is Y?", CancellationToken.None));
     }
 
     [Fact]
@@ -191,11 +191,11 @@ public class RunStoreTests
     public async Task A_corrupt_index_is_rebuilt_from_the_run_records()
     {
         var store = Store();
-        var kept = Run("dan@dbhq.uk", "Kept?", RunStatus.Completed, time.GetUtcNow());
+        var kept = Run("owner@example.com", "Kept?", RunStatus.Completed, time.GetUtcNow());
         await store.SaveAsync(kept, CancellationToken.None);
         await blobs.PutAsync("runs/index.json", Encoding.UTF8.GetBytes("{ not json"), CancellationToken.None);
 
-        var listed = await store.ListAsync("dan@dbhq.uk", CancellationToken.None);
+        var listed = await store.ListAsync("owner@example.com", CancellationToken.None);
 
         Assert.Equal([kept.Id], listed.Select(s => s.Id));
     }
@@ -204,15 +204,15 @@ public class RunStoreTests
     public async Task A_corrupt_index_does_not_stop_save_or_find_previous()
     {
         var store = Store();
-        var first = Run("dan@dbhq.uk", "What is X?", RunStatus.Completed, time.GetUtcNow().AddHours(-1));
+        var first = Run("owner@example.com", "What is X?", RunStatus.Completed, time.GetUtcNow().AddHours(-1));
         await store.SaveAsync(first, CancellationToken.None);
         await blobs.PutAsync("runs/index.json", Encoding.UTF8.GetBytes("[1, 2"), CancellationToken.None);
 
-        var found = await store.FindPreviousAsync("dan@dbhq.uk", "what is x", CancellationToken.None);
+        var found = await store.FindPreviousAsync("owner@example.com", "what is x", CancellationToken.None);
         Assert.Equal(first.Id, found?.Id);
 
         await blobs.PutAsync("runs/index.json", Encoding.UTF8.GetBytes("garbage"), CancellationToken.None);
-        var second = Run("dan@dbhq.uk", "Next?", RunStatus.Running, time.GetUtcNow());
+        var second = Run("owner@example.com", "Next?", RunStatus.Running, time.GetUtcNow());
         await store.SaveAsync(second, CancellationToken.None);
 
         Assert.Equal([second.Id, first.Id], (await store.ListAsync(null, CancellationToken.None)).Select(s => s.Id));
@@ -338,12 +338,12 @@ public class RunStoreTests
     public async Task FindPrevious_normalises_the_stored_question_at_lookup()
     {
         var store = Store();
-        var run = Run("dan@dbhq.uk", "What is X?", RunStatus.Completed, time.GetUtcNow());
+        var run = Run("owner@example.com", "What is X?", RunStatus.Completed, time.GetUtcNow());
         await store.SaveAsync(run, CancellationToken.None);
         var stale = new RunSummary(run.Id, run.Owner, run.Question, "an-older-normalisation", run.Status, run.CreatedAt, null);
         await blobs.PutAsync("runs/index.json", JsonSerializer.SerializeToUtf8Bytes(new[] { stale }, GannetJson.Options), CancellationToken.None);
 
-        var found = await store.FindPreviousAsync("dan@dbhq.uk", "what is x", CancellationToken.None);
+        var found = await store.FindPreviousAsync("owner@example.com", "what is x", CancellationToken.None);
 
         Assert.Equal(run.Id, found?.Id);
     }
@@ -352,12 +352,12 @@ public class RunStoreTests
     public async Task Owners_match_without_regard_to_case()
     {
         var store = Store();
-        var run = Run("Dan@DBHQ.uk", "What is X?", RunStatus.Completed, time.GetUtcNow());
+        var run = Run("Owner@Example.com", "What is X?", RunStatus.Completed, time.GetUtcNow());
         await store.SaveAsync(run, CancellationToken.None);
 
-        Assert.Single(await store.ListAsync("dan@dbhq.uk", CancellationToken.None));
-        Assert.Equal(run.Id, (await store.FindPreviousAsync("DAN@dbhq.uk", "what is x", CancellationToken.None))?.Id);
-        Assert.Empty(await store.ListAsync("other@dbhq.uk", CancellationToken.None));
+        Assert.Single(await store.ListAsync("owner@example.com", CancellationToken.None));
+        Assert.Equal(run.Id, (await store.FindPreviousAsync("OWNER@example.com", "what is x", CancellationToken.None))?.Id);
+        Assert.Empty(await store.ListAsync("other@example.com", CancellationToken.None));
     }
 
     [Theory]

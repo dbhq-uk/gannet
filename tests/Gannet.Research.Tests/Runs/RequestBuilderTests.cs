@@ -21,10 +21,10 @@ public class RequestBuilderTests
     public void Defaults_fill_what_the_caller_left_out()
     {
         // Readers default through EffectiveReaders (Task 11 review), so no setup is needed here.
-        var request = Builder(_ => { }).Build(new ResearchInput { Question = "  How do gannets dive?  " }, "dan@dbhq.uk");
+        var request = Builder(_ => { }).Build(new ResearchInput { Question = "  How do gannets dive?  " }, "owner@example.com");
 
         Assert.Equal("How do gannets dive?", request.Question);
-        Assert.Equal("dan@dbhq.uk", request.Owner);
+        Assert.Equal("owner@example.com", request.Owner);
         Assert.Equal("scripted", request.MainModel);
         Assert.Null(request.FastModel);
         Assert.Equal("fake", request.Search);
