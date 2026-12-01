@@ -67,13 +67,34 @@ public class DocsTests
         Assert.True(missing.Count == 0, "Not documented in docs/configuration.md: " + string.Join(", ", missing));
     }
 
-    [Theory]
-    [InlineData("README.md")]
-    [InlineData("docs/README.md")]
-    [InlineData("docs/getting-started.md")]
-    [InlineData("docs/architecture.md")]
-    public void Docs_never_describe_gannet_as_a_port_for_dotnet(string relative)
+    private static IEnumerable<string> DocFiles()
     {
-        Assert.DoesNotContain("for .NET", RepoFile(relative), StringComparison.OrdinalIgnoreCase);
+        var dir = new DirectoryInfo(AppContext.BaseDirectory);
+        while (dir is not null && !File.Exists(Path.Combine(dir.FullName, "Gannet.slnx")))
+        {
+            dir = dir.Parent;
+        }
+
+        // docs/design holds design notes and git-ignored vendored mockups, not documentation.
+        var docs = Path.Combine(dir!.FullName, "docs");
+        return Directory.EnumerateFiles(docs, "*.md", SearchOption.AllDirectories)
+            .Where(f => !f.StartsWith(Path.Combine(docs, "design") + Path.DirectorySeparatorChar, StringComparison.Ordinal))
+            .Select(f => Path.GetRelativePath(dir.FullName, f))
+            .Append("README.md");
+    }
+
+    [Fact]
+    public void Docs_never_describe_gannet_as_a_port_or_rewrite()
+    {
+        var files = DocFiles().ToList();
+        Assert.Contains("docs/configuration.md", files.Select(f => f.Replace('\\', '/')));
+        foreach (var file in files)
+        {
+            var text = RepoFile(file);
+            foreach (var banned in new[] { "for .NET", "rewrite", "port of" })
+            {
+                Assert.False(text.Contains(banned, StringComparison.OrdinalIgnoreCase), $"{file} contains \"{banned}\"");
+            }
+        }
     }
 }

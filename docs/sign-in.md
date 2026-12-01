@@ -24,7 +24,9 @@ anything wider, and choose another mode.
 
 ## ApiKey
 
-Make a key:
+Make a key (`gannet` is the command line program; see
+[getting started](getting-started.md) for how to run it, or in Compose use
+`docker compose exec gannet dotnet /app/cli/gannet.dll keys new alice`):
 
 ```
 gannet keys new alice

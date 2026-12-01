@@ -32,9 +32,20 @@ Set `Gannet:Models:<name>:Provider` to one of these.
 
 ### Context window and tool rules
 
-The context window is, in order: `ContextWindow` in configuration, what a
-local server reported, gannet's table of documented windows, then 8,192
-tokens. Tool support is, in order: `SupportsTools`, then the table, then no.
+`ContextWindow` and `SupportsTools` in configuration always win. Otherwise:
+
+- `Ollama`: the window is the model's trained context, capped at 32,768
+  tokens; tool support is what Ollama reports.
+- `OpenAICompatible`: the window is what the server reports it is running
+  with. If the server does not answer, gannet falls back to its table of
+  documented windows for that model ID, then 8,192 tokens. Tool support is
+  `false` unless you set it, because these servers do not report it (a
+  server that answered never takes tool support from the table).
+- `OpenRouter`: the window and tool support are what OpenRouter's catalogue
+  reports; if it does not answer, 8,192 tokens and no tools.
+- `OpenAI`, `AzureOpenAI`, `Anthropic`, `Gemini` and `DeepSeek`: gannet's
+  table of documented windows and tool support for the model ID, then 8,192
+  tokens and no tools for an ID the table does not list.
 
 gannet runs in **agent mode** (the model drives the search with tools) only
 when the main model supports tools and has a window of at least 16,000
@@ -50,11 +61,11 @@ notes under each are gannet's own terms notes, from the code.
   `json` in SearXNG's `search.formats`, or it answers 403 to gannet; the
   file in `deploy/searxng/settings.yml` does this. The terms of the engines
   it queries still apply.
-- `tavily` - `ApiKey`, or no key for its keyless mode. Keyless is rate
-  limited and best effort. Tavily may use inputs to its AI features to
+- `tavily` - `ApiKey`, or no key for its keyless mode. Keyless mode is rate
+  limited and best effort; add a key or run SearXNG for more. Tavily may use inputs to its AI features to
   train models (its terms s.6.5).
 - `brave` - `ApiKey`. Transient storage only, and results may not be used to
-  train or evaluate AI models (Search API Terms, 1 September 2026).
+  train or evaluate AI models (Search API Terms, 1st September 2026).
 - `serper` - `ApiKey`. Google results collected by scraping; Serper's terms
   give no legal shield.
 - `firecrawl` - `ApiKey`, or keyless. 1,000 free credits a month; keyless
@@ -66,7 +77,9 @@ notes under each are gannet's own terms notes, from the code.
   without written permission; gannet keeps them in memory for the one
   report.
 - `brightdata` - `ApiKey` and `Zone`; `Country` is a two-letter code
-  (default `gb`).
+  (default `gb`). Bright Data "may retain data Client has collected and may
+  use it for its own purposes in its sole discretion": avoid it for
+  confidential questions.
 - `duckduckgo` - no key. The last resort: no API terms, robots.txt
   disallows `/html`, and requests from datacentre addresses are often
   challenged. In a live check on 1st December 2026 it answered every search
@@ -88,7 +101,9 @@ configuration.
 - `firecrawl` - renders JavaScript pages. One credit per page; keyless use
   has a per-address daily cap.
 - `tavily-extract` - keyless mode is rate limited and best effort.
-- `brightdata-unlocker` - `ApiKey` and `Zone`.
+- `brightdata-unlocker` - `ApiKey` and `Zone`. Bright Data "may retain data
+  Client has collected and may use it for its own purposes in its sole
+  discretion": avoid it for confidential questions.
 - `parallel-extract` - output may go into this report only, never into a
   cache for later queries (Customer Terms s.2(c)(xi)).
 - `exa-contents` - terms s.4.2(a) restrict copying or displaying output

@@ -85,6 +85,13 @@ Open the address `dotnet run` prints. Every setting is in
 
 ## 3. The command line and Claude Code
 
+`gannet` below is the command line program. Nothing puts it on your PATH for
+you. From a clone, run `dotnet run --project src/Gannet.Cli --` wherever you
+see `gannet`; or publish it once
+(`dotnet publish src/Gannet.Cli -c Release -o ~/gannet-cli`) and run
+`~/gannet-cli/gannet`. Inside the Compose container it is
+`docker compose exec gannet dotnet /app/cli/gannet.dll`.
+
 Ask a question from the terminal:
 
 ```
@@ -99,7 +106,7 @@ Give Claude Code gannet as a tool over MCP. For a local one, over standard
 input and output:
 
 ```
-claude mcp add gannet -- gannet mcp
+claude mcp add gannet -- dotnet run --project /path/to/gannet/src/Gannet.Cli -- mcp
 ```
 
 For a remote instance, with an API key ([sign-in](sign-in.md)):

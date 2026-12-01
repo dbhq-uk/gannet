@@ -43,8 +43,8 @@ dotnet run --project src/Gannet.Web
 From the command line, and as a tool for Claude Code:
 
 ```
-gannet research "your question"
-claude mcp add gannet -- gannet mcp
+dotnet run --project src/Gannet.Cli -- research "your question"
+claude mcp add gannet -- dotnet run --project src/Gannet.Cli -- mcp
 ```
 
 ## What makes it different
@@ -61,7 +61,7 @@ configuration and services reference, and how it works.
 
 ## Where it stands
 
-Started on 21 October 2026 and in development. The workflow, the web UI, the
+Started on 21st October 2026 and in development. The workflow, the web UI, the
 API, MCP and the command line are built; Compose runs it with Ollama and
 SearXNG.
 
