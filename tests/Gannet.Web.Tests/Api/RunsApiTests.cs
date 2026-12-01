@@ -31,16 +31,17 @@ public sealed class RunsApiTests : IDisposable
         var created = await client.PostAsJsonAsync("/api/runs", new { question });
         Assert.Equal(HttpStatusCode.Created, created.StatusCode);
         var id = (await JsonAsync(created)).GetProperty("id").GetString();
-        for (var i = 0; i < 20; i++)
+        // A wait returns at every change, and a run changes many times, so how many waits it takes depends on how fast the
+        // run goes. Wait for the state that is needed (a finished run) and use the token only as a guard against a hang.
+        using var guard = new CancellationTokenSource(TimeSpan.FromSeconds(120));
+        while (true)
         {
-            var run = await JsonAsync(await client.GetAsync($"/api/runs/{id}?wait=10"));
-            if (run.GetProperty("status").GetString() is "completed" or "failed")
+            var run = await JsonAsync(await client.GetAsync($"/api/runs/{id}?wait=10", guard.Token));
+            if (run.GetProperty("status").GetString() is "completed" or "failed" or "cancelled")
             {
                 return run;
             }
         }
-
-        throw new TimeoutException();
     }
 
     [Fact]
