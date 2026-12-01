@@ -21,6 +21,8 @@ builder.Services.AddRazorComponents().AddInteractiveServerComponents();
 builder.Services.AddOpenApi();
 if (endpoints.Mcp)
 {
+    builder.Services.AddHttpContextAccessor();
+    builder.Services.AddSingleton<IMcpTransport>(sp => new HttpMcpTransport(sp.GetRequiredService<IHttpContextAccessor>(), endpoints.Ui));
     builder.Services.AddMcpServer().WithHttpTransport(o => o.Stateless = true).WithTools<GannetMcpTools>(GannetJson.CreateOptions());
 }
 

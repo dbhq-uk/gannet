@@ -1,5 +1,4 @@
 using System.ComponentModel;
-using System.Security.Claims;
 using Gannet.Core.Configuration;
 using Gannet.Core.Domain;
 using Gannet.Core.Services;
@@ -17,7 +16,7 @@ public sealed record ListRunsResult(IReadOnlyList<RunSummaryDto> Runs);
 
 /// <summary>gannet's MCP tools: start a run, then fetch it. Served over HTTP by the web host and over stdio by the CLI.</summary>
 [McpServerToolType]
-public sealed class GannetMcpTools(IRunService runs, RequestBuilder requests, IServiceCatalog catalog, IOptions<GannetOptions> options)
+public sealed class GannetMcpTools(IRunService runs, RequestBuilder requests, IServiceCatalog catalog, IOptions<GannetOptions> options, IMcpTransport transport)
 {
     private const int MaxWaitSeconds = 60;
 
@@ -49,7 +48,7 @@ public sealed class GannetMcpTools(IRunService runs, RequestBuilder requests, IS
         return new StartResearchResult(
             record.Id,
             record.Status,
-            options.Value.PublicUrl is { } url ? $"{url.TrimEnd('/')}/runs/{record.Id}" : null,
+            BaseUrl is { } url && transport.UiEnabled ? $"{url.TrimEnd('/')}/runs/{record.Id}" : null,
             previous is null ? null : new AskedBeforeDto(previous.Id, previous.CreatedAt),
             "Call get_research with this runId and waitSeconds 60 until status is completed, failed or cancelled.");
     }
@@ -64,7 +63,7 @@ public sealed class GannetMcpTools(IRunService runs, RequestBuilder requests, IS
     {
         var view = await runs.WaitAsync(runId, CallerOf(context), TimeSpan.FromSeconds(Math.Clamp(waitSeconds, 0, MaxWaitSeconds)), cancellationToken)
             ?? throw new McpException($"There is no run '{runId}'.");
-        return RunDtos.From(view.Run, view.Progress, options.Value.PublicUrl ?? string.Empty, options.Value.PublicUrl is not null);
+        return RunDtos.From(view.Run, view.Progress, BaseUrl ?? string.Empty, BaseUrl is not null && transport.UiEnabled);
     }
 
     [McpServerTool(Name = "list_runs", Title = "List runs", ReadOnly = true)]
@@ -79,18 +78,8 @@ public sealed class GannetMcpTools(IRunService runs, RequestBuilder requests, IS
     [Description("Lists the configured models, search services and readers that start_research can use, with each service's terms note.")]
     public ServicesDto ListServices() => ServicesDto.From(catalog);
 
-    /// <summary>No user at all (stdio) is the local user. A user who is not signed in is refused as an invalid request, never an internal error.</summary>
-    private static Caller CallerOf(RequestContext<CallToolRequestParams> context)
-    {
-        try
-        {
-            // The HTTP transport puts the signed-in user on the request; over stdio there is none. A bare ClaimsPrincipal
-            // parameter cannot be bound over stdio, so the user is read from the request context.
-            return CallerFactory.From(context.User);
-        }
-        catch (SignedOutCallerException e)
-        {
-            throw new McpProtocolException(e.Message, McpErrorCode.InvalidRequest);
-        }
-    }
+    private Caller CallerOf(RequestContext<CallToolRequestParams> context) => McpCallers.For(transport.IsHttp, context.User);
+
+    /// <summary>The configured public URL, else the request's own scheme and host over HTTP, else nothing.</summary>
+    private string? BaseUrl => options.Value.PublicUrl ?? transport.BaseUrl;
 }

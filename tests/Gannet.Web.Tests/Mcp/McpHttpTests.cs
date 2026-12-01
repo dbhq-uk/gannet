@@ -33,6 +33,20 @@ public sealed class McpHttpTests : IDisposable
     private static Task<CallToolResult> StartAsync(McpClient client, string question = "How do gannets dive?") =>
         client.CallToolAsync("start_research", new Dictionary<string, object?> { ["question"] = question }).AsTask();
 
+    /// <summary>Waits for a finished run. A wait returns at every change, so the number of calls depends on speed; the token only guards against a hang.</summary>
+    private static async Task<string> UntilFinishedAsync(McpClient client, string runId)
+    {
+        using var guard = new CancellationTokenSource(Limit);
+        while (true)
+        {
+            var text = Text(await client.CallToolAsync("get_research", new Dictionary<string, object?> { ["runId"] = runId, ["waitSeconds"] = 10 }, cancellationToken: guard.Token));
+            if (JsonDocument.Parse(text).RootElement.GetProperty("status").GetString() is "completed" or "failed" or "cancelled")
+            {
+                return text;
+            }
+        }
+    }
+
     [Fact]
     public async Task Without_a_key_mcp_is_401()
     {
@@ -76,15 +90,7 @@ public sealed class McpHttpTests : IDisposable
         var runId = started.GetProperty("runId").GetString();
         Assert.Contains("get_research", started.GetProperty("next").GetString(), StringComparison.Ordinal);
 
-        JsonElement run = default;
-        for (var i = 0; i < 20; i++)
-        {
-            run = Json(await client.CallToolAsync("get_research", new Dictionary<string, object?> { ["runId"] = runId, ["waitSeconds"] = 10 }));
-            if (run.GetProperty("status").GetString() == "completed")
-            {
-                break;
-            }
-        }
+        var run = JsonDocument.Parse(await UntilFinishedAsync(client, runId!)).RootElement;
 
         Assert.Equal("completed", run.GetProperty("status").GetString());
         Assert.Contains("## References", run.GetProperty("report").GetProperty("markdown").GetString(), StringComparison.Ordinal);
@@ -169,17 +175,37 @@ public sealed class McpHttpTests : IDisposable
         Assert.DoesNotContain(Gannet.TestSupport.ScriptedResearch.PageSentinel, started, StringComparison.Ordinal);
         var runId = JsonDocument.Parse(started).RootElement.GetProperty("runId").GetString();
 
-        string last = string.Empty;
-        for (var i = 0; i < 20; i++)
-        {
-            last = Text(await client.CallToolAsync("get_research", new Dictionary<string, object?> { ["runId"] = runId, ["waitSeconds"] = 10 }));
-            if (JsonDocument.Parse(last).RootElement.GetProperty("status").GetString() == "completed")
-            {
-                break;
-            }
-        }
+        var last = await UntilFinishedAsync(client, runId!);
 
         Assert.DoesNotContain(Gannet.TestSupport.ScriptedResearch.PageSentinel, last, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task Without_a_public_url_the_live_link_uses_the_request_host()
+    {
+        await using var client = await ConnectAsync(ApiKeyModeTests.DanKey);
+        var started = Json(await StartAsync(client));
+        var runId = started.GetProperty("runId").GetString();
+        Assert.Equal($"http://localhost/runs/{runId}", started.GetProperty("liveUrl").GetString());
+
+        var run = Json(await client.CallToolAsync("get_research", new Dictionary<string, object?> { ["runId"] = runId }));
+        Assert.Equal($"http://localhost/api/runs/{runId}", run.GetProperty("links").GetProperty("self").GetString());
+        Assert.Equal($"http://localhost/runs/{runId}", run.GetProperty("links").GetProperty("live").GetString());
+    }
+
+    [Fact]
+    public async Task With_a_public_url_the_live_link_uses_it()
+    {
+        var settings = ApiKeyModeTests.Settings();
+        settings["Gannet:PublicUrl"] = "https://gannet.example.test/";
+        using var host = new GannetFactory(settings);
+        await using var client = await ConnectAsync(ApiKeyModeTests.DanKey, host);
+        var started = Json(await StartAsync(client));
+        var runId = started.GetProperty("runId").GetString();
+        Assert.Equal($"https://gannet.example.test/runs/{runId}", started.GetProperty("liveUrl").GetString());
+
+        var run = Json(await client.CallToolAsync("get_research", new Dictionary<string, object?> { ["runId"] = runId }));
+        Assert.Equal($"https://gannet.example.test/api/runs/{runId}", run.GetProperty("links").GetProperty("self").GetString());
     }
 
     [Fact]

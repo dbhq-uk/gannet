@@ -1,7 +1,9 @@
 using Gannet.Core;
 using Gannet.Core.Configuration;
+using Gannet.Core.Json;
 using Gannet.Providers;
 using Gannet.Research;
+using Gannet.Research.Mcp;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
@@ -39,9 +41,10 @@ public static class CliHost
     public static IHost BuildMcp()
     {
         var builder = CreateBuilder();
+        builder.Services.AddSingleton<IMcpTransport, StdioMcpTransport>();
         builder.Services.AddMcpServer()
             .WithStdioServerTransport()
-            .WithTools<Gannet.Research.Mcp.GannetMcpTools>(Gannet.Core.Json.GannetJson.CreateOptions());
+            .WithTools<GannetMcpTools>(GannetJson.CreateOptions());
         return builder.Build();
     }
 }
