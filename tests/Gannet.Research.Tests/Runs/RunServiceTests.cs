@@ -162,6 +162,22 @@ public sealed class RunServiceTests : IAsyncDisposable
     }
 
     [Fact]
+    public async Task A_finished_runs_citation_offsets_are_saved_and_survive_the_stores_json_round_trip()
+    {
+        var (service, host, _) = Start();
+        await host.StartAsync(CancellationToken.None);
+
+        var started = await service.StartAsync(Request(), CancellationToken.None);
+        await UntilAsync(service, started.Id, r => r.Status == RunStatus.Completed);
+
+        // Read straight from the store: the record as it was written to and parsed from JSON.
+        var saved = await new RunStore(blobs, TimeProvider.System).GetAsync(started.Id, CancellationToken.None);
+        Assert.NotNull(saved?.CitationOffsets);
+        Assert.NotEmpty(saved.CitationOffsets);
+        Assert.All(saved.CitationOffsets, at => Assert.Matches(@"^\[\d+\]", saved.ReportMarkdown!.Substring(at)));
+    }
+
+    [Fact]
     public async Task A_watcher_is_told_the_run_finished_only_after_its_record_says_so()
     {
         // The CLI reads the record the moment the stream reports RunFinished. If the record is saved after the event, it can still read Running.
