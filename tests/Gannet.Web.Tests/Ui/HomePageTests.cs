@@ -148,4 +148,45 @@ public class HomePageTests : UiTestContext
 
         public Task<Gannet.Core.Services.ServiceCheckResult> CheckAsync(string kind, string name, CancellationToken ct) => inner.CheckAsync(kind, name, ct);
     }
+
+    [Fact]
+    public void Recent_runs_lists_the_callers_five_newest_and_nobody_elses()
+    {
+        for (var day = 1; day <= 6; day++)
+        {
+            var id = $"r_recent{day:D6}";
+            Runs.Runs[id] = FakeRunService.Record(id, RunStatus.Completed, question: $"Question {day}?") with
+            {
+                CreatedAt = new DateTimeOffset(2026, 10, day, 9, 0, 0, TimeSpan.Zero),
+            };
+        }
+
+        Runs.Runs["r_theirs0000000"] = FakeRunService.Record("r_theirs0000000", RunStatus.Completed, owner: "someone-else", question: "Theirs?");
+
+        var page = Render<Home>();
+
+        var items = page.FindAll(".recent li");
+        Assert.Equal(5, items.Count);
+        Assert.NotNull(page.Find("a[href='/runs/r_recent000006']"));
+        Assert.Empty(page.FindAll("a[href='/runs/r_recent000001']"));
+        Assert.DoesNotContain("Theirs?", page.Markup, StringComparison.Ordinal);
+        Assert.Contains("6th October 2026", items[0].TextContent, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void An_admin_still_sees_only_their_own_recent_runs()
+    {
+        Auth.SetRoles("admin");
+        Runs.Runs["r_theirs0000000"] = FakeRunService.Record("r_theirs0000000", RunStatus.Completed, owner: "someone-else", question: "Theirs?");
+        var page = Render<Home>();
+        Assert.Empty(page.FindAll(".recent"));
+        Assert.DoesNotContain("Theirs?", page.Markup, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void With_no_runs_there_is_no_recent_list()
+    {
+        var page = Render<Home>();
+        Assert.Empty(page.FindAll(".recent"));
+    }
 }

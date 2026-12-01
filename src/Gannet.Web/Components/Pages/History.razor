@@ -1,0 +1,134 @@
+@page "/runs"
+@using Gannet.Core.Storage
+@using Gannet.Research.Runs
+@inject IRunService Runs
+@inject CurrentCaller CurrentCaller
+
+<PageTitle>History - gannet</PageTitle>
+
+<section class="history" aria-labelledby="history-h">
+    <div class="eyebrow">History</div>
+    <h1 id="history-h">Past runs</h1>
+
+    <div class="history-tools">
+        <div class="field">
+            <label for="filter">Find a run</label>
+            <input id="filter" @ref="filterBox" type="search" class="form-control" @bind="filter" @bind:event="oninput" placeholder="Words in the question" autocomplete="off" />
+        </div>
+        @if (caller.IsAdmin)
+        {
+            <label class="all-runs" for="everyone"><input id="everyone" class="form-check-input" type="checkbox" checked="@everyone" @onchange="OnEveryoneAsync" /><span>Everyone's runs</span></label>
+        }
+    </div>
+
+    @if (notice is not null)
+    {
+        <p class="notice" role="status"><i class="ti ti-info-circle" aria-hidden="true"></i><span>@notice</span></p>
+    }
+
+    @if (!loaded)
+    {
+        <p class="history-empty">Loading</p>
+    }
+    else if (runs.Count == 0)
+    {
+        <p class="history-empty">No runs yet. <a href="/">Start one</a>.</p>
+    }
+    else if (shown.Count == 0)
+    {
+        <p class="history-empty">No run matches those words.</p>
+    }
+    else
+    {
+        <table class="runs-table">
+            <thead>
+                <tr>
+                    <th scope="col">Question</th>
+                    <th scope="col">Status</th>
+                    <th scope="col">Started</th>
+                    <th scope="col"><span class="visually-hidden">Actions</span></th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var run in shown)
+                {
+                    <tr>
+                        <td class="q"><a href="/runs/@run.Id">@run.Question</a>@if (everyone) { <span class="owner">@run.Owner</span> }</td>
+                        <td class="st"><span class="run-status @UiRuns.StatusClass(run.Status)">@UiRuns.Status(run.Status)</span></td>
+                        <td class="when">@UiRuns.When(run.CreatedAt)</td>
+                        <td class="actions">
+                            <a class="btn btn-outline" href="/?from=@run.Id" aria-label="Run again: @run.Question"><i class="ti ti-rotate-clockwise-2" aria-hidden="true"></i>Run again</a>
+                            @if (confirming == run.Id)
+                            {
+                                <button type="button" class="btn btn-danger-outline confirm-delete" data-run="@run.Id" @onclick="() => DeleteAsync(run.Id)">Delete for good</button>
+                                <button type="button" class="btn btn-outline keep" @onclick="() => confirming = null">Keep</button>
+                            }
+                            else
+                            {
+                                <button type="button" class="btn btn-outline delete" data-run="@run.Id" aria-label="Delete: @run.Question" @onclick="() => confirming = run.Id"><i class="ti ti-trash" aria-hidden="true"></i>Delete</button>
+                            }
+                        </td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    }
+</section>
+
+@code {
+    private Caller caller = Caller.Local;
+    private List<RunSummary> runs = [];
+    private ElementReference filterBox;
+    private string filter = string.Empty;
+    private bool everyone;
+    private bool loaded;
+    private bool focusFilter;
+    private string? confirming;
+    private string? notice;
+
+    private List<RunSummary> shown
+    {
+        get
+        {
+            var words = filter.Split(' ', StringSplitOptions.RemoveEmptyEntries);
+            return [.. runs.Where(r => words.All(word => r.Question.Contains(word, StringComparison.OrdinalIgnoreCase)))];
+        }
+    }
+
+    protected override async Task OnInitializedAsync()
+    {
+        caller = await CurrentCaller.GetAsync();
+        await LoadAsync();
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        // The row that had focus is gone, so focus goes to the find box rather than back to the top of the page.
+        if (focusFilter)
+        {
+            focusFilter = false;
+            await filterBox.FocusAsync();
+        }
+    }
+
+    private async Task OnEveryoneAsync(ChangeEventArgs e)
+    {
+        everyone = e.Value is true;
+        confirming = null;
+        await LoadAsync();
+    }
+
+    private async Task LoadAsync()
+    {
+        runs = [.. (await Runs.ListAsync(caller, everyone, CancellationToken.None)).OrderByDescending(r => r.CreatedAt)];
+        loaded = true;
+    }
+
+    private async Task DeleteAsync(string id)
+    {
+        notice = await Runs.DeleteAsync(id, caller, CancellationToken.None) ? null : "That run is gone, or is not yours to delete.";
+        confirming = null;
+        focusFilter = true;
+        await LoadAsync();
+    }
+}

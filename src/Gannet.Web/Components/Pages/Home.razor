@@ -15,6 +15,7 @@
 <PageTitle>New research - gannet</PageTitle>
 
 <section class="nr new-research" aria-labelledby="nr-h">
+    <div class="nr-main">
     <div class="eyebrow">New research</div>
     <h1 id="nr-h">What do you want to find out</h1>
     <p class="lede">Gannet plans the research, searches the web, weighs each source and writes a report in which every claim is cited.</p>
@@ -114,6 +115,27 @@
             }
         </div>
     </EditForm>
+    </div>
+
+    @if (recent.Count > 0)
+    {
+        <aside class="recent" aria-labelledby="rec-h">
+            <h2 id="rec-h">Recent runs</h2>
+            <ul>
+                @foreach (var run in recent)
+                {
+                    <li>
+                        <a href="/runs/@run.Id">
+                            <b>@run.Question</b>
+                            <span class="s @UiRuns.StatusClass(run.Status)">@UiRuns.Status(run.Status)</span>
+                            <span class="m">@UiRuns.When(run.CreatedAt)</span>
+                        </a>
+                    </li>
+                }
+            </ul>
+            <p class="all"><a href="/runs">All runs</a></p>
+        </aside>
+    }
 </section>
 
 @code {
@@ -135,12 +157,17 @@
 
     private FormModel form = new();
     private RunSummary? previous;
+    private List<RunSummary> recent = [];
     private string? error;
     private bool starting;
 
     protected override async Task OnInitializedAsync()
     {
         var o = Options.Value;
+        var caller = await CurrentCaller.GetAsync();
+
+        // The caller's own five newest, whoever they are: the admin's view of everyone's runs is on History.
+        recent = [.. (await Runs.ListAsync(caller, false, CancellationToken.None)).OrderByDescending(r => r.CreatedAt).Take(5)];
         form = new FormModel
         {
             Model = o.Defaults.Main ?? Catalog.Models.FirstOrDefault()?.Name,
@@ -155,7 +182,7 @@
         };
 
         // A run the caller cannot see is "not found" here too: nothing is copied and nothing says it exists.
-        if (From is not null && await Runs.GetAsync(From, await CurrentCaller.GetAsync(), CancellationToken.None) is { } past)
+        if (From is not null && await Runs.GetAsync(From, caller, CancellationToken.None) is { } past)
         {
             var r = past.Request;
             form = new FormModel

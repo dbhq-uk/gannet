@@ -70,7 +70,7 @@ public sealed class FakeRunService : IRunService
         Task.FromResult(Runs.TryGetValue(id, out var r) && caller.CanSee(r.Owner) ? r : null);
 
     public Task<IReadOnlyList<RunSummary>> ListAsync(Caller caller, bool all, CancellationToken ct) =>
-        Task.FromResult<IReadOnlyList<RunSummary>>([.. Runs.Values.Where(r => (all && caller.IsAdmin) || r.Owner == caller.Owner).Select(RunSummary.From)]);
+        Task.FromResult<IReadOnlyList<RunSummary>>([.. Runs.Values.Where(r => (all && caller.IsAdmin) || string.Equals(r.Owner, caller.Owner, StringComparison.OrdinalIgnoreCase)).Select(RunSummary.From)]);
 
     public async IAsyncEnumerable<RunEvent> WatchAsync(string id, Caller caller, [EnumeratorCancellation] CancellationToken ct)
     {
@@ -134,8 +134,14 @@ public sealed class FakeRunService : IRunService
         return Task.FromResult(true);
     }
 
+    /// <summary>As the real service: a run the caller cannot see is unknown, so nothing is deleted.</summary>
     public Task<bool> DeleteAsync(string id, Caller caller, CancellationToken ct)
     {
+        if (!Runs.TryGetValue(id, out var run) || !caller.CanSee(run.Owner))
+        {
+            return Task.FromResult(false);
+        }
+
         Deleted.Add(id);
         Runs.Remove(id);
         return Task.FromResult(true);
