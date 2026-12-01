@@ -12,30 +12,43 @@ internal static class RemoteCommands
         app.WithServerAsync(server, async client =>
         {
             ReportExporters.Get(target.Format); // a bad format is bad input before any work starts
-            var run = await client.StartAsync(new StartRunBody(input.Question, input.Model, input.FastModel, input.Search, input.Readers, input.Rounds, CitationStyle: input.CitationStyle), ct);
-            if (run.AskedBefore is { } previous)
-            {
-                await app.Err.WriteLineAsync($"You asked this on {previous.CreatedAt:d MMM yyyy} (run {previous.Id}). Running it again; the earlier run is still there: gannet runs show {previous.Id}");
-            }
-
-            var printer = new ProgressPrinter(app.Err);
+            string? runId = null;
             try
             {
+                var run = await client.StartAsync(new StartRunBody(input.Question, input.Model, input.FastModel, input.Search, input.Readers, input.Rounds, CitationStyle: input.CitationStyle), ct);
+                runId = run.Id;
+                if (run.AskedBefore is { } previous)
+                {
+                    await app.Err.WriteLineAsync($"You asked this on {previous.CreatedAt:d MMM yyyy} (run {previous.Id}). Running it again; the earlier run is still there: gannet runs show {previous.Id}");
+                }
+
+                var printer = new ProgressPrinter(app.Err);
                 await foreach (var e in client.EventsAsync(run.Id, ct))
                 {
                     printer.Print(e);
                 }
+
+                var final = await client.GetAsync(run.Id, ct) ?? throw new ArgumentException("The server has no such run.");
+                return await ReportOrReasonAsync(app, client, final, target, ct);
             }
             catch (OperationCanceledException)
             {
-                // Ctrl+C: stop the run on the server so it is saved as Cancelled, not left running.
-                await client.CancelAsync(run.Id, CancellationToken.None);
+                // Ctrl+C at any point: stop the run on the server, if it exists, so it is saved as Cancelled, not left running.
+                if (runId is not null)
+                {
+                    try
+                    {
+                        await client.CancelAsync(runId, CancellationToken.None);
+                    }
+                    catch (HttpRequestException)
+                    {
+                        // The user still sees "Cancelled."; the server will time the run out on its own settings.
+                    }
+                }
+
                 await app.Err.WriteLineAsync("Cancelled.");
                 return ExitCodes.Stopped;
             }
-
-            var final = await client.GetAsync(run.Id, ct) ?? throw new ArgumentException("The server has no such run.");
-            return await ReportOrReasonAsync(app, client, final, target, ct);
         });
 
     public static Task<int> ListAsync(CliApp app, Uri server, bool all, CancellationToken ct) =>
@@ -108,8 +121,7 @@ internal static class RemoteCommands
     {
         if (run.Status != RunStatus.Completed || run.Report is null)
         {
-            await app.Err.WriteLineAsync($"gannet: the run {run.Status.ToString().ToLowerInvariant()}{(run.Error is null ? "." : ": " + run.Error)}");
-            return run.Status is RunStatus.Cancelled or RunStatus.Interrupted ? ExitCodes.Stopped : ExitCodes.Failed;
+            return await ReportOutput.ExplainAsync(app, run.Id, run.Status, run.Error);
         }
 
         return await ReportOutput.EmitAsync(app, await client.ReportAsync(run.Id, target.Format, ct), target.File, ct);

@@ -58,10 +58,20 @@ public sealed class CliApp(TextWriter stdout, TextWriter stderr, Func<IHost> bui
             await Err.WriteLineAsync("gannet: " + message);
             return ExitCodes.BadInput;
         }
+        catch (HttpRequestException e) when (e.StatusCode is { } status)
+        {
+            await Err.WriteLineAsync($"gannet: the server answered {(int)status} {status}.");
+            return ExitCodes.Failed;
+        }
         catch (HttpRequestException e)
         {
             await Err.WriteLineAsync($"gannet: could not reach {server}: {e.Message}");
             return ExitCodes.Failed;
+        }
+        catch (OperationCanceledException)
+        {
+            await Err.WriteLineAsync("Cancelled.");
+            return ExitCodes.Stopped;
         }
     }
 }

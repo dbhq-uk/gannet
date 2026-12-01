@@ -1,6 +1,12 @@
+using System.Net;
 using System.Net.Http.Headers;
+using System.Net.Http.Json;
+using System.Text.Json;
 using Gannet.Cli;
 using Gannet.Cli.Remote;
+using Gannet.Core.Domain;
+using Gannet.Core.Events;
+using Gannet.Core.Json;
 using Gannet.Web.Tests;
 using Gannet.Web.Tests.Auth;
 
@@ -101,11 +107,21 @@ public sealed class ServerModeTests : IDisposable
     }
 
     [Fact]
-    public async Task A_bad_report_format_is_exit_2_with_the_servers_reason()
+    public async Task A_bad_report_format_is_rejected_here_before_a_run_starts()
     {
         var code = await App().RunAsync(["research", "How do gannets dive?", "--format", "pdf", "--server", Address]);
+
         Assert.Equal(ExitCodes.BadInput, code);
-        Assert.Contains("gannet:", stderr.ToString(), StringComparison.Ordinal);
+        Assert.StartsWith("gannet: ", stderr.ToString(), StringComparison.Ordinal);
+        Assert.Contains("pdf", stderr.ToString(), StringComparison.Ordinal);
+        Assert.Empty(await ListRunIdsAsync());
+    }
+
+    private async Task<IReadOnlyList<string>> ListRunIdsAsync()
+    {
+        using var client = server.CreateClient();
+        var runs = await client.GetFromJsonAsync<JsonElement>("/api/runs");
+        return [.. runs.EnumerateArray().Select(r => r.GetProperty("id").GetString()!)];
     }
 
     [Theory]
@@ -168,8 +184,8 @@ public sealed class ServerModeTests : IDisposable
     {
         var code = await App().RunAsync(["services", "--server", "not-an-address"]);
 
-        Assert.NotEqual(ExitCodes.Ok, code);
-        Assert.Contains("--server needs an address", stderr.ToString(), StringComparison.Ordinal);
+        Assert.Equal(1, code); // System.CommandLine's exit code for a parse error
+        Assert.Contains("--server needs an address like https://gannet.example.com", stderr.ToString(), StringComparison.Ordinal);
     }
 
     [Fact]
@@ -180,5 +196,106 @@ public sealed class ServerModeTests : IDisposable
 
         Assert.Equal(ExitCodes.Failed, code);
         Assert.Contains("could not reach", stderr.ToString(), StringComparison.Ordinal);
+    }
+
+    private sealed class StubHandler(Func<HttpRequestMessage, HttpResponseMessage> reply) : HttpMessageHandler
+    {
+        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken) =>
+            Task.FromResult(reply(request));
+    }
+
+    private CliApp StubApp(Func<HttpRequestMessage, HttpResponseMessage> reply) =>
+        new(stdout, stderr, () => throw new InvalidOperationException("no host"), _ => new HttpClient(new StubHandler(reply)) { BaseAddress = new Uri(Address) });
+
+    [Fact]
+    public async Task A_404_on_a_non_run_route_says_the_address_is_not_a_gannet_server()
+    {
+        var code = await StubApp(_ => new HttpResponseMessage(HttpStatusCode.NotFound)).RunAsync(["services", "--server", Address]);
+
+        Assert.Equal(ExitCodes.BadInput, code);
+        Assert.Contains("does not look like a gannet server", stderr.ToString(), StringComparison.Ordinal);
+        Assert.DoesNotContain("no such run", stderr.ToString(), StringComparison.Ordinal);
+    }
+
+    [Theory]
+    [InlineData(HttpStatusCode.InternalServerError, "500")]
+    [InlineData(HttpStatusCode.TooManyRequests, "429")]
+    [InlineData(HttpStatusCode.Found, "302")]
+    public async Task An_answer_that_is_not_a_success_prints_its_status_not_could_not_reach(HttpStatusCode status, string number)
+    {
+        var code = await StubApp(_ => new HttpResponseMessage(status)).RunAsync(["runs", "list", "--server", Address]);
+
+        Assert.Equal(ExitCodes.Failed, code);
+        Assert.Contains($"the server answered {number}", stderr.ToString(), StringComparison.Ordinal);
+        Assert.DoesNotContain("could not reach", stderr.ToString(), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task An_event_with_no_data_is_skipped()
+    {
+        var finished = JsonSerializer.Serialize<RunEvent>(new RunFinished(RunStatus.Completed, null), GannetJson.Options);
+        using var http = new HttpClient(new StubHandler(_ => new HttpResponseMessage(HttpStatusCode.OK)
+        {
+            Content = new StringContent($"event: ping\ndata: \n\nevent: run-finished\ndata: {finished}\n\n", System.Text.Encoding.UTF8, "text/event-stream"),
+        }))
+        { BaseAddress = new Uri(Address) };
+
+        var events = new List<RunEvent>();
+        await foreach (var e in new GannetApiClient(http).EventsAsync("r_x", CancellationToken.None))
+        {
+            events.Add(e);
+        }
+
+        Assert.IsType<RunFinished>(Assert.Single(events));
+    }
+
+    [Fact]
+    public async Task Ctrl_c_cancels_the_run_on_the_server_and_says_so()
+    {
+        server.World.ExtractGate = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        using var cts = new CancellationTokenSource();
+        var errors = new CancelOnFirstLine(cts);
+        var app = new CliApp(stdout, errors, () => throw new InvalidOperationException("no host"), _ => server.CreateClient());
+
+        var code = await app.RunAsync(["research", "How do gannets dive?", "--server", Address], cts.Token);
+
+        Assert.Equal(ExitCodes.Stopped, code);
+        Assert.Contains("Cancelled.", errors.ToString(), StringComparison.Ordinal);
+        var id = Assert.Single(await ListRunIdsAsync());
+        using var client = server.CreateClient();
+        using var guard = new CancellationTokenSource(TimeSpan.FromSeconds(120));
+        while (true)
+        {
+            var run = await client.GetFromJsonAsync<JsonElement>($"/api/runs/{id}?wait=10", guard.Token);
+            var status = run.GetProperty("status").GetString();
+            if (status is "completed" or "failed" or "cancelled")
+            {
+                Assert.Equal("cancelled", status);
+                return;
+            }
+        }
+    }
+
+    [Fact]
+    public async Task Ctrl_c_before_the_run_starts_says_cancelled_with_no_unhandled_exception()
+    {
+        using var cts = new CancellationTokenSource();
+        await cts.CancelAsync();
+
+        var code = await App().RunAsync(["research", "How do gannets dive?", "--server", Address], cts.Token);
+
+        Assert.Equal(ExitCodes.Stopped, code);
+        Assert.Contains("Cancelled.", stderr.ToString(), StringComparison.Ordinal);
+        Assert.DoesNotContain("Unhandled", stderr.ToString(), StringComparison.Ordinal);
+    }
+
+    /// <summary>A standard-error writer that presses Ctrl+C when the first progress line is printed.</summary>
+    private sealed class CancelOnFirstLine(CancellationTokenSource cts) : StringWriter
+    {
+        public override void WriteLine(string? value)
+        {
+            base.WriteLine(value);
+            cts.Cancel();
+        }
     }
 }

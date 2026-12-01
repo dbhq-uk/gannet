@@ -12,13 +12,25 @@ internal static class ReportOutput
     {
         if (run.Status != RunStatus.Completed || run.ReportMarkdown is null)
         {
-            await app.Err.WriteLineAsync($"gannet: the run {run.Status.ToString().ToLowerInvariant()}{(run.Error is null ? "." : ": " + run.Error)}");
-            return run.Status is RunStatus.Cancelled or RunStatus.Interrupted ? ExitCodes.Stopped : ExitCodes.Failed;
+            return await ExplainAsync(app, run.Id, run.Status, run.Error);
         }
 
         var exporter = ReportExporters.Get(target.Format);
         var content = exporter.Export(run.ReportMarkdown, run.Question);
         return await EmitAsync(app, content, target.File, ct);
+    }
+
+    /// <summary>Says why a run has no report and returns the exit code for it. Local and server mode share this, so the policy cannot drift.</summary>
+    public static async Task<int> ExplainAsync(CliApp app, string id, RunStatus status, string? error)
+    {
+        if (status is RunStatus.Queued or RunStatus.Running)
+        {
+            await app.Err.WriteLineAsync($"gannet: the connection ended before the run finished. It may still be running; check it with: gannet runs show {id}");
+            return ExitCodes.Failed;
+        }
+
+        await app.Err.WriteLineAsync($"gannet: the run {status.ToString().ToLowerInvariant()}{(error is null ? "." : ": " + error)}");
+        return status is RunStatus.Cancelled or RunStatus.Interrupted ? ExitCodes.Stopped : ExitCodes.Failed;
     }
 
     public static async Task<int> EmitAsync(CliApp app, string content, FileInfo? file, CancellationToken ct)

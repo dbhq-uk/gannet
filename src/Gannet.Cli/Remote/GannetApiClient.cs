@@ -19,7 +19,7 @@ public sealed class GannetApiClient(HttpClient http)
     /// <summary>The key comes from the environment only, never from a flag, because flags end up in shell history.</summary>
     internal static HttpClient CreateHttpClient(Uri server, Func<string, string?> environment)
     {
-        var client = new HttpClient { BaseAddress = server, Timeout = Timeout.InfiniteTimeSpan };
+        var client = new HttpClient(new HttpClientHandler { AllowAutoRedirect = false }) { BaseAddress = server, Timeout = Timeout.InfiniteTimeSpan };
         client.DefaultRequestHeaders.UserAgent.ParseAdd("gannet-cli/1.0");
         var key = environment(KeyVariable);
         if (!string.IsNullOrWhiteSpace(key))
@@ -33,7 +33,7 @@ public sealed class GannetApiClient(HttpClient http)
     public async Task<RunDto> StartAsync(StartRunBody body, CancellationToken ct)
     {
         using var response = await http.PostAsJsonAsync("/api/runs", body, GannetJson.Options, ct);
-        await EnsureAsync(response, ct);
+        await EnsureAsync(response, ct, runRoute: false);
         return (await response.Content.ReadFromJsonAsync<RunDto>(GannetJson.Options, ct))!;
     }
 
@@ -46,6 +46,11 @@ public sealed class GannetApiClient(HttpClient http)
         await using var stream = await response.Content.ReadAsStreamAsync(ct);
         await foreach (var item in SseParser.Create(stream).EnumerateAsync(ct))
         {
+            if (string.IsNullOrWhiteSpace(item.Data))
+            {
+                continue;
+            }
+
             var e = JsonSerializer.Deserialize<RunEvent>(item.Data, GannetJson.Options)!;
             yield return e;
 
@@ -79,14 +84,14 @@ public sealed class GannetApiClient(HttpClient http)
     public async Task<IReadOnlyList<RunSummaryDto>> ListAsync(bool all, CancellationToken ct)
     {
         using var response = await http.GetAsync($"/api/runs?all={(all ? "true" : "false")}", ct);
-        await EnsureAsync(response, ct);
+        await EnsureAsync(response, ct, runRoute: false);
         return await response.Content.ReadFromJsonAsync<List<RunSummaryDto>>(GannetJson.Options, ct) ?? [];
     }
 
     public async Task<ServicesDto> ServicesAsync(CancellationToken ct)
     {
         using var response = await http.GetAsync("/api/services", ct);
-        await EnsureAsync(response, ct);
+        await EnsureAsync(response, ct, runRoute: false);
         return (await response.Content.ReadFromJsonAsync<ServicesDto>(GannetJson.Options, ct))!;
     }
 
@@ -96,7 +101,7 @@ public sealed class GannetApiClient(HttpClient http)
         using var response = await http.PostAsync($"/api/runs/{Uri.EscapeDataString(id)}/cancel", null, ct);
     }
 
-    private static async Task EnsureAsync(HttpResponseMessage response, CancellationToken ct)
+    private static async Task EnsureAsync(HttpResponseMessage response, CancellationToken ct, bool runRoute = true)
     {
         switch (response.StatusCode)
         {
@@ -106,7 +111,9 @@ public sealed class GannetApiClient(HttpClient http)
             case HttpStatusCode.Unauthorized or HttpStatusCode.Forbidden:
                 throw new InvalidOperationException($"The server refused the request ({(int)response.StatusCode}). Set {KeyVariable} to an API key the server accepts.");
             case HttpStatusCode.NotFound:
-                throw new ArgumentException("The server has no such run.");
+                throw new ArgumentException(runRoute
+                    ? "The server has no such run."
+                    : "That address does not look like a gannet server (it answered 404 for the API). Check --server.");
             default:
                 response.EnsureSuccessStatusCode();
                 break;
