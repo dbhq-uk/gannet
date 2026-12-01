@@ -11,7 +11,11 @@ public class McpStdioTests
     {
         Name = "gannet",
         Command = "dotnet",
-        Arguments = [typeof(CliApp).Assembly.Location, "mcp"],
+
+        // Run gannet under this test project's own runtime configuration and dependency list. The test project also
+        // references the web host (for GannetFactory), so the ASP.NET framework supplies some assemblies that gannet.deps.json
+        // alone expects to find beside gannet.dll.
+        Arguments = ["exec", "--runtimeconfig", Path.Combine(AppContext.BaseDirectory, "Gannet.Cli.Tests.runtimeconfig.json"), "--depsfile", Path.Combine(AppContext.BaseDirectory, "Gannet.Cli.Tests.deps.json"), typeof(CliApp).Assembly.Location, "mcp"],
         EnvironmentVariables = new Dictionary<string, string?> { ["Gannet__Storage__Path"] = storage },
     }, null);
 

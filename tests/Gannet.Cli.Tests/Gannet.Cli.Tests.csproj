@@ -14,5 +14,6 @@
   <ItemGroup>
     <ProjectReference Include="../Gannet.TestSupport/Gannet.TestSupport.csproj" />
     <ProjectReference Include="../../src/Gannet.Cli/Gannet.Cli.csproj" />
+    <ProjectReference Include="../Gannet.Web.Tests/Gannet.Web.Tests.csproj" />
   </ItemGroup>
 </Project>

@@ -6,7 +6,7 @@ using Microsoft.Extensions.Hosting;
 
 namespace Gannet.Cli;
 
-public sealed class CliApp(TextWriter stdout, TextWriter stderr, Func<IHost> buildHost)
+public sealed class CliApp(TextWriter stdout, TextWriter stderr, Func<IHost> buildHost, Func<Uri, HttpClient>? serverClient = null)
 {
     internal TextWriter Out { get; } = stdout;
 
@@ -41,6 +41,27 @@ public sealed class CliApp(TextWriter stdout, TextWriter stderr, Func<IHost> bui
         finally
         {
             await host.StopAsync(CancellationToken.None);
+        }
+    }
+
+    /// <summary>Runs the work against a running gannet, and turns bad input and a refusal into exit code 2 with the reason.</summary>
+    internal async Task<int> WithServerAsync(Uri server, Func<Remote.GannetApiClient, Task<int>> work)
+    {
+        using var http = serverClient?.Invoke(server) ?? Remote.GannetApiClient.CreateHttpClient(server);
+        try
+        {
+            return await work(new Remote.GannetApiClient(http));
+        }
+        catch (Exception e) when (e is ArgumentException or InvalidOperationException)
+        {
+            var message = e is ArgumentException argument ? ArgumentMessages.Of(argument) : e.Message;
+            await Err.WriteLineAsync("gannet: " + message);
+            return ExitCodes.BadInput;
+        }
+        catch (HttpRequestException e)
+        {
+            await Err.WriteLineAsync($"gannet: could not reach {server}: {e.Message}");
+            return ExitCodes.Failed;
         }
     }
 }

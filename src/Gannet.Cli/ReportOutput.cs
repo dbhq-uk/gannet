@@ -18,7 +18,12 @@ internal static class ReportOutput
 
         var exporter = ReportExporters.Get(target.Format);
         var content = exporter.Export(run.ReportMarkdown, run.Question);
-        if (target.File is null)
+        return await EmitAsync(app, content, target.File, ct);
+    }
+
+    public static async Task<int> EmitAsync(CliApp app, string content, FileInfo? file, CancellationToken ct)
+    {
+        if (file is null)
         {
             await app.Out.WriteAsync(content);
             return ExitCodes.Ok;
@@ -26,15 +31,15 @@ internal static class ReportOutput
 
         try
         {
-            await File.WriteAllTextAsync(target.File.FullName, content, ct);
+            await File.WriteAllTextAsync(file.FullName, content, ct);
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException)
         {
-            await app.Err.WriteLineAsync($"gannet: could not write the report to {target.File.FullName}: {e.Message}");
+            await app.Err.WriteLineAsync($"gannet: could not write the report to {file.FullName}: {e.Message}");
             return ExitCodes.Failed;
         }
 
-        await app.Err.WriteLineAsync($"Report written to {target.File.FullName}");
+        await app.Err.WriteLineAsync($"Report written to {file.FullName}");
         return ExitCodes.Ok;
     }
 }
