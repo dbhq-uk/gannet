@@ -34,6 +34,61 @@ public class HomePageTests : UiTestContext
     }
 
     [Fact]
+    public void An_example_question_chip_fills_the_question_box_and_nothing_else()
+    {
+        var page = Render<Home>();
+        page.Find("select#search").Change("fake");
+        page.Find("input#reader-builtin").Change(false);
+        page.Find("input#max-pages").Change("7");
+
+        var chip = page.FindAll(".examples button.example")[1];
+        chip.Click();
+
+        Assert.Equal(chip.TextContent.Trim(), QuestionOf(page));
+        Assert.Equal("fake", page.Find("select#search").GetAttribute("value"));
+        Assert.False(page.Find("input#reader-builtin").HasAttribute("checked"));
+        Assert.Equal("7", page.Find("input#max-pages").GetAttribute("value"));
+        Assert.Empty(Runs.Started);
+    }
+
+    [Fact]
+    public void The_example_chips_and_Clear_are_real_buttons_in_the_tab_order_that_never_submit()
+    {
+        var page = Render<Home>();
+
+        var controls = page.FindAll(".examples button.example").Append(page.Find("button.clear")).ToList();
+        Assert.Equal(4, controls.Count);
+        Assert.All(controls, c =>
+        {
+            Assert.Equal("button", c.GetAttribute("type"));
+            Assert.Null(c.GetAttribute("tabindex"));
+            Assert.False(c.HasAttribute("disabled"));
+        });
+        Assert.Equal("Clear", page.Find("button.clear").TextContent.Trim());
+    }
+
+    [Fact]
+    public void Clear_puts_the_whole_form_back_to_its_defaults()
+    {
+        var page = Render<Home>();
+        var defaultPages = page.Find("input#max-pages").GetAttribute("value");
+        page.Find("textarea#question").Change("How do gannets dive?");
+        page.Find("input#max-pages").Change("7");
+        page.Find("input#reader-builtin").Change(false);
+        page.Find("textarea#question").Change("hi");
+        page.Find("form").Submit();
+        Assert.NotEmpty(page.FindAll("[role=alert]"));
+
+        page.Find("button.clear").Click();
+
+        Assert.Equal(string.Empty, QuestionOf(page));
+        Assert.Equal(defaultPages, page.Find("input#max-pages").GetAttribute("value"));
+        Assert.True(page.Find("input#reader-builtin").HasAttribute("checked"));
+        Assert.Empty(page.FindAll("[role=alert]"));
+        Assert.Empty(Runs.Started);
+    }
+
+    [Fact]
     public void Starting_builds_a_request_and_goes_to_the_run()
     {
         var page = Render<Home>();

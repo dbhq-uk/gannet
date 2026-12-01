@@ -109,12 +109,20 @@
 
             <div class="bar">
                 <button type="submit" class="btn btn-pill-primary primary" disabled="@starting"><i class="ti ti-player-play-filled" aria-hidden="true"></i>Start research</button>
+                <button type="button" class="btn btn-outline clear" @onclick="Clear">Clear</button>
                 @if (error is not null)
                 {
                     <p class="error" role="alert"><i class="ti ti-alert-circle" aria-hidden="true"></i>@error</p>
                 }
             </div>
         </EditForm>
+
+        <div class="examples" role="group" aria-label="Example questions">
+            @foreach (var example in Examples)
+            {
+                <button type="button" class="example" @onclick="() => UseExampleAsync(example)">@example</button>
+            }
+        </div>
     </div>
 
     @if (recent.Count > 0)
@@ -155,6 +163,13 @@
         public string CitationStyle { get; set; } = "apa";
     }
 
+    private static readonly string[] Examples =
+    [
+        "Why do puffins return to the same burrow",
+        "How long does a razorbill chick stay on the ledge",
+        "Are there gannets in the Pacific",
+    ];
+
     private FormModel form = new();
     private RunSummary? previous;
     private List<RunSummary> recent = [];
@@ -168,18 +183,7 @@
 
         // The caller's own five newest, whoever they are: the admin's view of everyone's runs is on History.
         recent = [.. (await Runs.ListAsync(caller, false, CancellationToken.None)).OrderByDescending(r => r.CreatedAt).Take(5)];
-        form = new FormModel
-        {
-            Model = o.Defaults.Main ?? Catalog.Models.FirstOrDefault()?.Name,
-            FastModel = o.Defaults.Fast ?? string.Empty,
-            Search = o.Defaults.Search ?? Catalog.SearchServices.FirstOrDefault()?.Name,
-            Readers = [.. o.Defaults.EffectiveReaders],
-            Rounds = o.Budget.MaxRounds,
-            MaxSearches = o.Budget.MaxSearches,
-            MaxPages = o.Budget.MaxPages,
-            MaxSections = o.Budget.MaxSections,
-            CitationStyle = o.Defaults.CitationStyle,
-        };
+        form = Defaults();
 
         // A run the caller cannot see is "not found" here too: nothing is copied and nothing says it exists.
         if (From is not null && await Runs.GetAsync(From, caller, CancellationToken.None) is { } past)
@@ -200,6 +204,38 @@
             };
             await CheckPreviousAsync();
         }
+    }
+
+    private FormModel Defaults()
+    {
+        var o = Options.Value;
+        return new FormModel
+        {
+            Model = o.Defaults.Main ?? Catalog.Models.FirstOrDefault()?.Name,
+            FastModel = o.Defaults.Fast ?? string.Empty,
+            Search = o.Defaults.Search ?? Catalog.SearchServices.FirstOrDefault()?.Name,
+            Readers = [.. o.Defaults.EffectiveReaders],
+            Rounds = o.Budget.MaxRounds,
+            MaxSearches = o.Budget.MaxSearches,
+            MaxPages = o.Budget.MaxPages,
+            MaxSections = o.Budget.MaxSections,
+            CitationStyle = o.Defaults.CitationStyle,
+        };
+    }
+
+    /// <summary>An example fills the question box and nothing else.</summary>
+    private async Task UseExampleAsync(string example)
+    {
+        form.Question = example;
+        await CheckPreviousAsync();
+    }
+
+    /// <summary>Puts every field back to its default.</summary>
+    private void Clear()
+    {
+        form = Defaults();
+        previous = null;
+        error = null;
     }
 
     private void ToggleReader(string name, bool on)

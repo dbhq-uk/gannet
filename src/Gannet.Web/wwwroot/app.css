@@ -199,6 +199,9 @@ details.advanced > summary::-webkit-details-marker { display: none; }
 details.advanced > summary i { transition: transform 0.12s; color: var(--c-muted); }
 details.advanced[open] > summary i { transform: rotate(90deg); }
 details.advanced .opts { border-top: 0; padding-top: 0; }
+.examples { display: flex; flex-wrap: wrap; gap: var(--space-1); margin-top: var(--space-2); }
+.example { font-size: var(--text-note); color: var(--c-silver); background: transparent; border: 1px solid var(--c-ctl); border-radius: var(--radius-pill); padding: var(--space-xs) var(--space-1-5); min-height: 28px; display: inline-flex; align-items: center; cursor: pointer; font-family: inherit; }
+.example:hover { background: var(--c-hover); color: var(--c-white); }
 .composer .bar { display: flex; align-items: center; gap: var(--space-1-5); border-top: 1px solid var(--c-rule); padding: var(--space-1-5) var(--space-2); }
 .asked-before a { white-space: nowrap; }
 
@@ -455,6 +458,7 @@ details.advanced .opts { border-top: 0; padding-top: 0; }
   .composer .opts { grid-template-columns: 1fr; }
   .field select, .field input { height: var(--target-height); }
   .btn { height: var(--target-height); }
+  .example { min-height: var(--target-height); }
   .composer .bar { flex-wrap: wrap; }
   .run-h .top { flex-direction: column; gap: var(--space-1-5); }
   .run-h h1 { font-size: var(--text-stat); }
