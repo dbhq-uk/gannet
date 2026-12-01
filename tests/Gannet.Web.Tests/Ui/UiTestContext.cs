@@ -9,6 +9,7 @@ using Gannet.Web.Auth;
 using Gannet.Web.Components;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
+using Microsoft.Extensions.Time.Testing;
 
 namespace Gannet.Web.Tests.Ui;
 
@@ -30,6 +31,7 @@ public class UiTestContext : BunitContext
         Services.AddSingleton(Options.Create(new GannetOptions()));
         Services.AddSingleton<RequestBuilder>();
         Services.AddSingleton<IRunService>(Runs);
+        Services.AddSingleton<TimeProvider>(Time);
         Services.AddSingleton(new AuthOptions { Mode = mode });
         Services.AddScoped<CurrentCaller>();
         Auth = AddAuthorization();
@@ -41,6 +43,9 @@ public class UiTestContext : BunitContext
     public FakeServiceCatalog Catalog { get; }
 
     public FakeRunService Runs { get; } = new();
+
+    /// <summary>The clock the Run page throttles and replays by. Advance it; never sleep.</summary>
+    public FakeTimeProvider Time { get; } = new();
 
     public BunitAuthorizationContext Auth { get; }
 }

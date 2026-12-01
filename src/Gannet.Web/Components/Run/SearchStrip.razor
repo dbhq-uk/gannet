@@ -1,0 +1,123 @@
+@using Gannet.Core.Domain
+
+<section class="strip search-strip" aria-labelledby="strip-h">
+    <div class="hd">
+        <span id="strip-h"><b>Live search</b> &nbsp;each search, why it ran, the sources it found</span>
+        <span class="legend">score · level · rules</span>
+    </div>
+
+    @if (Model.Rounds.Count == 0)
+    {
+        <p class="srch idle">@(Active ? "Waiting for the first search" : "No searches were run")</p>
+    }
+    else
+    {
+        var searches = Model.Rounds.SelectMany(r => r.Queries.Select((q, i) => (Round: r, Index: i, Query: q))).ToList();
+        var earlier = searches.Count > 1 ? searches[..^1] : [];
+        var latest = searches[^1];
+
+        @if (earlier.Count > 0)
+        {
+            <details class="earlier">
+                <summary class="mob-sum"><i class="ti ti-chevron-right" aria-hidden="true"></i>@earlier.Count earlier @(earlier.Count == 1 ? "search" : "searches"), @earlier.Sum(s => s.Query.SourceIds.Count) sources</summary>
+                @foreach (var search in earlier)
+                {
+                    @Search(search.Round, search.Index, search.Query, false)
+                }
+            </details>
+        }
+
+        @Search(latest.Round, latest.Index, latest.Query, Active && Model.Ready is null)
+    }
+
+    @if (Model.Notices.Count > 0)
+    {
+        <details class="notices">
+            <summary>@Model.Notices.Count @(Model.Notices.Count == 1 ? "note" : "notes")</summary>
+            <ul>
+                @foreach (var notice in Model.Notices)
+                {
+                    <li>@notice</li>
+                }
+            </ul>
+        </details>
+    }
+</section>
+
+@code {
+    [Parameter, EditorRequired] public TimelineModel Model { get; set; } = default!;
+
+    /// <summary>True while the run is queued or running: the newest search carries a caret.</summary>
+    [Parameter] public bool Active { get; set; }
+
+    private RenderFragment Search(TimelineModel.RoundView round, int index, TimelineModel.QueryView query, bool newest) => __builder =>
+    {
+        var last = round.Queries.Count - 1 == index ? Model.Gaps.FirstOrDefault(g => g.Round == round.Round) : null;
+        <div class="srch">
+            <div class="q"><span class="id">R@(round.Round).@(index + 1)</span><span>@query.Query@if (newest){<span class="caret" aria-hidden="true"></span>}</span></div>
+            @if (query.Reason is not null)
+            {
+                <div class="why">Why: @query.Reason</div>
+            }
+
+            @if (query.Failure is not null)
+            {
+                <div class="why error">Search failed: @query.Failure</div>
+            }
+
+            @for (var i = 0; i < query.SourceIds.Count; i++)
+            {
+                @Source(Model.Sources[query.SourceIds[i]], i == query.SourceIds.Count - 1)
+            }
+
+            @if (last is not null)
+            {
+                <div class="why gap">Gap check: @(last.SearchingAgain ? $"searching again for {string.Join("; ", last.FollowUps.Select(f => f.Query))}" : "no gaps, writing the report")</div>
+            }
+
+            <div class="more-sp"></div>
+        </div>
+    };
+
+    private RenderFragment Source(TimelineModel.SourceView s, bool lastOne) => __builder =>
+    {
+        <div class="src source @s.State @(s.Included == false ? "left-out" : null)">
+            <span class="tree" aria-hidden="true">@(lastOne ? "└─" : "├─")</span>
+            <span class="sid">@s.Id</span>
+            <span class="t">
+                @if (RunText.IsWeb(s.Url))
+                {
+                    <a href="@s.Url" rel="noopener noreferrer" target="_blank">@s.Title</a>
+                }
+                else
+                {
+                    @s.Title
+                }
+            </span>
+            <span class="u">@RunText.HostPath(s.Url)</span>
+            <span class="rd read-state" title="@string.Join("; ", s.ReaderFailures)">@StateText(s)</span>
+            <span class="sc score @(s.Level is { } level ? RunText.Level(level) : null)">@(s.Score is { } score ? $"{score} {RunText.Level(s.Level!.Value)}" : "not scored")</span>
+            <span class="rules">@(s.Included == false ? "left out" : string.Join(", ", s.Rules))</span>
+            @if (s.Findings.Count > 0)
+            {
+                <details class="findings">
+                    <summary>@s.Findings.Count @(s.Findings.Count == 1 ? "finding" : "findings")</summary>
+                    <ul>
+                        @foreach (var finding in s.Findings)
+                        {
+                            <li class="finding">@finding</li>
+                        }
+                    </ul>
+                </details>
+            }
+        </div>
+    };
+
+    private static string StateText(TimelineModel.SourceView s) => s.State switch
+    {
+        "read" => s.Characters is { } c ? $"{s.Reader} · {c:N0} ch" : s.Reader ?? "read",
+        "reading" => "reading",
+        "failed" => "could not be read",
+        _ => "waiting, no reader",
+    };
+}

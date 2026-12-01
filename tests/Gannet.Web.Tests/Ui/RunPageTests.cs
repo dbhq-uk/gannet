@@ -1,0 +1,337 @@
+using Bunit;
+using Gannet.Core.Domain;
+using Gannet.Core.Events;
+using Gannet.Web.Components.Pages;
+
+namespace Gannet.Web.Tests.Ui;
+
+public class RunPageTests : UiTestContext
+{
+    private const string Id = "r_abcdefghijkm";
+    private const string Report = "# How do gannets dive?\n\nThis report draws on 1 sources across 1 sections.\n\n## Research objectives\n\n1. O\n\n## Diving\n\nThey dive [1].\n\n## References\n\n1. One. (n.d.). Retrieved from https://one.example/\n";
+    private static readonly TimeSpan Patient = TimeSpan.FromSeconds(10);
+
+    private void Finished()
+    {
+        var url = new Uri("https://one.example/");
+        var run = FakeRunService.Record(Id, RunStatus.Completed, report: Report) with
+        {
+            References = [new Reference(1, new SourceId(1), url, "One", "One. (n.d.). Retrieved from https://one.example/")],
+            Sources = [new Source(new SourceId(1), url, "One", "fake", "q", 0) { Score = new SourceScore(78, CredibilityLevel.High, ["HTTPS", "known publisher"]), Included = true, PageRead = true, Reader = "builtin" }],
+            CitationCoverage = 1.0,
+            Usage = new UsageTotals(7, 12000, 3000),
+            StartedAt = new DateTimeOffset(2026, 10, 19, 9, 0, 0, TimeSpan.Zero),
+            FinishedAt = new DateTimeOffset(2026, 10, 19, 9, 3, 12, TimeSpan.Zero),
+        };
+        Runs.Runs[run.Id] = run;
+        Runs.Events[run.Id] =
+        [
+            new ChatEntry("plan#2", ChatLane.Plan, "plan", "Planner", ChatEntryKind.Input, "Question: How do gannets dive?"),
+            new PlanReady(new ResearchPlan("T", ["O"], [new PlannedQuery("q", "p")], ["Diving"])),
+            new SearchStarted(0, "q", null),
+            new ChatEntry("search-0#3", ChatLane.Search, "search-0", "Search", ChatEntryKind.ToolCall, "search(\"q\", \"\")"),
+            new SearchResults(0, "q", [new SourceRef(new SourceId(1), "One", url)]),
+            new SourceScored(new SourceId(1), 78, CredibilityLevel.High, true, ["HTTPS", "known publisher"]),
+            new ReportReady(1.0, 1),
+            new RunFinished(RunStatus.Completed, null),
+        ];
+    }
+
+    private IRenderedComponent<RunPage> RenderRun() => Render<RunPage>(p => p.Add(x => x.Id, Id));
+
+    [Fact]
+    public void A_finished_run_shows_its_timeline_and_its_report_with_linked_citations()
+    {
+        Finished();
+        var page = RenderRun();
+
+        page.WaitForAssertion(() => Assert.Contains("One", page.Find(".search-strip").TextContent, StringComparison.Ordinal));
+        var cite = page.Find(".report a.cite");
+        Assert.Equal("#ref-1", cite.GetAttribute("href"));
+        Assert.Equal("Reference 1: One", cite.GetAttribute("aria-label"));
+        Assert.NotNull(page.Find(".references #ref-1"));
+        Assert.Contains("100%", page.Find(".coverage").TextContent, StringComparison.Ordinal);
+        Assert.Equal("/runs/r_abcdefghijkm/export?format=html&download=true", page.Find("a.export-html").GetAttribute("href"));
+        Assert.Empty(page.FindAll("button.cancel"));
+    }
+
+    [Fact]
+    public void A_finished_run_says_when_it_finished_with_an_ordinal_date()
+    {
+        Finished();
+        var page = RenderRun();
+
+        Assert.Contains("19th October 2026", page.Find(".run-header .status").TextContent, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void A_running_run_can_be_cancelled()
+    {
+        Runs.Runs[Id] = FakeRunService.Record(Id, RunStatus.Running);
+        var page = RenderRun();
+
+        page.Find("button.cancel").Click();
+
+        Assert.Equal([Id], Runs.Cancelled);
+    }
+
+    [Fact]
+    public void A_failed_run_offers_resume_and_shows_the_reason()
+    {
+        Runs.Runs[Id] = FakeRunService.Record(Id, RunStatus.Failed) with { Error = "The run stopped at plan: no queries." };
+        var page = RenderRun();
+
+        Assert.Contains("The run stopped at plan", page.Find("[role=alert]").TextContent, StringComparison.Ordinal);
+        page.Find("button.resume").Click();
+        Assert.Equal([Id], Runs.Resumed);
+    }
+
+    [Fact]
+    public void Another_owners_run_looks_like_no_run()
+    {
+        Runs.Runs[Id] = FakeRunService.Record(Id, RunStatus.Completed, owner: "someone-else");
+        var page = RenderRun();
+        Assert.Contains("There is no run here.", page.Markup, StringComparison.Ordinal);
+        Assert.Equal(0, Runs.OpenWatchers);
+    }
+
+    [Fact]
+    public void A_missing_run_says_the_same()
+    {
+        var page = RenderRun();
+        Assert.Contains("There is no run here.", page.Markup, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Model_output_cannot_inject_markup_into_the_report()
+    {
+        Finished();
+        Runs.Runs[Id] = Runs.Runs[Id] with { ReportMarkdown = Report.Replace("They dive [1].", "They dive [1]. <script>alert(1)</script> <img src=x onerror=alert(1)>", StringComparison.Ordinal) };
+        var page = RenderRun();
+        Assert.Empty(page.FindAll(".report script"));
+        Assert.Empty(page.FindAll(".report img"));
+    }
+
+    [Fact]
+    public void A_number_that_is_not_a_reference_is_not_linked()
+    {
+        Finished();
+        Runs.Runs[Id] = Runs.Runs[Id] with { ReportMarkdown = Report.Replace("They dive [1].", "They dive [1] and [7].", StringComparison.Ordinal) };
+        var page = RenderRun();
+
+        Assert.Single(page.FindAll(".report a.cite"));
+    }
+
+    [Fact]
+    public void The_page_has_a_search_strip_and_four_chat_columns()
+    {
+        Finished();
+        var page = RenderRun();
+
+        page.WaitForAssertion(() => Assert.NotNull(page.Find(".search-strip")));
+        Assert.Equal(4, page.FindAll(".chat-columns .lane").Count);
+        page.WaitForAssertion(() => Assert.NotEmpty(page.FindAll(".lane-plan .chat")));
+        Assert.NotEmpty(page.FindAll(".lane-search .chat"));
+        Assert.Empty(page.FindAll(".chat-columns pre script"));
+    }
+
+    [Fact]
+    public void The_report_has_a_gutter_note_beside_each_paragraph_with_the_sources_it_cites()
+    {
+        Finished();
+        var page = RenderRun();
+
+        var note = page.Find(".report .gnote").TextContent;
+        Assert.Contains("One", note, StringComparison.Ordinal);
+        Assert.Contains("78 high", note, StringComparison.Ordinal);
+        Assert.Contains("known publisher", note, StringComparison.Ordinal);
+        Assert.Contains("one.example", note, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Chat_text_is_shown_as_text_never_as_markup()
+    {
+        Finished();
+        Runs.Events[Id] = [new ChatEntry("plan#2", ChatLane.Plan, "plan", "Planner", ChatEntryKind.Reply, "<script>alert(1)</script><b>bold</b>")];
+        var page = RenderRun();
+
+        page.WaitForAssertion(() => Assert.Contains("<script>alert(1)</script>", page.Find(".lane-plan pre").TextContent, StringComparison.Ordinal));
+        Assert.Empty(page.FindAll(".lane-plan pre b"));
+    }
+
+    [Fact]
+    public void A_kind_chip_hides_that_kind_in_its_own_column_only()
+    {
+        Finished();
+        Runs.Events[Id] =
+        [
+            new ChatEntry("plan#2", ChatLane.Plan, "plan", "Planner", ChatEntryKind.Input, "Question: asked"),
+            new ChatEntry("plan#3", ChatLane.Plan, "plan", "Planner", ChatEntryKind.Reply, "answered"),
+            new ChatEntry("search-0#2", ChatLane.Search, "search-0", "Search", ChatEntryKind.Input, "Question: also asked"),
+        ];
+        var page = RenderRun();
+        page.WaitForAssertion(() => Assert.Contains("asked", page.Find(".lane-plan").TextContent, StringComparison.Ordinal));
+
+        var chip = page.FindAll(".lane-plan .chip").Single(c => c.TextContent.Trim() == "input");
+        Assert.Equal("true", chip.GetAttribute("aria-pressed"));
+        chip.Click();
+
+        Assert.DoesNotContain("Question: asked", page.Find(".lane-plan").TextContent, StringComparison.Ordinal);
+        Assert.Contains("answered", page.Find(".lane-plan").TextContent, StringComparison.Ordinal);
+        Assert.Contains("also asked", page.Find(".lane-search").TextContent, StringComparison.Ordinal);
+        Assert.Equal("false", page.FindAll(".lane-plan .chip").Single(c => c.TextContent.Trim() == "input").GetAttribute("aria-pressed"));
+    }
+
+    [Fact]
+    public void Gannets_own_notes_show_under_the_notes_chip_apart_from_model_replies()
+    {
+        Finished();
+        Runs.Events[Id] = [new ChatEntry("read-S1#4", ChatLane.Read, "read-S1", "S1 One", ChatEntryKind.Note, "No findings from this source.")];
+        var page = RenderRun();
+
+        page.WaitForAssertion(() => Assert.Contains("No findings", page.Find(".lane-read .entry.note").TextContent, StringComparison.Ordinal));
+        Assert.Contains(page.FindAll(".lane-read .chip"), c => c.TextContent.Trim() == "notes");
+    }
+
+    [Fact]
+    public async Task A_live_run_shows_the_live_text_and_a_finished_one_only_the_saved_copy()
+    {
+        var feed = Runs.Feeds[Id] = new LiveFeed();
+        Runs.Runs[Id] = FakeRunService.Record(Id, RunStatus.Running);
+        var page = RenderRun();
+
+        await feed.PushAsync(new ChatEntryLive("read-S1#2", ChatLane.Read, "read-S1", "S1 One", ChatEntryKind.Input, "full page text"));
+        await feed.PushAsync(new ChatEntry("read-S1#2", ChatLane.Read, "read-S1", "S1 One", ChatEntryKind.Input, "(page text not kept)"));
+        page.WaitForAssertion(() => Assert.Contains("full page text", page.Find(".lane-read").TextContent, StringComparison.Ordinal), Patient);
+        Assert.DoesNotContain("not kept", page.Find(".lane-read").TextContent, StringComparison.Ordinal);
+
+        // The same run, loaded again once it has finished: only the saved copy exists.
+        Runs.Feeds.Remove(Id);
+        Runs.Events[Id] = [new ChatEntry("read-S1#2", ChatLane.Read, "read-S1", "S1 One", ChatEntryKind.Input, "S1 One: page text (14 characters); page text not kept")];
+        var again = RenderRun();
+        again.WaitForAssertion(() => Assert.Contains("page text not kept", again.Find(".lane-read").TextContent, StringComparison.Ordinal));
+        Assert.DoesNotContain("full page text", again.Find(".lane-read").TextContent, StringComparison.Ordinal);
+        feed.Complete();
+    }
+
+    [Fact]
+    public async Task Streamed_section_text_sits_in_a_polite_live_region()
+    {
+        var feed = Runs.Feeds[Id] = new LiveFeed();
+        Runs.Runs[Id] = FakeRunService.Record(Id, RunStatus.Running);
+        var page = RenderRun();
+
+        await feed.PushAsync(new SectionStarted(0, 1, "Intro"));
+        await feed.PushAsync(new SectionDelta(0, "Gannets dive"));
+        Time.Advance(TimeSpan.FromMilliseconds(100));
+
+        page.WaitForAssertion(() => Assert.Contains("Gannets dive", page.Find(".lane-write [aria-live=polite]").TextContent, StringComparison.Ordinal), Patient);
+        feed.Complete();
+    }
+
+    [Fact]
+    public async Task The_page_draws_at_most_every_100_milliseconds_and_never_leaves_the_last_event_unshown()
+    {
+        var feed = Runs.Feeds[Id] = new LiveFeed();
+        Runs.Runs[Id] = FakeRunService.Record(Id, RunStatus.Running);
+        var page = RenderRun();
+
+        await feed.PushAsync(new SectionStarted(0, 1, "Intro"));
+        var beforeOneDraw = page.RenderCount;
+        await feed.PushAsync(new SectionDelta(0, "a"));
+        Assert.Equal(beforeOneDraw, page.RenderCount);
+        Time.Advance(TimeSpan.FromMilliseconds(100));
+        page.WaitForAssertion(() => Assert.Equal("a", page.Find(".lane-write pre").TextContent), Patient);
+        var drawn = page.RenderCount;
+        var oneDraw = drawn - beforeOneDraw;
+
+        // Three more events inside the same 100 ms: nothing is drawn until the clock moves, then one draw shows all three.
+        await feed.PushAsync(new SectionDelta(0, "b"));
+        await feed.PushAsync(new SectionDelta(0, "c"));
+        await feed.PushAsync(new SectionDelta(0, "d"));
+        Assert.Equal(drawn, page.RenderCount);
+        Assert.Equal("a", page.Find(".lane-write pre").TextContent);
+
+        Time.Advance(TimeSpan.FromMilliseconds(100));
+
+        page.WaitForAssertion(() => Assert.Equal("abcd", page.Find(".lane-write pre").TextContent), Patient);
+        Assert.Equal(drawn + oneDraw, page.RenderCount);
+        feed.Complete();
+    }
+
+    [Fact]
+    public async Task Leaving_the_page_ends_the_subscription()
+    {
+        var feed = Runs.Feeds[Id] = new LiveFeed();
+        Runs.Runs[Id] = FakeRunService.Record(Id, RunStatus.Running);
+        var page = RenderRun();
+        await feed.PushAsync(new SectionStarted(0, 1, "Intro"));
+        Assert.Equal(1, Runs.OpenWatchers);
+
+        await DisposeComponentsAsync();
+
+        await Runs.AllWatchersReleased.WaitAsync(Patient);
+        Assert.Equal(0, Runs.OpenWatchers);
+    }
+
+    /// <summary>Moves the fake clock on by one replay step and waits for the page to show the next event.</summary>
+    private void NextReplayStep(IRenderedComponent<RunPage> page)
+    {
+        var before = page.RenderCount;
+        while (true)
+        {
+            Time.Advance(TimeSpan.FromMilliseconds(40));
+            try
+            {
+                page.WaitForState(() => page.RenderCount > before, TimeSpan.FromMilliseconds(500));
+                return;
+            }
+            catch (Bunit.Extensions.WaitForHelpers.WaitForFailedException)
+            {
+                // The page had not yet asked for its next 40 ms; ask the clock again.
+            }
+        }
+    }
+
+    [Fact]
+    public void Replay_plays_the_saved_events_back_forty_milliseconds_apart()
+    {
+        Finished();
+        var page = RenderRun();
+        page.WaitForAssertion(() => Assert.Contains("One", page.Find(".search-strip").TextContent, StringComparison.Ordinal));
+
+        page.Find("button.replay").Click();
+
+        // The first event is shown at once; the rest follow one 40 ms step each: the plan's chat entry, the plan, the search,
+        // its chat entry, then the results that name source One.
+        page.WaitForAssertion(() => Assert.Contains("Question: How do gannets dive?", page.Find(".lane-plan").TextContent, StringComparison.Ordinal), Patient);
+        Assert.NotEmpty(page.FindAll("button.replay[disabled]"));
+        Assert.DoesNotContain("One", page.Find(".search-strip").TextContent, StringComparison.Ordinal);
+        for (var step = 1; step < 4; step++)
+        {
+            NextReplayStep(page);
+            Assert.DoesNotContain("One", page.Find(".search-strip").TextContent, StringComparison.Ordinal);
+        }
+
+        NextReplayStep(page);
+        Assert.Contains("One", page.Find(".search-strip").TextContent, StringComparison.Ordinal);
+
+        while (page.FindAll("button.replay[disabled]").Count > 0)
+        {
+            NextReplayStep(page);
+        }
+
+        Assert.Contains("One", page.Find(".search-strip").TextContent, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Resume_starts_watching_again()
+    {
+        Runs.Runs[Id] = FakeRunService.Record(Id, RunStatus.Interrupted) with { Error = "The server stopped." };
+        var page = RenderRun();
+
+        page.Find("button.resume").Click();
+
+        Assert.Equal([Id], Runs.Resumed);
+    }
+}

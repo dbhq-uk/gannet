@@ -1,0 +1,184 @@
+@using Gannet.Core.Domain
+@using Gannet.Core.Reports
+@using Gannet.Core.Storage
+
+<article class="report" aria-label="Report">
+    @if (RemovedCitations.Count > 0)
+    {
+        <div class="notice report-notice" role="status">
+            <i class="ti ti-alert-triangle" aria-hidden="true"></i>
+            <span><b>@(RemovedCitations.Count == 1 ? "One citation was removed." : $"{RemovedCitations.Count} citations were removed.")</b> @RemovedText() The claim stays, without a reference.</span>
+        </div>
+    }
+
+    <div class="rp">
+        @foreach (var block in blocks)
+        {
+            @((MarkupString)block.Html)
+            @if (block.Notes.Count > 0)
+            {
+                <aside class="gnote" aria-label="Sources for this paragraph">
+                    <details>
+                        <summary><i class="ti ti-chevron-right" aria-hidden="true"></i>Sources for this paragraph<span class="ct">@block.Notes.Count</span></summary>
+                        <div class="nis">
+                            @foreach (var note in block.Notes)
+                            {
+                                <div class="ni" data-ref="@note.Reference.Number">
+                                    <span class="h"><a href="#ref-@note.Reference.Number">[@note.Reference.Number] @note.Reference.Title</a></span>
+                                    <span class="u">@RunText.HostPath(note.Reference.Url)</span>
+                                    @if (note.Source?.Score is { } score)
+                                    {
+                                        <span class="s"><i class="ti @(score.Level == CredibilityLevel.High ? "ti-shield-check" : score.Level == CredibilityLevel.Medium ? "ti-shield-half" : "ti-shield-off")" aria-hidden="true"></i> @score.Value @RunText.Level(score.Level)</span>
+                                        @if (score.Rules.Count > 0)
+                                        {
+                                            <span class="u">@string.Join(", ", score.Rules)</span>
+                                        }
+                                    }
+                                </div>
+                            }
+                        </div>
+                    </details>
+                </aside>
+            }
+        }
+    </div>
+
+    <section class="references" aria-labelledby="references-heading">
+        <h2 id="references-heading">References</h2>
+        @if (Run.References.Count == 0)
+        {
+            <p>No sources were cited.</p>
+        }
+        else
+        {
+            <table class="reftab">
+                <thead>
+                    <tr><th scope="col">No</th><th scope="col">Source</th><th scope="col">Reader</th><th scope="col">Score</th></tr>
+                </thead>
+                <tbody>
+                    @foreach (var reference in Run.References)
+                    {
+                        var source = SourceOf(reference);
+                        <tr class="refrow" id="ref-@reference.Number" data-ref="@reference.Number">
+                            <td class="n">[@reference.Number]</td>
+                            <td>
+                                @if (RunText.IsWeb(reference.Url))
+                                {
+                                    <a class="tt" href="@reference.Url" rel="noopener noreferrer" target="_blank">@reference.Title</a>
+                                }
+                                else
+                                {
+                                    <span class="tt">@reference.Title</span>
+                                }
+
+                                <span class="uu">@reference.Url</span>
+                            </td>
+                            <td class="rdr">@(source?.Reader ?? "-")</td>
+                            <td class="sc">@(source?.Score is { } score ? $"{score.Value} {RunText.Level(score.Level)}" : "-")</td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        }
+
+        <p class="foot-note">Page text was not kept. This report holds metadata, findings and the writer's text only.</p>
+    </section>
+</article>
+
+@code {
+    private sealed record Note(Reference Reference, Source? Source);
+
+    private sealed record Block(string Html, IReadOnlyList<Note> Notes);
+
+    private List<Block> blocks = [];
+
+    [Parameter, EditorRequired] public RunRecord Run { get; set; } = default!;
+
+    /// <summary>Citations the writer used that the run never fetched, as the run reported them.</summary>
+    [Parameter] public IReadOnlyList<Gannet.Core.Events.CitationRemoved> RemovedCitations { get; set; } = [];
+
+    protected override void OnParametersSet()
+    {
+        var markdown = Run.ReportMarkdown ?? string.Empty;
+        var cut = markdown.IndexOf("\n## References", StringComparison.Ordinal);
+        var body = cut < 0 ? markdown : markdown[..cut];
+        blocks = [.. Split(body).Select(Build)];
+    }
+
+    private Source? SourceOf(Reference reference) => Run.Sources.FirstOrDefault(s => s.Id == reference.Source);
+
+    private string RemovedText() =>
+        string.Join(' ', RemovedCitations.Select(c => $"{c.Citation} in \"{c.Section}\" is not a source this run fetched."));
+
+    private Block Build(string markdown)
+    {
+        var numbers = ReportPatterns.CitedNumbers().Matches(markdown).Select(m => int.Parse(m.Groups[1].Value, System.Globalization.CultureInfo.InvariantCulture)).Distinct().ToList();
+        var cited = Run.References.Where(r => numbers.Contains(r.Number)).OrderBy(r => numbers.IndexOf(r.Number)).ToList();
+
+        // Safe HTML (raw HTML escaped, only http(s) links), then link each [n] that names a reference. Tags are skipped, so an
+        // address or attribute that happens to hold "[1]" is left alone.
+        var html = ReportPatterns.Tokens().Replace(
+            ReportExporters.RenderHtmlFragment(markdown),
+            m =>
+            {
+                if (!m.Groups["n"].Success)
+                {
+                    return m.Value;
+                }
+
+                var n = int.Parse(m.Groups["n"].Value, System.Globalization.CultureInfo.InvariantCulture);
+                return Run.References.FirstOrDefault(r => r.Number == n) is { } reference
+                    ? $"<a class=\"cite\" href=\"#ref-{n}\" aria-label=\"{System.Net.WebUtility.HtmlEncode($"Reference {n}: {reference.Title}")}\">[{n}]</a>"
+                    : m.Value;
+            });
+
+        return new Block(html, [.. cited.Select(r => new Note(r, SourceOf(r)))]);
+    }
+
+    /// <summary>Blank-line blocks, except inside a code fence, and consecutive list blocks are one list.</summary>
+    private static List<string> Split(string markdown)
+    {
+        var result = new List<string>();
+        var current = new List<string>();
+        var fenced = false;
+
+        void Flush()
+        {
+            if (current.Count == 0)
+            {
+                return;
+            }
+
+            var text = string.Join('\n', current);
+            current.Clear();
+            if (result.Count > 0 && ReportPatterns.ListStart().IsMatch(text) && ReportPatterns.ListStart().IsMatch(result[^1]))
+            {
+                result[^1] += "\n\n" + text;
+            }
+            else
+            {
+                result.Add(text);
+            }
+        }
+
+        foreach (var line in markdown.Replace("\r\n", "\n", StringComparison.Ordinal).Split('\n'))
+        {
+            if (line.TrimStart().StartsWith("```", StringComparison.Ordinal) || line.TrimStart().StartsWith("~~~", StringComparison.Ordinal))
+            {
+                fenced = !fenced;
+            }
+
+            if (!fenced && string.IsNullOrWhiteSpace(line))
+            {
+                Flush();
+            }
+            else
+            {
+                current.Add(line);
+            }
+        }
+
+        Flush();
+        return result;
+    }
+}

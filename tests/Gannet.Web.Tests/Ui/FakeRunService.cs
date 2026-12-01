@@ -1,4 +1,5 @@
 using System.Runtime.CompilerServices;
+using System.Threading.Channels;
 using Gannet.Core.Domain;
 using Gannet.Core.Events;
 using Gannet.Core.Storage;
@@ -18,6 +19,26 @@ public sealed class FakeRunService : IRunService
 
     /// <summary>When set, <see cref="StartAsync"/> waits for it, so a test can look at the page while a start is in flight.</summary>
     public TaskCompletionSource? StartGate { get; set; }
+
+    /// <summary>A live feed per run id. While one is set, <see cref="WatchAsync"/> yields what is pushed to it until it is completed.</summary>
+    public Dictionary<string, LiveFeed> Feeds { get; } = [];
+
+    /// <summary>How many <see cref="WatchAsync"/> enumerations are open right now.</summary>
+    public int OpenWatchers => Volatile.Read(ref openWatchers);
+
+    private readonly object watcherLock = new();
+    private int openWatchers;
+    private TaskCompletionSource released = Completed();
+
+    /// <summary>Completes once no <see cref="WatchAsync"/> enumeration is open (it is complete already while none has been opened).</summary>
+    public Task AllWatchersReleased => released.Task;
+
+    private static TaskCompletionSource Completed()
+    {
+        var done = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        done.SetResult();
+        return done;
+    }
 
     public bool HasActiveRuns => false;
 
@@ -58,9 +79,43 @@ public sealed class FakeRunService : IRunService
             yield break;
         }
 
-        foreach (var e in Events.GetValueOrDefault(id) ?? [])
+        lock (watcherLock)
         {
-            yield return e;
+            if (openWatchers++ == 0)
+            {
+                released = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+            }
+        }
+
+        try
+        {
+            if (Feeds.TryGetValue(id, out var feed))
+            {
+                await foreach (var (e, processed) in feed.Reader.ReadAllAsync(ct))
+                {
+                    yield return e;
+
+                    // Asking for the next event means the page is done with this one.
+                    processed.TrySetResult();
+                }
+
+                yield break;
+            }
+
+            foreach (var e in Events.GetValueOrDefault(id) ?? [])
+            {
+                yield return e;
+            }
+        }
+        finally
+        {
+            lock (watcherLock)
+            {
+                if (--openWatchers == 0)
+                {
+                    released.TrySetResult();
+                }
+            }
         }
     }
 
@@ -87,4 +142,21 @@ public sealed class FakeRunService : IRunService
     }
 
     public Task<RunSummary?> FindPreviousAsync(Caller caller, string question, CancellationToken ct) => Task.FromResult(Previous);
+}
+
+/// <summary>Events pushed by a test into a watching page. <see cref="PushAsync"/> returns once the page has taken the event in.</summary>
+public sealed class LiveFeed
+{
+    private readonly Channel<(RunEvent Event, TaskCompletionSource Processed)> channel = Channel.CreateUnbounded<(RunEvent, TaskCompletionSource)>();
+
+    internal ChannelReader<(RunEvent Event, TaskCompletionSource Processed)> Reader => channel.Reader;
+
+    public Task PushAsync(RunEvent e)
+    {
+        var processed = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        channel.Writer.TryWrite((e, processed));
+        return processed.Task.WaitAsync(TimeSpan.FromSeconds(10));
+    }
+
+    public void Complete() => channel.Writer.TryComplete();
 }

@@ -1,0 +1,243 @@
+@using Gannet.Core.Events
+
+<section class="chat-columns" aria-label="What each stage said">
+    <div class="nav nav-tabs lane-tabs" role="tablist" aria-label="Stage">
+        @foreach (var lane in Lanes)
+        {
+            <button type="button" role="tab" id="tab-@Slug(lane)" aria-controls="lane-@Slug(lane)" aria-selected="@(selected == lane ? "true" : "false")" class="nav-link lane-tab @(selected == lane ? "active" : null)" @onclick="() => selected = lane">
+                @Label(lane)
+                @if (Streaming(lane))
+                {
+                    <span class="dot" aria-hidden="true"></span>
+                    <span class="sr">streaming</span>
+                }
+            </button>
+        }
+    </div>
+
+    <div class="lanes">
+        @foreach (var lane in Lanes)
+        {
+            var chats = Model.Chats[lane];
+            <section class="lane lane-@Slug(lane) @(selected == lane ? "selected" : null)" id="lane-@Slug(lane)" role="tabpanel" aria-labelledby="tab-@Slug(lane)">
+                <div class="panel">
+                    <div class="ph">
+                        <div class="r1">
+                            <h2><i class="ti @Icon(lane)" aria-hidden="true"></i>@Label(lane)</h2>
+                            @LaneState(lane)
+                        </div>
+                        <div class="chips" role="group" aria-label="Show in @Label(lane)">
+                            @foreach (var chip in ChipsFor(lane))
+                            {
+                                var on = !hidden.Contains((lane, chip.Kind));
+                                <button type="button" class="chip" aria-pressed="@(on ? "true" : "false")" @onclick="() => Toggle(lane, chip.Kind)">@chip.Label</button>
+                            }
+                        </div>
+                    </div>
+                    <div class="scroll" tabindex="0" role="region" aria-label="@Label(lane) conversations">
+                        @foreach (var chat in chats)
+                        {
+                            <article class="chat">
+                                <div class="chat-t"><h3>@chat.Title</h3>@ChatState(chat)</div>
+                                @foreach (var entry in chat.Entries.Where(e => e.Kind == ChatEntryKind.Instructions || !hidden.Contains((lane, e.Kind))))
+                                {
+                                    @Entry(chat, entry)
+                                }
+                            </article>
+                        }
+
+                        @if (lane == ChatLane.Plan)
+                        {
+                            @PlanFacts()
+                        }
+                    </div>
+                </div>
+            </section>
+        }
+    </div>
+</section>
+
+@code {
+    private static readonly ChatLane[] Lanes = [ChatLane.Plan, ChatLane.Search, ChatLane.Read, ChatLane.Write];
+    private readonly HashSet<(ChatLane, ChatEntryKind)> hidden = [];
+    private ChatLane selected = ChatLane.Search;
+
+    private sealed record Chip(string Label, ChatEntryKind Kind);
+
+    [Parameter, EditorRequired] public TimelineModel Model { get; set; } = default!;
+
+    /// <summary>True while the run is queued or running; only then can an entry be streaming.</summary>
+    [Parameter] public bool Active { get; set; }
+
+    private void Toggle(ChatLane lane, ChatEntryKind kind)
+    {
+        if (!hidden.Remove((lane, kind)))
+        {
+            hidden.Add((lane, kind));
+        }
+    }
+
+    private static IEnumerable<Chip> ChipsFor(ChatLane lane)
+    {
+        yield return new Chip("input", ChatEntryKind.Input);
+        if (lane == ChatLane.Search)
+        {
+            yield return new Chip("calls", ChatEntryKind.ToolCall);
+            yield return new Chip("results", ChatEntryKind.ToolResult);
+        }
+
+        yield return new Chip("reply", ChatEntryKind.Reply);
+        yield return new Chip("notes", ChatEntryKind.Note);
+    }
+
+    private static string Slug(ChatLane lane) => lane.ToString().ToLowerInvariant();
+
+    private static string Label(ChatLane lane) => lane switch
+    {
+        ChatLane.Plan => "Plan",
+        ChatLane.Search => "Search",
+        ChatLane.Read => "Read",
+        _ => "Write",
+    };
+
+    private static string Icon(ChatLane lane) => lane switch
+    {
+        ChatLane.Plan => "ti-list-details",
+        ChatLane.Search => "ti-search",
+        ChatLane.Read => "ti-book-2",
+        _ => "ti-pencil",
+    };
+
+    private static string Kind(ChatEntryKind kind) => kind switch
+    {
+        ChatEntryKind.Instructions => "sys",
+        ChatEntryKind.Input => "input",
+        ChatEntryKind.ToolCall => "call",
+        ChatEntryKind.ToolResult => "result",
+        ChatEntryKind.Note => "note",
+        _ => "reply",
+    };
+
+    private bool IsStreaming(TimelineModel.ChatView chat, TimelineModel.EntryView entry) =>
+        Active && entry.Live && chat.Entries.Count > 0 && chat.Entries[^1] == entry;
+
+    private bool Streaming(ChatLane lane) => Model.Chats[lane].Any(c => c.Entries.Count > 0 && IsStreaming(c, c.Entries[^1]));
+
+    private RenderFragment LaneState(ChatLane lane) => __builder =>
+    {
+        var any = Model.Chats[lane].Any(c => c.Entries.Count > 0) || (lane == ChatLane.Plan && Model.Plan is not null);
+        if (lane == ChatLane.Write && Active && Model.SectionTotal > 0 && Model.SectionsDone < Model.SectionTotal)
+        {
+            <span class="stt is-live"><span class="dot" aria-hidden="true"></span>section @(Model.SectionsDone + 1) of @Model.SectionTotal</span>
+        }
+        else if (Streaming(lane))
+        {
+            <span class="stt is-live"><span class="dot" aria-hidden="true"></span>running</span>
+        }
+        else if (any)
+        {
+            <span class="stt"><i class="ti ti-check" aria-hidden="true"></i> done</span>
+        }
+        else
+        {
+            <span class="stt">waiting</span>
+        }
+    };
+
+    private RenderFragment ChatState(TimelineModel.ChatView chat) => __builder =>
+    {
+        var live = chat.Entries.Count > 0 && IsStreaming(chat, chat.Entries[^1]);
+        if (chat.Lane == ChatLane.Write && chat.Chat.StartsWith("write-", StringComparison.Ordinal)
+            && int.TryParse(chat.Chat["write-".Length..], out var index) && Model.Sections.TryGetValue(index, out var section))
+        {
+            if (section.Done)
+            {
+                <span class="st"><i class="ti ti-check" aria-hidden="true"></i> @section.Characters.ToString("N0") chars</span>
+            }
+            else
+            {
+                <span class="st is-live"><span class="dot" aria-hidden="true"></span>writing</span>
+            }
+        }
+        else if (live)
+        {
+            <span class="st is-live"><span class="dot" aria-hidden="true"></span>@(chat.Lane == ChatLane.Read ? "reading" : "running")</span>
+        }
+        else if (chat.Entries.Any(e => e.Kind == ChatEntryKind.Reply))
+        {
+            <span class="st"><i class="ti ti-check" aria-hidden="true"></i> done</span>
+        }
+    };
+
+    private RenderFragment Entry(TimelineModel.ChatView chat, TimelineModel.EntryView entry) => __builder =>
+    {
+        var text = entry.Text;
+        var kept = true;
+        if (!entry.Live && text.EndsWith(NotKept, StringComparison.Ordinal))
+        {
+            text = text[..^NotKept.Length];
+            kept = false;
+        }
+
+        var streaming = IsStreaming(chat, entry);
+        var folded = entry.Kind == ChatEntryKind.Instructions || (entry.Kind is ChatEntryKind.Input or ChatEntryKind.ToolResult && (text.Contains('\n', StringComparison.Ordinal) || text.Length > 160));
+        <div class="entry @entry.Kind.ToString().ToLowerInvariant() @(entry.Live ? "live" : "saved") @(streaming ? "live-row" : null) @(kept ? null : "redacted")">
+            @if (folded)
+            {
+                <details>
+                    <summary><span class="k"><i class="ti ti-chevron-right" aria-hidden="true"></i> @Kind(entry.Kind)</span><span class="tx">@FirstLine(text)</span></summary>
+                    <div class="body"><pre>@text</pre></div>
+                </details>
+            }
+            else
+            {
+                <span class="k">@Kind(entry.Kind)</span>
+                <span class="tx" aria-live="@(streaming ? "polite" : null)" aria-atomic="@(streaming ? "false" : null)"><pre>@text</pre>@if (streaming){<span class="caret" aria-hidden="true"></span>}@if (!kept){<span class="tag">page text not kept</span>}</span>
+            }
+        </div>
+    };
+
+    private const string NotKept = "; page text not kept";
+
+    private static string FirstLine(string text)
+    {
+        var line = text.Split('\n', 2)[0];
+        return line.Length > 160 ? line[..160] : line;
+    }
+
+    private RenderFragment PlanFacts() => __builder =>
+    {
+        if (Model.Plan is { } plan)
+        {
+            <dl class="facts" aria-label="Plan ready">
+                <dt>Plan ready · topic</dt>
+                <dd>@plan.Topic</dd>
+                <dt>Objectives</dt>
+                <dd><ol>@foreach (var objective in plan.Objectives){<li>@objective</li>}</ol></dd>
+                <dt>Searches</dt>
+                <dd><ul>@foreach (var query in plan.Queries){<li>@query.Query - @query.Purpose</li>}</ul></dd>
+                <dt>Outline</dt>
+                <dd>@string.Join(", ", plan.Outline)</dd>
+            </dl>
+        }
+
+        foreach (var gap in Model.Gaps)
+        {
+            <dl class="facts" aria-label="Gap check">
+                <dt>Gap check</dt>
+                <dd><span class="gap-row"><i class="ti @(gap.SearchingAgain ? "ti-refresh" : "ti-check")" aria-hidden="true"></i><span>@(gap.SearchingAgain ? "Searching again" : "No gaps")</span></span></dd>
+                @if (gap.Gaps.Count > 0)
+                {
+                    <dt>@(gap.Gaps.Count == 1 ? "Gap" : "Gaps")</dt>
+                    <dd>@string.Join("; ", gap.Gaps)</dd>
+                }
+
+                @if (gap.FollowUps.Count > 0)
+                {
+                    <dt>Follow-up</dt>
+                    <dd class="mono">@string.Join("; ", gap.FollowUps.Select(f => f.Query))</dd>
+                }
+            </dl>
+        }
+    };
+}
