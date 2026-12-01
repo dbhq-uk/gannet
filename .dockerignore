@@ -8,3 +8,5 @@ data
 .env
 **/.env
 .superpowers
+**/secret.env
+**/searxng.env

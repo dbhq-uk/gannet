@@ -2,7 +2,9 @@
 # Deploys this repository's committed HEAD to a Docker host over SSH and starts it with compose.yaml.
 #   deploy/docker/deploy.sh <ssh-host> [<folder on the host, default services/gannet>]
 # The host folder holds .env, secret.env and searxng.env (never in git) and data/. Each deploy unpacks the code
-# under releases/<commit>, points current at it, and keeps the three newest releases.
+# under releases/<commit>, starts it and waits for every service to be healthy, and only then points current at
+# it. If the new release does not come up healthy, the previous release is started again and current stays on it.
+# Pruning keeps the three most recently deployed releases, and never current or the previous one.
 set -euo pipefail
 
 HOST="${1:?usage: deploy.sh <ssh-host> [folder]}"
@@ -13,16 +15,39 @@ SHA="$(git -C "$REPO" rev-parse --short=12 HEAD)"
 git -C "$REPO" diff --quiet HEAD -- || { echo "Commit first: deploy.sh ships the committed HEAD, not the working tree." >&2; exit 1; }
 # shellcheck disable=SC2029 # the folder and commit are meant to expand here, on this machine
 ssh "$HOST" "cd ~ && test -f '$DIR/.env' && test -f '$DIR/secret.env' && test -f '$DIR/searxng.env' && mkdir -p '$DIR/releases/$SHA'" \
-  || { echo "$HOST:~/$DIR needs .env, secret.env and searxng.env first (deploy/docker/README.md)." >&2; exit 1; }
+  || { echo "Could not reach $HOST, or $HOST:~/$DIR lacks .env, secret.env or searxng.env (deploy/docker/README.md)." >&2; exit 1; }
 # shellcheck disable=SC2029
 git -C "$REPO" archive --format=tar HEAD | ssh "$HOST" "tar -x -C ~/'$DIR/releases/$SHA'"
-# shellcheck disable=SC2029
-ssh "$HOST" "set -e
-  cd ~/'$DIR'
-  for f in .env secret.env searxng.env; do ln -sf ../../../../\$f releases/$SHA/deploy/docker/\$f; done
-  ln -sfn releases/$SHA current
-  cd current/deploy/docker
-  docker compose up -d --build --remove-orphans
-  docker compose ps
-  cd ~/'$DIR' && ls -1dt releases/* | tail -n +4 | xargs -r rm -rf"
+
+# The script below runs on the host. Its arguments are the folder and the new release's name.
+ssh "$HOST" bash -s -- "$DIR" "$SHA" <<'REMOTE' || { echo "Deploy of $SHA failed; see the messages above for what is running now." >&2; exit 1; }
+set -euo pipefail
+dir="$1"; sha="$2"
+cd ~/"$dir"
+previous="$(readlink current || true)"
+# The release's modification time is its deploy time, which is what pruning orders by.
+touch "releases/$sha"
+for f in .env secret.env searxng.env; do ln -sf ../../../../"$f" "releases/$sha/deploy/docker/$f"; done
+
+if (cd "releases/$sha/deploy/docker" && docker compose up -d --build --remove-orphans --wait --wait-timeout 300); then
+  ln -sfn "releases/$sha" current
+  (cd current/deploy/docker && docker compose ps)
+else
+  echo "Release $sha did not come up healthy." >&2
+  if [ -n "$previous" ] && [ -d "$previous/deploy/docker" ]; then
+    echo "Starting the previous release, $previous, again. current stays on it." >&2
+    (cd "$previous/deploy/docker" && docker compose up -d --build --remove-orphans --wait --wait-timeout 300) \
+      || echo "The previous release did not come up healthy either: check docker compose logs in $dir/$previous/deploy/docker." >&2
+  else
+    echo "There is no previous release to go back to; the failed one is left as it is." >&2
+  fi
+  exit 1
+fi
+
+# Newest first by deploy time; keep three, and never the current or the previous release.
+now="$(readlink current)"
+ls -1dt releases/* | tail -n +4 | while read -r old; do
+  [ "$old" = "$now" ] || [ "$old" = "$previous" ] || rm -rf "$old"
+done
+REMOTE
 echo "deployed $SHA to $HOST:~/$DIR"
