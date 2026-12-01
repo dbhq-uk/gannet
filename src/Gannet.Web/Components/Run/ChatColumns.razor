@@ -90,6 +90,9 @@
     /// <summary>True while the run is queued or running; only then can an entry be streaming.</summary>
     [Parameter] public bool Active { get; set; }
 
+    /// <summary>True until the run's saved events have been read, so the page says so rather than showing zeroes.</summary>
+    [Parameter] public bool Loading { get; set; }
+
     private void Toggle(ChatLane lane, ChatEntryKind kind)
     {
         if (!hidden.Remove((lane, kind)))
@@ -161,7 +164,7 @@
         }
         else
         {
-            <span class="stt">waiting</span>
+            <span class="stt">@(Loading ? "loading" : "waiting")</span>
         }
     };
 

@@ -98,8 +98,12 @@ public sealed class TimelineModel
     /// <summary>From the first event to the latest, by the events' own times. Nothing reads a clock.</summary>
     public TimeSpan? Elapsed => firstAt is { } first && lastAt is { } last && last >= first ? last - first : null;
 
+    /// <summary>How many events have been folded in.</summary>
+    public int Applied { get; private set; }
+
     public void Apply(RunEvent e)
     {
+        Applied++;
         if (e.At != default)
         {
             firstAt ??= e.At;

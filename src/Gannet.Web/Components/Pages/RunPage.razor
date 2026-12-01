@@ -64,24 +64,30 @@ else if (run is not null)
         }
 
         <div class="counters" aria-label="Run totals">
-            <span>searches <b>@model.SearchCount</b></span>
-            <span>pages read <b>@model.PagesRead/@model.Sources.Count</b></span>
-            <span>sections <b>@model.SectionsDone/@model.SectionTotal</b></span>
-            <span>tokens <b>@RunText.Number(Usage.InputTokens)</b> in, <b>@RunText.Number(Usage.OutputTokens)</b> out</span>
-            @if (Elapsed is { } elapsed)
+            @if (!modelLoaded)
             {
-                <span>elapsed <b>@RunText.Duration(elapsed)</b></span>
+                <span class="loading">Loading the run</span>
+            }
+            else
+            {
+                <span>searches <b>@model.SearchCount</b></span>
+                <span>pages read <b>@model.PagesRead/@model.Sources.Count</b></span>
+                <span>sections <b>@model.SectionsDone/@model.SectionTotal</b></span>
+                <span>tokens <b>@RunText.Number(Usage.InputTokens)</b> in, <b>@RunText.Number(Usage.OutputTokens)</b> out</span>
+                @if (Elapsed is { } elapsed)
+                {
+                    <span>elapsed <b>@RunText.Duration(elapsed)</b></span>
             }
         </div>
     </section>
 
-    <SearchStrip Model="model" Active="Active" />
+    <SearchStrip Model="model" Active="Active" Loading="!modelLoaded" />
 
     <div class="lanes-h">
         <h2>Conversations</h2>
         <span class="eyebrow">what each stage said and did</span>
     </div>
-    <ChatColumns Model="model" Active="Active" />
+    <ChatColumns Model="model" Active="Active" Loading="!modelLoaded" />
 
     @if (run.Status == RunStatus.Completed && run.ReportMarkdown is not null)
     {
@@ -114,6 +120,8 @@ else if (run is not null)
     private bool loaded;
     private bool replaying;
     private bool needsWatch;
+    private bool modelLoaded;
+    private TimelineModel? watchTarget;
     private TimelineModel model = new();
     private CancellationTokenSource? watching;
     private Caller caller = Caller.Local;
@@ -141,6 +149,19 @@ else if (run is not null)
         caller = await CurrentCaller.GetAsync();
         run = await Runs.GetAsync(Id, caller, CancellationToken.None);
         loaded = true;
+        modelLoaded = false;
+        model = new TimelineModel();
+
+        // The saved events seed the timeline, so a first paint (the prerender, which never opens a watch) shows the run as far as it has got.
+        if (run is not null)
+        {
+            foreach (var e in await Runs.EventsAsync(Id, caller, CancellationToken.None))
+            {
+                model.Apply(e);
+            }
+        }
+
+        modelLoaded = true;
 
         // The subscription starts after the first render, so a page that is only prerendered never opens one.
         needsWatch = run is not null;
@@ -155,17 +176,26 @@ else if (run is not null)
         }
     }
 
+    /// <summary>Follows the run. The watch folds its history into a model of its own and takes over from the one on screen once it has caught up, so a seeded page never flashes empty.</summary>
     private void StartWatching()
     {
         StopWatching();
         watching = new CancellationTokenSource();
-        model = new TimelineModel();
+        var into = new TimelineModel();
+        var shown = model.Applied;
+        watchTarget = into;
+        if (shown == 0)
+        {
+            model = into;
+        }
+
         watchFailed = false;
-        _ = WatchAsync(model, watching.Token);
+        _ = WatchAsync(into, shown, watching.Token);
     }
 
     private void StopWatching()
     {
+        watchTarget = null;
         watching?.Cancel();
         watching?.Dispose();
         watching = null;
@@ -173,7 +203,7 @@ else if (run is not null)
         trailing = null;
     }
 
-    private async Task WatchAsync(TimelineModel into, CancellationToken ct)
+    private async Task WatchAsync(TimelineModel into, int shown, CancellationToken ct)
     {
         try
         {
@@ -190,9 +220,10 @@ else if (run is not null)
                 await InvokeAsync(() =>
                 {
                     // A watch that has since been replaced (Resume, Replay, another run) must not write into the new model.
-                    if (ReferenceEquals(into, model))
+                    if (ReferenceEquals(into, watchTarget))
                     {
                         into.Apply(e);
+                        model = into.Applied >= shown ? into : model;
                         Invalidate(now);
                     }
                 });
@@ -201,6 +232,11 @@ else if (run is not null)
             var latest = await Runs.GetAsync(Id, caller, ct);
             await InvokeAsync(() =>
             {
+                if (ReferenceEquals(into, watchTarget))
+                {
+                    model = into;
+                }
+
                 run = latest ?? run;
                 Invalidate(true);
             });
@@ -215,7 +251,7 @@ else if (run is not null)
             Log.LogError(e, "The live watch of run {RunId} failed", Id);
             await InvokeAsync(() =>
             {
-                if (ReferenceEquals(into, model))
+                if (ReferenceEquals(into, watchTarget))
                 {
                     watchFailed = true;
                     Invalidate(true);

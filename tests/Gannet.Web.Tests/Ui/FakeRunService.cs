@@ -119,6 +119,19 @@ public sealed class FakeRunService : IRunService
         }
     }
 
+    /// <summary>When set, <see cref="EventsAsync"/> waits for it, so a test can look at the page before its events arrive.</summary>
+    public TaskCompletionSource? EventsGate { get; set; }
+
+    public async Task<IReadOnlyList<RunEvent>> EventsAsync(string id, Caller caller, CancellationToken ct)
+    {
+        if (EventsGate is { } gate)
+        {
+            await gate.Task;
+        }
+
+        return await GetAsync(id, caller, ct) is null ? [] : [.. Events.GetValueOrDefault(id) ?? []];
+    }
+
     public async Task<RunView?> WaitAsync(string id, Caller caller, TimeSpan wait, CancellationToken ct) =>
         await GetAsync(id, caller, ct) is { } r ? new RunView(r, RunProgress.From(Events.GetValueOrDefault(id) ?? [])) : null;
 

@@ -8,7 +8,7 @@
 
     @if (Model.Rounds.Count == 0)
     {
-        <p class="srch idle">@(Active ? "Waiting for the first search" : "No searches were run")</p>
+        <p class="srch idle">@(Loading ? "Loading the run" : Active ? "Waiting for the first search" : "No searches were run")</p>
     }
     else
     {
@@ -49,6 +49,9 @@
 
     /// <summary>True while the run is queued or running: the newest search carries a caret.</summary>
     [Parameter] public bool Active { get; set; }
+
+    /// <summary>True until the run's saved events have been read, so the page says so rather than showing zeroes.</summary>
+    [Parameter] public bool Loading { get; set; }
 
     private RenderFragment Search(TimelineModel.RoundView round, int index, TimelineModel.QueryView query, bool newest) => __builder =>
     {
