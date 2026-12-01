@@ -60,7 +60,7 @@ public partial class StylesheetTests
         var css = Css();
         var rest = css[(css.IndexOf("--tblr-body-bg", StringComparison.Ordinal))..];
         var literal = SizeOrSpacing().Matches(rest).Where(m => LiteralPx().IsMatch(m.Groups[2].Value)).Select(m => m.Value.Trim()).ToList();
-        Assert.True(literal.Count == 0, "literal px outside the tokens: " + string.Join(" | ", literal.Take(10)));
+        Assert.True(literal.Count == 0, "literal px outside the tokens (sizes, spacing and grid tracks): " + string.Join(" | ", literal.Take(10)));
     }
 
     [Fact]
@@ -98,7 +98,7 @@ public partial class StylesheetTests
     [GeneratedRegex(@"\.check-result[^{]*\{[^}]*(?:display:\s*none|visibility:\s*hidden)")]
     private static partial Regex CheckResultHidden();
 
-    [GeneratedRegex(@"(?<![\w-])((?:padding|margin|gap|row-gap|column-gap)(?:-[a-z]+)?|font-size)\s*:\s*([^;}]*)")]
+    [GeneratedRegex(@"(?<![\w-])((?:padding|margin|gap|row-gap|column-gap)(?:-[a-z]+)?|font-size|grid-template-columns|grid-template-rows|grid-auto-columns|grid-auto-rows)\s*:\s*([^;}]*)")]
     private static partial Regex SizeOrSpacing();
 
     [GeneratedRegex(@"(?<![\w.-])-?\d+(?:\.\d+)?px")]
