@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Deploys this repository's committed HEAD to a Docker host over SSH and starts it with compose.yaml.
-#   deploy/docker/deploy.sh <ssh-host> [<folder on the host, default services/gannet>]
+#   deploy/docker/deploy.sh <ssh-host> [<folder on the host, default gannet>]
 # The host folder holds .env, secret.env and searxng.env (never in git) and data/. Each deploy unpacks the code
 # under releases/<commit>, starts it and waits for every service to be healthy, and only then points current at
 # it. If the new release does not come up healthy, the previous release is started again and current stays on it.
@@ -8,7 +8,7 @@
 set -euo pipefail
 
 HOST="${1:?usage: deploy.sh <ssh-host> [folder]}"
-DIR="${2:-services/gannet}"
+DIR="${2:-gannet}"
 REPO="$(git -C "$(dirname "$0")" rev-parse --show-toplevel)"
 SHA="$(git -C "$REPO" rev-parse --short=12 HEAD)"
 

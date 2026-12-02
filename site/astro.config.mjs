@@ -4,7 +4,7 @@ import { lastmodFor } from './src/lib/content-dates.mjs';
 import { remarkSamples, rehypeExternal, rehypeTables, rehypeCode } from './src/lib/markdown.mjs';
 
 // Per-path sitemap hints. The priorities are the measured search demand
-// (dbhq repo, docs/research/gannet-seo-worldwide.md, 21 Oct 2026), not the
+// (the owner's research records, 21 Oct 2026), not the
 // site's own opinion of itself: the source credibility cluster is 17,180 a
 // month and SearXNG's 9,700, against 3,380 and 2,480 for the two comparison
 // guides. The home page targets "deep research agent" (2,450) and keeps 1.0 as

@@ -18,7 +18,7 @@
 # "Cookie settings" in the footer reopens it. An opted-out reader loads
 # nothing from these origins at all. GA4 sets its cookie on the shared
 # .dbhq.uk parent, so the opt-out is a cookie there too, and it holds across
-# every *.dbhq.uk site. dbhq/docs/reference/analytics.md is the record.
+# every *.dbhq.uk site. The owner's analytics notes are the record.
 #
 # googletagmanager.com is in script-src and img-src; google-analytics.com and
 # analytics.google.com are in img-src and connect-src, because GA beacons both

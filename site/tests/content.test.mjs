@@ -206,8 +206,8 @@ test("the word corpus never appears", () => {
 });
 
 test("the denylist stays off this site", () => {
-  // Mirrors the standing bans in the DBHQ repo's content plan
-  // (docs/website/content-plan.md). Only the generic entries are kept here.
+  // Mirrors the standing bans in the owner's content plan, kept outside
+  // this repository. Only the generic entries are kept here.
   const banned = [
     "scentverdict",
     "security-cleared",
@@ -776,7 +776,7 @@ test("the edge policy is tight, and stays tight", () => {
 // Most of these run analytics.js itself, in a sandbox with a fake document,
 // rather than reading its text. A regex over the source proves a phrase is
 // there; it does not prove the phrase is reached. Running it proves what a
-// browser would load. dbhq/docs/reference/analytics.md is the record, and
+// browser would load. The owner's analytics notes are the record, and
 // dbhq.uk's web/apex/src/layouts/Base.astro is the reference implementation.
 // ---------------------------------------------------------------------------
 
@@ -998,7 +998,7 @@ test("off the estate, the choice cookie is host-only", () => {
 });
 
 test("the tag reports to the estate's one data stream, not a stream of its own", () => {
-  // The rule, and the reasoning, are in dbhq/docs/reference/analytics.md: one
+  // The rule, and the reasoning, are in the owner's analytics notes: one
   // property, one stream, split by Hostname at reporting time. A stream of this
   // site's own would fragment every journey from dbhq.uk into a fresh session
   // and strand this host outside GA4's Search Console reporting.

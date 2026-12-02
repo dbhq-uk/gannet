@@ -10,7 +10,7 @@ there.
 
 **It is a search site, not a brochure.** The pages come from measured demand.
 Worldwide Google Ads volume, English, measured 21 October 2026 with DataForSEO
-and recorded in the dbhq repo at `docs/research/gannet-seo-worldwide.md`:
+and recorded in the owner's research records, kept outside this repository:
 
 | Page | Search intent | Monthly searches |
 |---|---|---|
@@ -58,7 +58,7 @@ and `src/lib/markdown.mjs` puts that file into the page at build time. To change
 a sample, change the script and run it again; never edit an output by hand.
 
 The other guides cite every source by URL with the date it was read. The copies
-of what was read are in the dbhq repo at `docs/research/gannet-site-guides/`,
+of what was read are kept outside this repository,
 because they are other people's text and this repository is public.
 
 ## Working on it
@@ -86,7 +86,7 @@ Merging to `main` is the deploy, through `.github/workflows/deploy-site.yml`:
 build, test, upload to the Cloudflare Pages project `gannet-site`, purge the
 cache, then check every page. It runs only when the repository variable
 `SITE_DEPLOY` is `true`. The Pages project, the custom domain and the DNS record
-are Terraform in the dbhq repo at `infra/gannet-site/`.
+are managed outside this repository.
 
 ## Licence
 

@@ -2,7 +2,7 @@
 //
 // WHY THIS SITE IS SHAPED THE WAY IT IS. It is a search site, as terraken's is.
 // Worldwide Google Ads volume, English, measured 21 Oct 2026 and recorded in
-// full in the dbhq repo at docs/research/gannet-seo-worldwide.md:
+// full in research records kept outside this repository:
 //
 //   source credibility (and its cluster)     17,180 / month
 //   searxng docker, api, query url, ...       9,700
@@ -123,8 +123,8 @@ export const rules: readonly Rule[] = [
 ];
 
 // ---------------------------------------------------------------------------
-// The four stages, from the design (docs in the dbhq repo:
-// docs/superpowers/specs/2026-10-21-gannet-design.md). Written as what the
+// The four stages, from the design (the design spec is
+// kept outside this repository). Written as what the
 // workflow is being built to do.
 // ---------------------------------------------------------------------------
 

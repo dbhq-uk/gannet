@@ -69,8 +69,7 @@ jobs:
         run: shellcheck deploy/docker/egress-firewall.sh deploy/docker/deploy.sh
 
   site:
-    # gannet.dbhq.uk lives in site/ (terraken's layout, dbhq repo
-    # docs/reference/hosting.md). This runs its suite on every pull request, so
+    # gannet.dbhq.uk lives in site/ (terraken's layout). This runs its suite on every pull request, so
     # a change that breaks the site cannot merge. deploy-site.yml runs it again
     # on the bytes it is about to upload.
     name: site build and tests

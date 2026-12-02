@@ -4,7 +4,7 @@
 // should not gain one. Google's own snippet is inline, so it is rewritten here
 // as an ordinary same-origin module and the tag itself is injected. Nothing
 // about the measurement changes; only where the code lives. bbs and modem do
-// the same thing for the same reason - see dbhq/docs/reference/analytics.md.
+// the same thing for the same reason.
 //
 // ON BY DEFAULT, WITH A NOTICE AND A SIMPLE OPT-OUT, under the PECR
 // statistical-purposes exception (Data (Use and Access) Act 2025). Until
@@ -15,7 +15,7 @@
 // and ad personalisation are off in the config. Do not relax either: that is
 // the line between counting visits and something the exception does not
 // cover. The estate-wide pattern and the reasoning are in
-// dbhq/docs/reference/analytics.md, and this file ports dbhq.uk's gate
+// the owner's analytics notes, and this file ports dbhq.uk's gate
 // (web/apex/src/layouts/Base.astro) as closely as a module allows.
 //
 // consent.js draws the notice and calls window.dbhqAnalytics. It loads after
@@ -35,7 +35,7 @@
 //
 // DO NOT CREATE A DATA STREAM FOR THIS SITE. The three-stream layout this
 // replaced looked tidier in the GA4 UI and quietly broke every cross-site
-// journey. dbhq/docs/reference/analytics.md is the record.
+// journey. The owner's analytics notes are the record.
 const MEASUREMENT_ID = "G-3H3NFGSX85";
 
 // Never measure a local preview or a Pages branch build - only the real host.
