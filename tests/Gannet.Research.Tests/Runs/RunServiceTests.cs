@@ -91,26 +91,28 @@ public sealed class RunServiceTests : IAsyncDisposable
         public Task DeleteAsync(string key, CancellationToken ct) => Frozen ? Task.CompletedTask : inner.DeleteAsync(key, ct);
     }
 
+    // Waits on the run's own change signal (the one WaitAsync uses), so there is no polling. The limit is a hang guard only: it never decides a result.
     private static async Task<RunRecord> UntilAsync(RunService service, string id, Func<RunRecord, bool> done)
     {
         using var limit = new CancellationTokenSource(Limit);
-        while (true)
+        var run = await service.GetAsync(id, Caller.Local, CancellationToken.None);
+        while (run is null || !done(run))
         {
-            var run = await service.GetAsync(id, Caller.Local, CancellationToken.None);
-            if (run is not null && done(run))
-            {
-                return run;
-            }
-
             try
             {
-                await Task.Delay(20, limit.Token);
+                var view = await service.WaitAsync(id, Caller.Local, Limit, limit.Token);
+                run = view?.Run ?? run;
+
+                // A run that is not live returns at once; give the other work a turn rather than spin on it.
+                await Task.Yield();
             }
-            catch (OperationCanceledException)
+            catch (OperationCanceledException) when (limit.IsCancellationRequested)
             {
                 throw new TimeoutException($"Run {id} did not reach the expected state (last status {run?.Status}).");
             }
         }
+
+        return run;
     }
 
     /// <summary>

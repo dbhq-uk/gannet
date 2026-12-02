@@ -45,7 +45,7 @@ public class UiTestContext : BunitContext
     public FakeRunService Runs { get; } = new();
 
     /// <summary>The clock the Run page throttles and replays by. Advance it; never sleep.</summary>
-    public FakeTimeProvider Time { get; } = new();
+    public TimerWatchingClock Time { get; } = new();
 
     public BunitAuthorizationContext Auth { get; }
 }

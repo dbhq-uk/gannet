@@ -430,6 +430,7 @@ public class WriteAndAssembleTests
     {
         using var h = new Harness();
         var gate = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var reachedExpected = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         var current = 0;
         var peak = 0;
         var total = 0;
@@ -437,12 +438,19 @@ public class WriteAndAssembleTests
         {
             var now = Interlocked.Increment(ref current);
             Interlocked.Increment(ref total);
+
             int seen;
             do
             {
                 seen = Volatile.Read(ref peak);
             }
             while (now > seen && Interlocked.CompareExchange(ref peak, now, seen) != seen);
+
+            // Counted in the peak first, so a test that wakes on this sees it.
+            if (now >= expected)
+            {
+                reachedExpected.TrySetResult();
+            }
 
             try
             {
@@ -458,7 +466,10 @@ public class WriteAndAssembleTests
         var context = SearchSessionTests.Rebuild(h.Context, budget: budget, main: new ModelHandle("gated", client, new ModelCapabilities(32768, true)), concurrency: concurrency);
 
         var step = h.RunStepAsync(new WriteExecutor(context), WithSections(Ready(h), 5));
-        await WaitUntilAsync(() => h.AllEvents.OfType<SectionStarted>().Count() >= expected);
+        await reachedExpected.Task;
+
+        // The events reach the harness through the event path a moment after the calls start, and have no signal of their own.
+        await Waiting.YieldUntilAsync(() => h.AllEvents.OfType<SectionStarted>().Count() >= expected);
         for (var i = 0; i < 300; i++)
         {
             await Task.Yield();
@@ -475,15 +486,6 @@ public class WriteAndAssembleTests
         Assert.Equal(5, Volatile.Read(ref total));
         Assert.Equal(5, events.OfType<SectionStarted>().Count());
         Assert.Equal(5, state.Sections.Count);
-    }
-
-    private static async Task WaitUntilAsync(Func<bool> condition)
-    {
-        using var limit = new CancellationTokenSource(TimeSpan.FromSeconds(60));
-        while (!condition())
-        {
-            await Task.Delay(1, limit.Token);
-        }
     }
 
     // ---- Assemble ----

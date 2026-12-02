@@ -403,27 +403,22 @@ public class RunPageTests : UiTestContext
         Runs.EventsGate.SetResult();
     }
 
-    /// <summary>Moves the fake clock on by one replay step and waits for the page to show the next event.</summary>
-    private void NextReplayStep(IRenderedComponent<RunPage> page)
+    private int replaySteps;
+
+    /// <summary>Waits for the page to ask for its next 40 ms step, moves the fake clock on by it, and waits for the page to show the next event.</summary>
+    private async Task NextReplayStepAsync(IRenderedComponent<RunPage> page)
     {
         var before = page.RenderCount;
-        while (true)
-        {
-            Time.Advance(TimeSpan.FromMilliseconds(40));
-            try
-            {
-                page.WaitForState(() => page.RenderCount > before, TimeSpan.FromMilliseconds(500));
-                return;
-            }
-            catch (Bunit.Extensions.WaitForHelpers.WaitForFailedException)
-            {
-                // The page had not yet asked for its next 40 ms; ask the clock again.
-            }
-        }
+        replaySteps++;
+
+        // The page sets a 40 ms timer after each event it shows; advancing before that timer exists would move the clock past nothing.
+        await Time.WhenTimersCreated(replaySteps, TimeSpan.FromMilliseconds(40));
+        Time.Advance(TimeSpan.FromMilliseconds(40));
+        page.WaitForState(() => page.RenderCount > before);
     }
 
     [Fact]
-    public void Replay_plays_the_saved_events_back_forty_milliseconds_apart()
+    public async Task Replay_plays_the_saved_events_back_forty_milliseconds_apart()
     {
         Finished();
         var page = RenderRun();
@@ -438,16 +433,16 @@ public class RunPageTests : UiTestContext
         Assert.DoesNotContain("One", page.Find(".search-strip").TextContent, StringComparison.Ordinal);
         for (var step = 1; step < 4; step++)
         {
-            NextReplayStep(page);
+            await NextReplayStepAsync(page);
             Assert.DoesNotContain("One", page.Find(".search-strip").TextContent, StringComparison.Ordinal);
         }
 
-        NextReplayStep(page);
+        await NextReplayStepAsync(page);
         Assert.Contains("One", page.Find(".search-strip").TextContent, StringComparison.Ordinal);
 
         while (page.FindAll("button.replay[disabled]").Count > 0)
         {
-            NextReplayStep(page);
+            await NextReplayStepAsync(page);
         }
 
         Assert.Contains("One", page.Find(".search-strip").TextContent, StringComparison.Ordinal);

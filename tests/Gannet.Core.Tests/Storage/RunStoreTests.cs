@@ -432,19 +432,19 @@ public class RunStoreTests
         Assert.False(RunIds.IsValid("../x"));
     }
 
-    /// <summary>Delays every read and write, before and after it lands, by a random moment, so concurrent saves interleave as they would over a network.</summary>
+    /// <summary>Delays every read and write, before and after it lands, by a yield, so concurrent saves interleave as they would over a network.</summary>
     private sealed class YieldingBlobStore(IBlobStore inner) : IBlobStore
     {
         public async Task PutAsync(string key, ReadOnlyMemory<byte> content, CancellationToken ct)
         {
-            await Task.Delay(Random.Shared.Next(0, 3), ct);
+            await Task.Yield();
             await inner.PutAsync(key, content, ct);
-            await Task.Delay(Random.Shared.Next(0, 3), ct);
+            await Task.Yield();
         }
 
         public async Task<byte[]?> GetAsync(string key, CancellationToken ct)
         {
-            await Task.Delay(Random.Shared.Next(0, 3), ct);
+            await Task.Yield();
             return await inner.GetAsync(key, ct);
         }
 
