@@ -17,14 +17,14 @@ jobs:
 
       - name: Dash check
         run: |
-          # Vendored third-party files under src/Gannet.Web/wwwroot/lib are not ours to edit.
+          # Vendored third-party files under src/Gannet.Web/wwwroot/lib and the package notice files under licences/packages are not ours to edit.
           if grep -rnP '[\x{2013}\x{2014}]' \
               --include='*.md' --include='*.cs' --include='*.razor' --include='*.css' --include='*.ts' \
               --include='*.json' --include='*.jsonc' --include='*.yml' --include='*.yaml' --include='*.csproj' \
               --include='*.props' --include='*.slnx' --include='*.html' --include='*.txt' --include='*.js' \
               --include='Dockerfile' \
               --exclude-dir=node_modules --exclude-dir=bin --exclude-dir=obj --exclude-dir=.git . \
-              | grep -v '^\./src/Gannet\.Web/wwwroot/lib/' | grep .; then
+              | grep -v -e '^\./src/Gannet\.Web/wwwroot/lib/' -e '^\./licences/packages/' | grep .; then
             echo "Em or en dash found; use a plain hyphen." >&2
             exit 1
           fi
@@ -66,7 +66,10 @@ jobs:
           if grep -n 'PIN-A-DATED-TAG\|:latest\|<the ' compose.yaml deploy/docker/compose.yaml deploy/docker/byparr/Dockerfile; then echo "Pin every image" >&2; exit 1; fi
 
       - name: Shell scripts pass shellcheck
-        run: shellcheck deploy/docker/egress-firewall.sh deploy/docker/deploy.sh
+        run: shellcheck deploy/docker/*.sh deploy/docker/test/*.sh deploy/docker/byparr/test/*.sh scripts/*.sh
+
+      - name: deploy.sh first-step messages
+        run: deploy/docker/test/deploy-preflight.sh
 
   site:
     # gannet.dbhq.uk lives in site/ (terraken's layout). This runs its suite on every pull request, so

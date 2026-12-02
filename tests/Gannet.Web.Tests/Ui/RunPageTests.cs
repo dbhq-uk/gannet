@@ -153,10 +153,92 @@ public class RunPageTests : UiTestContext
         var page = RenderRun();
 
         var note = page.Find(".report .gnote").TextContent;
+        Assert.Contains("[1]", note, StringComparison.Ordinal);
         Assert.Contains("One", note, StringComparison.Ordinal);
-        Assert.Contains("78 high", note, StringComparison.Ordinal);
-        Assert.Contains("known publisher", note, StringComparison.Ordinal);
-        Assert.Contains("one.example", note, StringComparison.Ordinal);
+        Assert.Contains("78", note, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void A_gutter_note_entry_holds_no_url_and_no_rules_and_names_its_whole_title()
+    {
+        Finished();
+        var page = RenderRun();
+
+        var entry = page.Find(".report .gnote .ni");
+        Assert.DoesNotContain("one.example", entry.TextContent, StringComparison.Ordinal);
+        Assert.DoesNotContain("known publisher", entry.TextContent, StringComparison.Ordinal);
+        Assert.DoesNotContain("HTTPS", entry.TextContent, StringComparison.Ordinal);
+        Assert.Equal("Reference 1: One", entry.QuerySelector("a.h")!.GetAttribute("aria-label"));
+        Assert.Equal("#ref-1", entry.QuerySelector("a.h")!.GetAttribute("href"));
+    }
+
+    private void ManyCitations(int count)
+    {
+        Finished();
+        var run = Runs.Runs[Id];
+        var refs = Enumerable.Range(1, count).Select(n => new Reference(n, new SourceId(n), new Uri($"https://s{n}.example/"), $"Source {n}", $"Source {n}.")).ToList();
+        var sources = refs.Select(r => new Source(r.Source, r.Url, r.Title, "fake", "q", 0) { Score = new SourceScore(50 + r.Number, CredibilityLevel.Medium, ["HTTPS"]), Included = true }).ToList();
+        var cites = string.Concat(refs.Select(r => $"[{r.Number}]"));
+        var markdown = $"# T\n\n## Diving\n\nThey dive {cites}.\n\n## References\n\n1. x\n";
+        Runs.Runs[Id] = run with { References = refs, Sources = sources, ReportMarkdown = markdown, CitationOffsets = null };
+    }
+
+    [Fact]
+    public void A_paragraph_citing_no_more_than_the_fold_shows_every_source_and_no_disclosure()
+    {
+        ManyCitations(4);
+        var page = RenderRun();
+
+        Assert.Equal(4, page.FindAll(".report .gnote .ni").Count);
+        Assert.Empty(page.FindAll(".report .gnote .more-notes"));
+    }
+
+    [Fact]
+    public void A_paragraph_citing_more_than_the_fold_shows_the_first_four_and_folds_the_rest_in_a_details()
+    {
+        ManyCitations(9);
+        var page = RenderRun();
+
+        var more = page.Find(".report .gnote details.more-notes");
+        Assert.Equal("+5 more", more.QuerySelector("summary")!.TextContent.Trim());
+        Assert.Equal(5, more.QuerySelectorAll(".ni").Length);
+        Assert.Equal(4, page.FindAll(".report .gnote .nis > .ni").Count);
+        Assert.Equal(9, page.FindAll(".report .gnote .ni").Count);
+        Assert.Equal("5", more.QuerySelector(".ni")!.GetAttribute("data-ref"));
+        Assert.False(more.HasAttribute("open"));
+    }
+
+    [Fact]
+    public void Opening_the_disclosure_needs_no_script_it_is_a_details_element()
+    {
+        ManyCitations(6);
+        var page = RenderRun();
+
+        var more = page.Find(".report .gnote details.more-notes");
+        more.SetAttribute("open", string.Empty);
+
+        Assert.True(page.Find(".report .gnote details.more-notes").HasAttribute("open"));
+        Assert.Equal("+2 more", page.Find(".report .gnote details.more-notes > summary").TextContent.Trim());
+    }
+
+    [Fact]
+    public void A_cited_source_that_was_never_read_says_search_result_only_not_a_dash()
+    {
+        Finished();
+        var run = Runs.Runs[Id];
+        Runs.Runs[Id] = run with { Sources = [run.Sources[0] with { PageRead = false, Reader = null }] };
+        var page = RenderRun();
+
+        Assert.Equal("search result only", page.Find(".references tr.refrow .rdr").TextContent.Trim());
+    }
+
+    [Fact]
+    public void A_cited_source_that_was_read_names_its_reader()
+    {
+        Finished();
+        var page = RenderRun();
+
+        Assert.Equal("builtin", page.Find(".references tr.refrow .rdr").TextContent.Trim());
     }
 
     [Fact]
@@ -323,21 +405,6 @@ public class RunPageTests : UiTestContext
     }
 
     [Fact]
-    public async Task Streamed_section_text_sits_in_a_polite_live_region()
-    {
-        var feed = Runs.Feeds[Id] = new LiveFeed();
-        Runs.Runs[Id] = FakeRunService.Record(Id, RunStatus.Running);
-        var page = RenderRun();
-
-        await feed.PushAsync(new SectionStarted(0, 1, "Intro"));
-        await feed.PushAsync(new SectionDelta(0, "Gannets dive"));
-        Time.Advance(TimeSpan.FromMilliseconds(100));
-
-        page.WaitForAssertion(() => Assert.Contains("Gannets dive", page.Find(".lane-write [aria-live=polite]").TextContent, StringComparison.Ordinal), Patient);
-        feed.Complete();
-    }
-
-    [Fact]
     public async Task The_page_draws_at_most_every_100_milliseconds_and_never_leaves_the_last_event_unshown()
     {
         var feed = Runs.Feeds[Id] = new LiveFeed();
@@ -403,27 +470,32 @@ public class RunPageTests : UiTestContext
         Runs.EventsGate.SetResult();
     }
 
-    /// <summary>Moves the fake clock on by one replay step and waits for the page to show the next event.</summary>
-    private void NextReplayStep(IRenderedComponent<RunPage> page)
+    private int replaySteps;
+
+    /// <summary>Waits for the page to ask for its next 40 ms step, moves the fake clock on by it, and waits for the page to show the next event.</summary>
+    private async Task NextReplayStepAsync(IRenderedComponent<RunPage> page)
     {
-        var before = page.RenderCount;
-        while (true)
+        replaySteps++;
+
+        // The page sets a 40 ms timer after each event it shows; advancing before that timer exists would move the clock past nothing.
+        await Time.WhenTimersCreated(replaySteps, TimeSpan.FromMilliseconds(40));
+        // The page raises OnAfterRender when it has drawn the next event; the test awaits that signal, never a timeout.
+        var rendered = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        void OnRendered(object? sender, EventArgs e) => rendered.TrySetResult();
+        page.OnAfterRender += OnRendered;
+        try
         {
             Time.Advance(TimeSpan.FromMilliseconds(40));
-            try
-            {
-                page.WaitForState(() => page.RenderCount > before, TimeSpan.FromMilliseconds(500));
-                return;
-            }
-            catch (Bunit.Extensions.WaitForHelpers.WaitForFailedException)
-            {
-                // The page had not yet asked for its next 40 ms; ask the clock again.
-            }
+            await rendered.Task;
+        }
+        finally
+        {
+            page.OnAfterRender -= OnRendered;
         }
     }
 
     [Fact]
-    public void Replay_plays_the_saved_events_back_forty_milliseconds_apart()
+    public async Task Replay_plays_the_saved_events_back_forty_milliseconds_apart()
     {
         Finished();
         var page = RenderRun();
@@ -438,16 +510,16 @@ public class RunPageTests : UiTestContext
         Assert.DoesNotContain("One", page.Find(".search-strip").TextContent, StringComparison.Ordinal);
         for (var step = 1; step < 4; step++)
         {
-            NextReplayStep(page);
+            await NextReplayStepAsync(page);
             Assert.DoesNotContain("One", page.Find(".search-strip").TextContent, StringComparison.Ordinal);
         }
 
-        NextReplayStep(page);
+        await NextReplayStepAsync(page);
         Assert.Contains("One", page.Find(".search-strip").TextContent, StringComparison.Ordinal);
 
         while (page.FindAll("button.replay[disabled]").Count > 0)
         {
-            NextReplayStep(page);
+            await NextReplayStepAsync(page);
         }
 
         Assert.Contains("One", page.Find(".search-strip").TextContent, StringComparison.Ordinal);
@@ -488,6 +560,7 @@ public class RunPageTests : UiTestContext
         page.Find("button.copy-md").Click();
 
         page.WaitForAssertion(() => Assert.Contains("Copied", page.Find(".copy-state").TextContent, StringComparison.Ordinal));
+        Assert.NotEmpty(page.FindAll(".copy-state .ti-check"));
         JSInterop.VerifyInvoke("navigator.clipboard.writeText");
         Time.Advance(TimeSpan.FromSeconds(3));
         page.WaitForAssertion(() => Assert.DoesNotContain("Copied", page.Find(".copy-state").TextContent, StringComparison.Ordinal));
@@ -552,18 +625,169 @@ public class RunPageTests : UiTestContext
         Assert.Equal("true", tabs()[3].GetAttribute("aria-selected"));
     }
 
-    [Fact]
-    public async Task The_live_region_exists_before_the_streamed_text_arrives()
+    private async Task<(IRenderedComponent<RunPage> Page, LiveFeed Feed)> ActiveRunAsync()
     {
         var feed = Runs.Feeds[Id] = new LiveFeed();
         Runs.Runs[Id] = FakeRunService.Record(Id, RunStatus.Running);
         var page = RenderRun();
+        page.WaitForAssertion(() => Assert.NotEmpty(page.FindAll("#live-plan")), Patient);
+        await Task.CompletedTask;
+        return (page, feed);
+    }
+
+    /// <summary>
+    /// bUnit parses the markup again after each render, so a DOM node cannot be held across renders. "The same element" is
+    /// tested as: the region's id is in the page exactly once, still inside the one announcer, at every step.
+    /// </summary>
+    private static void AssertSameElement(IRenderedComponent<RunPage> page, string selector)
+    {
+        Assert.Single(page.FindAll(selector));
+        Assert.Single(page.FindAll(".live-announcer " + selector));
+        Assert.Single(page.FindAll(".live-announcer"));
+    }
+
+    private static string Announced(IRenderedComponent<RunPage> page, string lane) => page.Find($"#live-{lane}").TextContent;
+
+    [Theory]
+    [InlineData("plan", ChatLane.Plan, "plan", "Planner", ChatEntryKind.Reply)]
+    [InlineData("search", ChatLane.Search, "search-0", "Search", ChatEntryKind.ToolResult)]
+    [InlineData("read", ChatLane.Read, "read-S1", "S1 One", ChatEntryKind.Input)]
+    public async Task An_active_runs_announcer_region_exists_first_and_keeps_the_live_text_when_the_saved_copy_arrives(string slug, ChatLane lane, string chat, string title, ChatEntryKind kind)
+    {
+        var (page, feed) = await ActiveRunAsync();
+        var region = page.Find($"#live-{slug}");
+        Assert.Equal("polite", region.GetAttribute("aria-live"));
+        Assert.Equal("false", region.GetAttribute("aria-atomic"));
+        Assert.Equal(string.Empty, region.TextContent);
+
+        await feed.PushAsync(new ChatEntryLive($"{chat}#2", lane, chat, title, kind, "the full live text"));
+        Time.Advance(TimeSpan.FromMilliseconds(100));
+        page.WaitForAssertion(() => Assert.Equal("the full live text", Announced(page, slug)), Patient);
+        AssertSameElement(page, $"#live-{slug}");
+
+        await feed.PushAsync(new ChatEntry($"{chat}#2", lane, chat, title, kind, "the saved text; page text not kept"));
+        Time.Advance(TimeSpan.FromMilliseconds(100));
+        page.WaitForAssertion(() => Assert.Contains("the full live text", page.Find($".lane-{slug}").TextContent, StringComparison.Ordinal), Patient);
+        AssertSameElement(page, $"#live-{slug}");
+        Assert.Single(page.FindAll($"#live-{slug}"));
+        Assert.Equal("the full live text", Announced(page, slug));
+        feed.Complete();
+    }
+
+    [Fact]
+    public async Task An_active_runs_write_region_exists_first_and_grows_with_the_section_deltas()
+    {
+        var (page, feed) = await ActiveRunAsync();
+        var region = page.Find("#live-write");
+        Assert.Equal(string.Empty, region.TextContent);
 
         await feed.PushAsync(new SectionStarted(0, 1, "Intro"));
         Time.Advance(TimeSpan.FromMilliseconds(100));
+        page.WaitForAssertion(() => Assert.NotEmpty(page.FindAll(".lane-write .chat")), Patient);
+        AssertSameElement(page, "#live-write");
+        Assert.Equal(string.Empty, Announced(page, "write"));
 
-        page.WaitForAssertion(() => Assert.Equal("polite", page.Find(".lane-write .chat").GetAttribute("aria-live")), Patient);
-        Assert.Empty(page.FindAll(".lane-write pre"));
+        await feed.PushAsync(new SectionDelta(0, "Gannets dive"));
+        Time.Advance(TimeSpan.FromMilliseconds(100));
+        page.WaitForAssertion(() => Assert.Equal("Gannets dive", Announced(page, "write")), Patient);
+        AssertSameElement(page, "#live-write");
+
+        await feed.PushAsync(new SectionDelta(0, " from thirty metres"));
+        Time.Advance(TimeSpan.FromMilliseconds(100));
+        page.WaitForAssertion(() => Assert.Equal("Gannets dive from thirty metres", Announced(page, "write")), Patient);
+        AssertSameElement(page, "#live-write");
+        feed.Complete();
+    }
+
+    [Fact]
+    public async Task Two_sections_streaming_at_once_keep_the_write_region_on_one_until_it_drops()
+    {
+        var (page, feed) = await ActiveRunAsync();
+        await feed.PushAsync(new SectionStarted(0, 2, "Intro"));
+        await feed.PushAsync(new SectionStarted(1, 2, "Body"));
+        await feed.PushAsync(new SectionDelta(0, "zero text"));
+        await feed.PushAsync(new SectionDelta(1, "one text"));
+        Time.Advance(TimeSpan.FromMilliseconds(100));
+        page.WaitForAssertion(() => Assert.Equal("zero text", Announced(page, "write")), Patient);
+        AssertSameElement(page, "#live-write");
+
+        await feed.PushAsync(new SectionWritten(0, "Intro", 0));
+        Time.Advance(TimeSpan.FromMilliseconds(100));
+        page.WaitForAssertion(() => Assert.Equal("one text", Announced(page, "write")), Patient);
+        AssertSameElement(page, "#live-write");
+
+        await feed.PushAsync(new SectionDelta(1, " and more"));
+        Time.Advance(TimeSpan.FromMilliseconds(100));
+        page.WaitForAssertion(() => Assert.Equal("one text and more", Announced(page, "write")), Patient);
+        feed.Complete();
+    }
+
+    [Fact]
+    public async Task No_aria_live_element_sits_in_the_article_the_lanes_or_a_lane()
+    {
+        var (page, feed) = await ActiveRunAsync();
+        await feed.PushAsync(new SectionStarted(0, 1, "Intro"));
+        await feed.PushAsync(new SectionDelta(0, "Gannets dive"));
+        Time.Advance(TimeSpan.FromMilliseconds(100));
+        page.WaitForAssertion(() => Assert.Equal("Gannets dive", Announced(page, "write")), Patient);
+
+        Assert.Equal(4, page.FindAll("[aria-live]").Count);
+        Assert.Empty(page.FindAll(".lanes [aria-live], .lane [aria-live], article [aria-live], article[aria-live], article[aria-atomic]"));
+        var announcer = page.Find(".live-announcer");
+        Assert.Contains("sr", announcer.ClassList);
+        Assert.Equal(4, announcer.QuerySelectorAll("[aria-live]").Length);
+        Assert.Null(announcer.Closest(".lanes"));
+        Assert.Null(announcer.Closest(".lane"));
+        feed.Complete();
+    }
+
+    [Fact]
+    public void A_finished_run_has_no_aria_live_element_and_shows_the_saved_text_in_normal_markup()
+    {
+        Finished();
+        Runs.Events[Id] = [.. Runs.Events[Id], new ChatEntry("read-S1#2", ChatLane.Read, "read-S1", "S1 One", ChatEntryKind.Input, "S1 One: page text (14 characters); page text not kept")];
+        var page = RenderRun();
+
+        page.WaitForAssertion(() => Assert.Contains("page text", page.Find(".lane-read").TextContent, StringComparison.Ordinal), Patient);
+        Assert.Empty(page.FindAll("[aria-live]"));
+        Assert.Empty(page.FindAll("[aria-atomic]"));
+        Assert.NotEmpty(page.FindAll(".lane-read .entry"));
+    }
+
+    [Fact]
+    public async Task A_finished_run_loaded_again_after_it_was_live_has_no_aria_live_element()
+    {
+        var (page, feed) = await ActiveRunAsync();
+        await feed.PushAsync(new ChatEntryLive("read-S1#2", ChatLane.Read, "read-S1", "S1 One", ChatEntryKind.Input, "full page text"));
+        feed.Complete();
+
+        Runs.Feeds.Remove(Id);
+        Runs.Runs[Id] = FakeRunService.Record(Id, RunStatus.Completed);
+        Runs.Events[Id] = [new ChatEntry("read-S1#2", ChatLane.Read, "read-S1", "S1 One", ChatEntryKind.Input, "S1 One: page text (14 characters); page text not kept")];
+        var again = RenderRun();
+
+        again.WaitForAssertion(() => Assert.Contains("page text not kept", again.Find(".lane-read").TextContent, StringComparison.Ordinal), Patient);
+        Assert.Empty(again.FindAll("[aria-live]"));
+    }
+
+    [Fact]
+    public async Task A_dropped_section_reads_dropped_with_no_tick_no_count_and_none_of_its_streamed_text()
+    {
+        var (page, feed) = await ActiveRunAsync();
+        await feed.PushAsync(new SectionStarted(0, 1, "Intro"));
+        await feed.PushAsync(new SectionDelta(0, "half a draft"));
+        Time.Advance(TimeSpan.FromMilliseconds(100));
+        page.WaitForAssertion(() => Assert.Contains("half a draft", page.Find(".lane-write").TextContent, StringComparison.Ordinal), Patient);
+
+        await feed.PushAsync(new SectionWritten(0, "Intro", 0));
+        Time.Advance(TimeSpan.FromMilliseconds(100));
+        page.WaitForAssertion(() => Assert.Contains("dropped", page.Find(".lane-write .chat-t").TextContent, StringComparison.Ordinal), Patient);
+
+        var write = page.Find(".lane-write");
+        Assert.DoesNotContain("half a draft", write.TextContent, StringComparison.Ordinal);
+        Assert.DoesNotContain("chars", write.TextContent, StringComparison.Ordinal);
+        Assert.Empty(page.FindAll(".lane-write .chat-t .ti-check"));
+        Assert.Equal(string.Empty, Announced(page, "write"));
         feed.Complete();
     }
 }

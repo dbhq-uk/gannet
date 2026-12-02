@@ -8,7 +8,7 @@ namespace Gannet.Web;
 internal static class UiEndpoints
 {
     public static void MapUiEndpoints(this WebApplication app) =>
-        app.MapGet("/runs/{id}/export", async (string id, string? format, bool? download, ClaimsPrincipal user, IRunService runs, CancellationToken ct) =>
+        app.MapGet("/runs/{id}/export", async (string id, string? format, bool? download, ClaimsPrincipal user, IRunService runs, HttpContext http, CancellationToken ct) =>
         {
             // A run the caller may not see is exactly a missing run.
             var run = await runs.GetAsync(id, CallerFactory.From(user), ct);
@@ -27,6 +27,7 @@ internal static class UiEndpoints
                 return Results.BadRequest(ArgumentMessages.Of(e));
             }
 
+            http.Response.Headers.XContentTypeOptions = "nosniff";
             var content = exporter.Export(run.ReportMarkdown, run.Question);
             return download == true
                 ? Results.File(System.Text.Encoding.UTF8.GetBytes(content), exporter.ContentType, $"gannet-{run.Id}{exporter.FileExtension}")

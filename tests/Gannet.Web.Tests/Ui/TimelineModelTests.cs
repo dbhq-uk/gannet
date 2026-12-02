@@ -145,4 +145,123 @@ public class TimelineModelTests
 
         Assert.Equal("[S9]", Assert.Single(model.RemovedCitations).Citation);
     }
+
+    [Fact]
+    public void A_dropped_section_loses_its_draft_and_its_stream_entry_and_is_marked_dropped()
+    {
+        var model = new TimelineModel();
+        model.Apply(new SectionStarted(0, 2, "Intro"));
+        model.Apply(new SectionDelta(0, "half a draft"));
+        Assert.Contains(model.Chats[ChatLane.Write].Single().Entries, e => e.Id == "write-0#stream");
+
+        model.Apply(new SectionWritten(0, "Intro", 0));
+
+        var section = model.Sections[0];
+        Assert.Equal(string.Empty, section.Text);
+        Assert.True(section.Dropped);
+        Assert.DoesNotContain(model.Chats[ChatLane.Write].SelectMany(c => c.Entries), e => e.Id == "write-0#stream");
+        Assert.Equal(string.Empty, model.LiveText[ChatLane.Write]);
+    }
+
+    [Fact]
+    public void Another_sections_start_or_finish_does_not_clear_the_announced_sections_text()
+    {
+        var model = new TimelineModel();
+        model.Apply(new SectionStarted(0, 2, "Intro"));
+        model.Apply(new SectionDelta(0, "first words"));
+        model.Apply(new SectionStarted(1, 2, "Body"));
+        Assert.Equal("first words", model.LiveText[ChatLane.Write]);
+
+        model.Apply(new SectionDelta(1, "second words"));
+        Assert.Equal("first words", model.LiveText[ChatLane.Write]);
+
+        model.Apply(new SectionDelta(0, " more"));
+        Assert.Equal("first words more", model.LiveText[ChatLane.Write]);
+    }
+
+    [Fact]
+    public void A_dropped_announced_section_hands_the_region_to_the_other_streaming_section()
+    {
+        var model = new TimelineModel();
+        model.Apply(new SectionStarted(0, 2, "Intro"));
+        model.Apply(new SectionStarted(1, 2, "Body"));
+        model.Apply(new SectionDelta(0, "zero"));
+        model.Apply(new SectionDelta(1, "one"));
+
+        model.Apply(new SectionWritten(0, "Intro", 0));
+        Assert.Equal("one", model.LiveText[ChatLane.Write]);
+
+        model.Apply(new SectionDelta(1, " goes on"));
+        Assert.Equal("one goes on", model.LiveText[ChatLane.Write]);
+
+        model.Apply(new SectionWritten(1, "Body", 8));
+        Assert.Equal(string.Empty, model.LiveText[ChatLane.Write]);
+    }
+
+    [Fact]
+    public void A_finished_other_section_leaves_the_announced_text_alone()
+    {
+        var model = new TimelineModel();
+        model.Apply(new SectionStarted(0, 2, "Intro"));
+        model.Apply(new SectionStarted(1, 2, "Body"));
+        model.Apply(new SectionDelta(0, "zero"));
+        model.Apply(new SectionDelta(1, "one"));
+
+        model.Apply(new SectionWritten(1, "Body", 3));
+        Assert.Equal("zero", model.LiveText[ChatLane.Write]);
+    }
+
+    [Fact]
+    public void Three_interleaved_sections_hand_the_region_to_the_lowest_index_still_streaming()
+    {
+        var model = new TimelineModel();
+        for (var i = 0; i < 3; i++)
+        {
+            model.Apply(new SectionStarted(i, 3, $"S{i}"));
+        }
+
+        model.Apply(new SectionDelta(1, "b"));
+        model.Apply(new SectionDelta(2, "c"));
+        model.Apply(new SectionDelta(0, "a"));
+        Assert.Equal("b", model.LiveText[ChatLane.Write]);
+
+        model.Apply(new SectionWritten(1, "S1", 1));
+        Assert.Equal("a", model.LiveText[ChatLane.Write]);
+
+        model.Apply(new SectionWritten(0, "S0", 0));
+        Assert.Equal("c", model.LiveText[ChatLane.Write]);
+
+        model.Apply(new SectionWritten(2, "S2", 1));
+        Assert.Equal(string.Empty, model.LiveText[ChatLane.Write]);
+    }
+
+    [Fact]
+    public void A_written_section_keeps_its_stream_entry_until_the_saved_reply_arrives()
+    {
+        var model = new TimelineModel();
+        model.Apply(new SectionStarted(0, 1, "Intro"));
+        model.Apply(new SectionDelta(0, "a draft"));
+        model.Apply(new SectionWritten(0, "Intro", 7));
+
+        Assert.False(model.Sections[0].Dropped);
+        Assert.Equal("a draft", model.Sections[0].Text);
+        Assert.Contains(model.Chats[ChatLane.Write].Single().Entries, e => e.Id == "write-0#stream");
+
+        model.Apply(new ChatEntry("write-0#2", ChatLane.Write, "write-0", "Intro", ChatEntryKind.Reply, "the checked text"));
+
+        Assert.DoesNotContain(model.Chats[ChatLane.Write].Single().Entries, e => e.Id == "write-0#stream");
+    }
+
+    [Fact]
+    public void Live_text_is_kept_when_the_saved_copy_of_the_entry_arrives_and_a_saved_only_model_has_none()
+    {
+        var model = new TimelineModel();
+        model.Apply(new ChatEntryLive("plan#1", ChatLane.Plan, "plan", "Planner", ChatEntryKind.Reply, "live words"));
+        model.Apply(new ChatEntry("plan#1", ChatLane.Plan, "plan", "Planner", ChatEntryKind.Reply, "saved; page text not kept"));
+        Assert.Equal("live words", model.LiveText[ChatLane.Plan]);
+
+        var saved = new TimelineModel();
+        saved.Apply(new ChatEntry("plan#1", ChatLane.Plan, "plan", "Planner", ChatEntryKind.Reply, "saved; page text not kept"));
+        Assert.All(saved.LiveText.Values, v => Assert.Equal(string.Empty, v));
+    }
 }

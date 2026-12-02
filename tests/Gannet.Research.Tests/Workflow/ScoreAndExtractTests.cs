@@ -453,6 +453,41 @@ public class ScoreAndExtractTests
     }
 
     [Fact]
+    public async Task An_unrecognised_exception_in_one_worker_cancels_its_siblings_and_starts_no_more()
+    {
+        using var h = new Harness();
+        var release = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var started = 0;
+        var cancelled = 0;
+        var client = new ScriptedChatClient(async (_, _, ct) =>
+        {
+            if (Interlocked.Increment(ref started) == 3)
+            {
+                throw new InvalidOperationException("a bug");
+            }
+
+            try
+            {
+                await release.Task.WaitAsync(ct);
+            }
+            catch (OperationCanceledException)
+            {
+                Interlocked.Increment(ref cancelled);
+                throw;
+            }
+
+            return ScriptedChatClient.Text(Findings("ok"));
+        });
+        var context = SearchSessionTests.Rebuild(h.Context, fast: new ModelHandle("gated", client, new ModelCapabilities(32768, true)), concurrency: 3);
+
+        // The release is never set, so a sibling that is not cancelled would hang: the limit only ends a hung test.
+        await Assert.ThrowsAsync<InvalidOperationException>(() => h.RunStepAsync(new ExtractExecutor(context), WithSnippets(h, context, 5)).WaitAsync(TimeSpan.FromSeconds(30)));
+
+        Assert.Equal(2, Volatile.Read(ref cancelled));
+        Assert.Equal(3, Volatile.Read(ref started));
+    }
+
+    [Fact]
     public async Task An_unrecognised_exception_from_the_model_fails_the_step()
     {
         using var h = new Harness();
@@ -521,6 +556,7 @@ public class ScoreAndExtractTests
     {
         using var h = new Harness();
         var gate = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var reachedTwo = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         var current = 0;
         var peak = 0;
         var total = 0;
@@ -528,12 +564,19 @@ public class ScoreAndExtractTests
         {
             var now = Interlocked.Increment(ref current);
             Interlocked.Increment(ref total);
+
             int seen;
             do
             {
                 seen = Volatile.Read(ref peak);
             }
             while (now > seen && Interlocked.CompareExchange(ref peak, now, seen) != seen);
+
+            // Counted in the peak first, so a test that wakes on this sees it.
+            if (now >= 2)
+            {
+                reachedTwo.TrySetResult();
+            }
 
             try
             {
@@ -548,7 +591,7 @@ public class ScoreAndExtractTests
         var context = SearchSessionTests.Rebuild(h.Context, fast: new ModelHandle("gated", client, new ModelCapabilities(32768, true)), concurrency: 2);
 
         var step = h.RunStepAsync(new ExtractExecutor(context), WithSnippets(h, context, 5));
-        await WaitUntilAsync(() => Volatile.Read(ref peak) >= 2);
+        await reachedTwo.Task;
         for (var i = 0; i < 300; i++)
         {
             await Task.Yield();
@@ -562,15 +605,6 @@ public class ScoreAndExtractTests
         Assert.Equal(2, Volatile.Read(ref peak));
         Assert.Equal(5, Volatile.Read(ref total));
         Assert.Equal(5, state.Findings.Count);
-    }
-
-    private static async Task WaitUntilAsync(Func<bool> condition)
-    {
-        using var limit = new CancellationTokenSource(TimeSpan.FromSeconds(60));
-        while (!condition())
-        {
-            await Task.Delay(1, limit.Token);
-        }
     }
 
     [Fact]

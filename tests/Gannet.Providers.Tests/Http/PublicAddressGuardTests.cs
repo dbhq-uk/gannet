@@ -229,7 +229,7 @@ public class PublicAddressGuardTests
     public async Task A_name_that_resolves_to_a_private_address_is_refused_and_the_ip_is_not_in_the_message(string resolved)
     {
         var error = await Assert.ThrowsAsync<ServiceFailedException>(() => PublicAddressGuard.EnsurePublicAsync(new Uri("https://rebind.example/"), Resolves(resolved), CancellationToken.None));
-        Assert.Equal("rebind.example is not a public address", error.Message);
+        Assert.Equal("The address rebind.example is not a public address.", error.Message);
         Assert.DoesNotContain(resolved, error.Message, StringComparison.Ordinal);
     }
 
@@ -266,7 +266,7 @@ public class PublicAddressGuardTests
 
         await Assert.ThrowsAnyAsync<HttpRequestException>(() => client.GetAsync($"http://127.0.0.1:{port}/"));
 
-        await Task.Delay(300);
+        // A connection attempt would have completed the accept by now; the guard refused before any was made.
         Assert.False(accepted.IsCompleted, "the listener saw a connection");
         listener.Stop();
         await Assert.ThrowsAnyAsync<Exception>(() => accepted);

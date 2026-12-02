@@ -154,6 +154,70 @@ public sealed class RunsApiTests : IDisposable
         Assert.DoesNotContain(ScriptedResearch.PageSentinel, text, StringComparison.Ordinal);
     }
 
+    [Fact]
+    public async Task Starting_a_run_says_where_it_is_in_the_location_header()
+    {
+        var created = await Client(ApiKeyModeTests.DanKey).PostAsJsonAsync("/api/runs", new { question = "How do gannets dive?" });
+
+        Assert.Equal(HttpStatusCode.Created, created.StatusCode);
+        var self = (await JsonAsync(created)).GetProperty("links").GetProperty("self").GetString();
+        Assert.Equal(self, created.Headers.Location!.OriginalString);
+    }
+
+    [Fact]
+    public async Task A_list_of_readers_that_is_too_long_or_repeats_one_is_400()
+    {
+        var client = Client(ApiKeyModeTests.DanKey);
+        var many = await client.PostAsJsonAsync("/api/runs", new { question = "How do gannets dive?", readers = Enumerable.Range(0, 100).Select(i => $"r{i}") });
+        var twice = await client.PostAsJsonAsync("/api/runs", new { question = "How do gannets dive?", readers = new[] { "builtin", "BUILTIN" } });
+
+        Assert.Equal(HttpStatusCode.BadRequest, many.StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, twice.StatusCode);
+        Assert.Empty((await JsonAsync(await client.GetAsync("/api/runs"))).EnumerateArray());
+    }
+
+    [Theory]
+    [InlineData("md", "text/markdown")]
+    [InlineData("html", "text/html")]
+    [InlineData("txt", "text/plain")]
+    public async Task Exports_forbid_content_sniffing_inline_and_as_a_download(string format, string mediaType)
+    {
+        var client = Client(ApiKeyModeTests.DanKey);
+        var id = (await StartAndFinishAsync(client)).GetProperty("id").GetString();
+
+        foreach (var download in new[] { "false", "true" })
+        {
+            var response = await client.GetAsync($"/api/runs/{id}/report?format={format}&download={download}");
+            Assert.Equal(mediaType, response.Content.Headers.ContentType!.MediaType);
+            Assert.Equal("nosniff", Assert.Single(response.Headers.GetValues("X-Content-Type-Options")));
+        }
+    }
+
+    [Fact]
+    public async Task A_client_that_disconnects_mid_stream_ends_the_stream_without_an_error()
+    {
+        using var cts = new CancellationTokenSource();
+        var first = new TaskCompletionSource();
+        var items = ApiEndpoints.Stream(Hang(first, cts.Token), cts.Token);
+        var seen = new List<string?>();
+
+        await foreach (var item in items.WithCancellation(CancellationToken.None))
+        {
+            seen.Add(item.EventType);
+            first.SetResult();
+            cts.Cancel();
+        }
+
+        Assert.Equal(["run-started"], seen);
+    }
+
+    private static async IAsyncEnumerable<Gannet.Core.Events.RunEvent> Hang(TaskCompletionSource first, [System.Runtime.CompilerServices.EnumeratorCancellation] CancellationToken ct)
+    {
+        yield return new Gannet.Core.Events.RunStarted(Gannet.Core.Domain.ResearchMode.Agent, "m", "f", "s", ["builtin"], false);
+        await first.Task;
+        await new TaskCompletionSource().Task.WaitAsync(ct);
+    }
+
     [Theory]
     [InlineData("md", "text/markdown")]
     [InlineData("html", "text/html")]

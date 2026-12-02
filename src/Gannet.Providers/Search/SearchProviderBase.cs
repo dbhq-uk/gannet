@@ -58,6 +58,10 @@ internal abstract class SearchProviderBase(HttpClient http, string name, Service
             ? throw new AuthRequiredException(DisplayName, $"{DisplayName} needs an API key: set Gannet:Search:{Name}:ApiKey.")
             : Options.ApiKey;
 
+    /// <summary>The advice for a 401 or 403, built from what the request carried. A service that takes no key returns null, so the standard text stays.</summary>
+    protected virtual AuthHint? AuthHintFor(HttpRequestMessage request) =>
+        ServiceHttp.HintFor(request, Options, $"Gannet:Search:{Name}:ApiKey", $"Gannet:Search:{Name}:Keyless");
+
     protected static HttpRequestMessage PostJson(string url, object body) =>
         new(HttpMethod.Post, url) { Content = JsonContent.Create(body) };
 
@@ -65,7 +69,7 @@ internal abstract class SearchProviderBase(HttpClient http, string name, Service
     {
         using (request)
         {
-            using var response = await ServiceHttp.SendCheckedAsync(Http, request, DisplayName, IsQuotaResponseAsync, ct);
+            using var response = await ServiceHttp.SendCheckedAsync(Http, request, DisplayName, IsQuotaResponseAsync, ct, AuthHintFor(request));
             InspectResponse(response);
             return await JsonRead.ParseAsync(response, DisplayName, ct, BodyDeadline);
         }

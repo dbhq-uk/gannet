@@ -23,20 +23,19 @@
                     <details>
                         <summary><i class="ti ti-chevron-right" aria-hidden="true"></i>Sources for this paragraph<span class="ct">@block.Notes.Count</span></summary>
                         <div class="nis">
-                            @foreach (var note in block.Notes)
+                            @foreach (var note in block.Notes.Take(NoteFold))
                             {
-                                <div class="ni" data-ref="@note.Reference.Number">
-                                    <span class="h"><a href="#ref-@note.Reference.Number">[@note.Reference.Number] @note.Reference.Title</a></span>
-                                    <span class="u">@RunText.HostPath(note.Reference.Url)</span>
-                                    @if (note.Source?.Score is { } score)
+                                @NoteEntry(note)
+                            }
+                            @if (block.Notes.Count > NoteFold)
+                            {
+                                <details class="more-notes">
+                                    <summary>+@(block.Notes.Count - NoteFold) more</summary>
+                                    @foreach (var note in block.Notes.Skip(NoteFold))
                                     {
-                                        <span class="s"><i class="ti @(score.Level == CredibilityLevel.High ? "ti-shield-check" : score.Level == CredibilityLevel.Medium ? "ti-shield-half" : "ti-shield-off")" aria-hidden="true"></i> @score.Value @RunText.Level(score.Level)</span>
-                                        @if (score.Rules.Count > 0)
-                                        {
-                                            <span class="u">@string.Join(", ", score.Rules)</span>
-                                        }
+                                        @NoteEntry(note)
                                     }
-                                </div>
+                                </details>
                             }
                         </div>
                     </details>
@@ -75,7 +74,7 @@
 
                                 <span class="uu">@reference.Url</span>
                             </td>
-                            <td class="rdr">@(source?.Reader ?? "-")</td>
+                            <td class="rdr">@RunText.ReaderText(source)</td>
                             <td class="sc">@(source?.Score is { } score ? $"{score.Value} {RunText.Level(score.Level)}" : "-")</td>
                         </tr>
                     }
@@ -88,6 +87,22 @@
 </article>
 
 @code {
+    /// <summary>A paragraph that cites more sources than this shows the first ones and folds the rest under "+N more".</summary>
+    internal const int NoteFold = 4;
+
+    /// <summary>One cited source in the gutter: number, a short title (cut by the stylesheet, whole in its accessible name) and the score. The URL and rules are in the References.</summary>
+    private RenderFragment NoteEntry(Note note) => __builder =>
+    {
+        var n = note.Reference.Number;
+        <div class="ni" data-ref="@n">
+            <a class="h" href="#ref-@n" aria-label="Reference @n: @note.Reference.Title"><span class="num">[@n]</span> <span class="tt">@note.Reference.Title</span></a>
+            @if (note.Source?.Score is { } score)
+            {
+                <span class="s"><i class="ti @(score.Level == CredibilityLevel.High ? "ti-shield-check" : score.Level == CredibilityLevel.Medium ? "ti-shield-half" : "ti-shield-off")" aria-hidden="true"></i> @score.Value</span>
+            }
+        </div>
+    };
+
     private sealed record Note(Reference Reference, Source? Source);
 
     private sealed record Block(string Html, IReadOnlyList<Note> Notes);

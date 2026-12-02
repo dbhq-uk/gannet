@@ -99,7 +99,7 @@ else if (run is not null)
                 <span class="coverage">citation coverage <b>@RunText.Percent(run.CitationCoverage ?? 0)</b></span>
                 <span>@run.Usage.Calls model calls, tokens <b>@RunText.Number(run.Usage.InputTokens)</b> in, <b>@RunText.Number(run.Usage.OutputTokens)</b> out</span>
                 <span class="acts">
-                    <span class="copy-state @(copy == CopyState.Failed ? "bad" : null)" role="status">@(copy switch { CopyState.Copied => "Copied", CopyState.Failed => "Copy failed", _ => string.Empty })</span>
+                    <span class="copy-state @(copy == CopyState.Failed ? "bad" : null)" role="status">@if (copy == CopyState.Copied){<i class="ti ti-check" aria-hidden="true"></i>}@(copy switch { CopyState.Copied => "Copied", CopyState.Failed => "Copy failed", _ => string.Empty })</span>
                     <button type="button" class="btn btn-outline copy-md" @onclick="CopyAsync"><i class="ti ti-copy" aria-hidden="true"></i>Copy markdown</button>
                     <a class="btn btn-outline export-md" href="/runs/@run.Id/export?format=md&download=true"><i class="ti ti-download" aria-hidden="true"></i>Markdown</a>
                     <a class="btn btn-outline export-html" href="/runs/@run.Id/export?format=html&download=true"><i class="ti ti-download" aria-hidden="true"></i>HTML</a>

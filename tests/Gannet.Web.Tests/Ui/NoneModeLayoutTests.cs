@@ -10,6 +10,15 @@ public class NoneModeLayoutTests : UiTestContext
         : base(AuthMode.None)
     {
         Auth.SetAuthorized("local");
+        Auth.SetRoles("admin");
+    }
+
+    [Fact]
+    public void The_local_admin_sees_the_check_buttons_on_the_services_page()
+    {
+        var page = Render<Gannet.Web.Components.Pages.Services>();
+
+        Assert.NotEmpty(page.FindAll("button.check"));
     }
 
     [Fact]

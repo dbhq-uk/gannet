@@ -109,6 +109,10 @@ input and output:
 claude mcp add gannet -- dotnet run --project /path/to/gannet/src/Gannet.Cli -- mcp
 ```
 
+Over standard input and output `Gannet:Runs:ResumeOnStart` is off, so a run
+interrupted by the client closing is not resumed. Start it again, or run the
+server.
+
 For a remote instance, with an API key ([sign-in](sign-in.md)):
 
 ```

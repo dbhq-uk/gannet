@@ -34,6 +34,9 @@ public static class ReportExporters
         .DisableHtml()
         .Build();
 
+    /// <summary>Parses with the same pipeline the exports use, so coverage counts the blocks a reader sees.</summary>
+    internal static MarkdownDocument Parse(string markdown) => Markdown.Parse(markdown, Pipeline);
+
     public static IReadOnlyList<IReportExporter> All { get; } = [new MarkdownExporter(), new HtmlExporter(), new TextExporter()];
 
     public static IReportExporter Get(string format) =>
@@ -78,7 +81,13 @@ public static class ReportExporters
                 continue;
             }
 
-            if (link.IsImage)
+            if (link.IsImage && HasLinkAncestor(link))
+            {
+                // A link inside a link is invalid HTML: the image keeps only its alt text.
+                link.IsImage = false;
+                safe = false;
+            }
+            else if (link.IsImage)
             {
                 link.IsImage = false;
                 if (safe && link.FirstChild is null)
@@ -113,6 +122,19 @@ public static class ReportExporters
 
             autolink.ReplaceBy(new LiteralInline(autolink.Url));
         }
+    }
+
+    private static bool HasLinkAncestor(LinkInline link)
+    {
+        for (var parent = link.Parent; parent is not null; parent = parent.Parent)
+        {
+            if (parent is LinkInline)
+            {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     private static bool IsWebUrl(string? url) =>
@@ -179,7 +201,7 @@ public static class ReportExporters
         {
             ListBlock list => List(list),
             Table table => string.Join("\n", table.OfType<TableRow>().Select(Row)),
-            QuoteBlock quote => Prefix(Blocks(quote, tight: false), "> ", "> "),
+            QuoteBlock quote => Prefix(Blocks(quote, tight: false), "> ", "> ", ">"),
             ThematicBreakBlock => "---",
             LeafBlock { Inline: { } inline } => Inlines(inline),
             LeafBlock leaf => leaf.Lines.ToString(),
@@ -203,10 +225,11 @@ public static class ReportExporters
         private static string Row(TableRow row) =>
             string.Join(" | ", row.OfType<TableCell>().Select(cell => Blocks(cell, tight: true).Replace('\n', ' ')));
 
-        private static string Prefix(string text, string first, string rest)
+        /// <summary>Prefixes each line. An empty line after the first gets <paramref name="blank"/> (a quote keeps its marker) or stays empty.</summary>
+        private static string Prefix(string text, string first, string rest, string blank = "")
         {
             var lines = text.Split('\n');
-            return string.Join("\n", lines.Select((line, i) => line.Length == 0 && i > 0 ? line : (i == 0 ? first : rest) + line));
+            return string.Join("\n", lines.Select((line, i) => line.Length == 0 && i > 0 ? blank : (i == 0 ? first : rest) + line));
         }
 
         private static string Inlines(ContainerInline container)
@@ -234,11 +257,13 @@ public static class ReportExporters
             _ => string.Empty,
         };
 
+        private static string WithoutScheme(string url) => url[(url.IndexOf("://", StringComparison.Ordinal) + 3)..];
+
         private static string Link(LinkInline link)
         {
             var label = Inlines(link);
             var url = link.Url;
-            if (url is null || !IsWebUrl(url) || label == url)
+            if (url is null || !IsWebUrl(url) || label == url || label == WithoutScheme(url))
             {
                 return label;
             }

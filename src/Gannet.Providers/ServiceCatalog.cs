@@ -146,7 +146,7 @@ internal sealed class ServiceCatalog : IServiceCatalog
         {
             return new ServiceCheckResult(false, "Timed out.");
         }
-        catch (Exception e) when (e is not (OperationCanceledException or ArgumentException))
+        catch (Exception e) when (e is not (OperationCanceledException or UnknownServiceException))
         {
             // A bug in a provider is a failed check, not a crash. Only the type name is shown: the message can carry server text.
             return new ServiceCheckResult(false, $"The check failed unexpectedly ({e.GetType().Name}).");

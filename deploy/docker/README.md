@@ -40,9 +40,9 @@ One path stays open: Byparr can still call gannet's own port
 try to steer Byparr there. ApiKey sign-in is what stops it: gannet refuses a
 call without a valid key, and Byparr never holds one.
 
-`deploy.sh` waits for every service to report healthy before it switches to the
-new release. If one does not, it starts the previous release again and leaves
-`current` on it.
+`deploy.sh` waits for every service to report healthy before it switches to
+the new release. If one does not, it starts the previous release again and
+leaves `current` on it.
 
 ## What the host needs
 
@@ -67,8 +67,8 @@ to (`~/gannet` unless you choose another):
 
 The data folder, `GANNET_DATA` in `.env`, must be owned by the container's
 user. Set `GANNET_UID` and `GANNET_GID` in `.env` to the folder's owner
-(`id -u`, `id -g`) and no chown is needed. If you leave them blank, the user is
-the image's own, uid 1654:
+(`id -u`, `id -g`) and no chown is needed. If you leave them blank, the user
+is the image's own, uid 1654:
 
 ```bash
 sudo mkdir -p <folder>/data && sudo chown 1654:1654 <folder>/data
@@ -91,9 +91,9 @@ away, and warns that Byparr and SearXNG are then unfiltered.
 After install and after a reboot, check `systemctl --failed` and
 `sudo iptables -S DOCKER-USER`. The unit does not stop Docker if it fails.
 
-If the address in `GANNET_BIND` is a Tailscale address, Docker can start before
-Tailscale after a reboot. gannet then fails to bind and Compose's restart
-policy retries until the address exists.
+If `GANNET_BIND` is a Tailscale address, add `After=tailscaled.service` to
+Docker through a drop-in (`systemctl edit docker.service`), or the bind fails
+after a reboot until Compose's restart policy retries.
 
 Then, from a machine with a clone and SSH access to the host:
 

@@ -25,6 +25,7 @@ internal sealed partial class BuiltinReader : IPageReader
     private readonly Func<string, CancellationToken, Task<IPAddress[]>> resolve;
     private readonly TimeSpan downloadTimeout;
     private readonly HtmlExtractor extractor;
+    private readonly TimeProvider time;
 
     static BuiltinReader() => Encoding.RegisterProvider(CodePagesEncodingProvider.Instance);
 
@@ -43,14 +44,19 @@ internal sealed partial class BuiltinReader : IPageReader
         Func<Uri, string, (string Title, string Markdown)>? parse = null,
         TimeSpan? downloadTimeout = null,
         bool skipPrefilter = false,
-        Func<Uri, AngleSharp.Html.Dom.IHtmlDocument, (bool Readable, string Title, string Content)>? readArticle = null)
+        Func<Uri, AngleSharp.Html.Dom.IHtmlDocument, (bool Readable, string Title, string Content)>? readArticle = null,
+        TimeProvider? time = null)
     {
+        this.time = time ?? TimeProvider.System;
         this.http = http;
         this.allowPrivateAddresses = allowPrivateAddresses;
         this.resolve = resolve;
         this.downloadTimeout = downloadTimeout ?? DefaultDownloadTimeout;
-        extractor = new HtmlExtractor(DisplayName, gate, parseTimeout, skipPrefilter, readArticle, parse);
+        extractor = new HtmlExtractor(DisplayName, gate, parseTimeout, skipPrefilter, readArticle, parse, this.time);
     }
+
+    /// <summary>For tests: the parser this reader uses.</summary>
+    internal HtmlExtractor Extractor => extractor;
 
     public string Name => "builtin";
 
@@ -68,8 +74,8 @@ internal sealed partial class BuiltinReader : IPageReader
             await CheckAddressAsync(current, ct);
 
             // The send and the body read share one deadline, so a server that stalls cannot hold the read for ever. The parse is not under it.
-            using var deadline = CancellationTokenSource.CreateLinkedTokenSource(ct);
-            deadline.CancelAfter(downloadTimeout);
+            using var timer = new CancellationTokenSource(downloadTimeout, time);
+            using var deadline = CancellationTokenSource.CreateLinkedTokenSource(ct, timer.Token);
             try
             {
                 using var request = new HttpRequestMessage(HttpMethod.Get, current);
@@ -108,12 +114,12 @@ internal sealed partial class BuiltinReader : IPageReader
                 }
 
                 var downloaded = await DownloadAsync(response, deadline.Token);
-                deadline.CancelAfter(Timeout.InfiniteTimeSpan);
+                timer.CancelAfter(Timeout.InfiniteTimeSpan);
                 return await FinishAsync(current, downloaded, maxCharacters, ct);
             }
-            catch (OperationCanceledException) when (deadline.IsCancellationRequested && !ct.IsCancellationRequested)
+            catch (OperationCanceledException) when (timer.IsCancellationRequested && !ct.IsCancellationRequested)
             {
-                throw new ServiceFailedException(DisplayName, "the page took too long to download");
+                throw new ServiceFailedException(DisplayName, "The page took too long to download.");
             }
         }
     }

@@ -112,6 +112,38 @@ public class ResearchWorkflowTests
         Assert.IsAssignableFrom<OperationCanceledException>(result.Error);
     }
 
+    [Fact]
+    public async Task Cancelling_the_run_stops_a_blocked_planner_without_output()
+    {
+        using var cts = new CancellationTokenSource();
+        using var h = new Harness(ResearchMode.Fixed, rounds: 0, runCancellation: cts.Token);
+        h.World.PlannerGate = new TaskCompletionSource();
+
+        var running = WorkflowRunner.RunAsync(ResearchWorkflow.Build(h.Context), h.Initial);
+        await h.World.PlannerStarted.Task.WaitAsync(TimeSpan.FromSeconds(60));
+        await cts.CancelAsync();
+        var result = await running.WaitAsync(TimeSpan.FromSeconds(60));
+
+        Assert.Null(result.Output);
+        Assert.IsAssignableFrom<OperationCanceledException>(result.Error);
+        Assert.Empty(result.Events.OfType<PlanReady>());
+    }
+
+    [Fact]
+    public async Task A_run_whose_token_is_already_cancelled_never_calls_the_model()
+    {
+        using var cts = new CancellationTokenSource();
+        await cts.CancelAsync();
+        using var h = new Harness(ResearchMode.Fixed, rounds: 0, runCancellation: cts.Token);
+
+        var result = await WorkflowRunner.RunAsync(ResearchWorkflow.Build(h.Context), h.Initial).WaitAsync(TimeSpan.FromSeconds(60));
+
+        Assert.Null(result.Output);
+        Assert.IsAssignableFrom<OperationCanceledException>(result.Error);
+        Assert.False(h.World.PlannerStarted.Task.IsCompleted);
+        Assert.Empty(h.Model.Calls);
+    }
+
     private static async IAsyncEnumerable<ChatResponseUpdate> Blocked(TaskCompletionSource started, [System.Runtime.CompilerServices.EnumeratorCancellation] CancellationToken ct)
     {
         started.TrySetResult();

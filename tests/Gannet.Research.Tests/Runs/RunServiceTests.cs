@@ -13,6 +13,7 @@ using Gannet.Research.Tests.Workflow;
 using Gannet.TestSupport;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
+using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
 
@@ -27,7 +28,7 @@ public sealed class RunServiceTests : IAsyncDisposable
     private readonly List<RunHost> hosts = [];
     private readonly List<Harness> harnesses = [];
 
-    private (RunService Service, RunHost Host, Harness Harness) Start(int maxConcurrent = 2, int rounds = 0, TaskCompletionSource? extractGate = null, bool agentCapable = false, bool resumeOnStart = true)
+    private (RunService Service, RunHost Host, Harness Harness) Start(int maxConcurrent = 2, int rounds = 0, TaskCompletionSource? extractGate = null, bool agentCapable = false, bool resumeOnStart = true, ILogger<RunService>? log = null)
     {
         var h = new Harness(ResearchMode.Fixed, rounds) { ExtractGate = extractGate };
         harnesses.Add(h);
@@ -40,7 +41,7 @@ public sealed class RunServiceTests : IAsyncDisposable
         var factory = new FakeChatClientFactory(h.Model, agentCapable ? new ModelCapabilities(32768, true) : new ModelCapabilities(8192, false)); // fixed mode unless asked
         var catalog = new FakeServiceCatalog(h.Search, h.Reader);
         var runner = new ResearchRunner(factory, catalog, new CredibilityScorer(CredibilityRules.LoadDefault()), new PromptLibrary(null), blobs, options, TimeProvider.System);
-        var service = new RunService(store, runner, blobs, TimeProvider.System, NullLogger<RunService>.Instance);
+        var service = new RunService(store, runner, blobs, TimeProvider.System, log ?? NullLogger<RunService>.Instance);
         var host = new RunHost(service, store, options, NullLogger<RunHost>.Instance);
         hosts.Add(host);
         return (service, host, h);
@@ -91,26 +92,28 @@ public sealed class RunServiceTests : IAsyncDisposable
         public Task DeleteAsync(string key, CancellationToken ct) => Frozen ? Task.CompletedTask : inner.DeleteAsync(key, ct);
     }
 
+    // Waits on the run's own change signal (the one WaitAsync uses), so there is no polling. The limit is a hang guard only: it never decides a result.
     private static async Task<RunRecord> UntilAsync(RunService service, string id, Func<RunRecord, bool> done)
     {
         using var limit = new CancellationTokenSource(Limit);
-        while (true)
+        var run = await service.GetAsync(id, Caller.Local, CancellationToken.None);
+        while (run is null || !done(run))
         {
-            var run = await service.GetAsync(id, Caller.Local, CancellationToken.None);
-            if (run is not null && done(run))
-            {
-                return run;
-            }
-
             try
             {
-                await Task.Delay(20, limit.Token);
+                var view = await service.WaitAsync(id, Caller.Local, Limit, limit.Token);
+                run = view?.Run ?? run;
+
+                // A run that is not live returns at once; give the other work a turn rather than spin on it.
+                await Task.Yield();
             }
-            catch (OperationCanceledException)
+            catch (OperationCanceledException) when (limit.IsCancellationRequested)
             {
                 throw new TimeoutException($"Run {id} did not reach the expected state (last status {run?.Status}).");
             }
         }
+
+        return run;
     }
 
     /// <summary>
@@ -228,6 +231,90 @@ public sealed class RunServiceTests : IAsyncDisposable
     }
 
     [Fact]
+    public async Task A_storage_fault_on_the_final_save_of_a_completed_run_is_logged_with_the_run_id_and_the_run_ends_failed()
+    {
+        var log = new CapturingLogger();
+        var (service, host, _) = Start(log: log);
+        var thrown = false;
+        blobs.BeforePut = (key, content) =>
+        {
+            if (!thrown && key.EndsWith("/run.json", StringComparison.Ordinal) && Encoding.UTF8.GetString(content.Span).Contains("\"completed\"", StringComparison.Ordinal))
+            {
+                thrown = true;
+                throw new IOException("SECRET-STORE-DETAIL");
+            }
+
+            return Task.CompletedTask;
+        };
+        await host.StartAsync(CancellationToken.None);
+
+        var started = await service.StartAsync(Request(), CancellationToken.None);
+        var done = await UntilAsync(service, started.Id, r => r.Status == RunStatus.Failed);
+
+        Assert.Equal(RunStatus.Failed, done.Status);
+        var line = Assert.Single(log.Lines, l => l.Contains("final save", StringComparison.OrdinalIgnoreCase));
+        Assert.Contains(started.Id, line, StringComparison.Ordinal);
+        Assert.DoesNotContain("SECRET-STORE-DETAIL", line, StringComparison.Ordinal);
+        // The fault is not a research failure, so "Run ... failed" is not logged for it.
+        Assert.DoesNotContain(log.Lines, l => l.Contains($"Run {started.Id} failed", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public async Task A_store_timeout_on_the_final_save_is_logged_as_a_final_save_fault_and_not_as_a_failed_run()
+    {
+        // A store's own HTTP timeout surfaces as TaskCanceledException, an OperationCanceledException, though no caller token was cancelled.
+        var log = new CapturingLogger();
+        var (service, host, _) = Start(log: log);
+        var thrown = false;
+        blobs.BeforePut = (key, content) =>
+        {
+            if (!thrown && key.EndsWith("/run.json", StringComparison.Ordinal) && Encoding.UTF8.GetString(content.Span).Contains("\"completed\"", StringComparison.Ordinal))
+            {
+                thrown = true;
+                throw new TaskCanceledException("SECRET-STORE-TIMEOUT");
+            }
+
+            return Task.CompletedTask;
+        };
+        await host.StartAsync(CancellationToken.None);
+
+        var started = await service.StartAsync(Request(), CancellationToken.None);
+        await UntilAsync(service, started.Id, r => r.Status == RunStatus.Failed);
+
+        var line = Assert.Single(log.Lines, l => l.Contains("final save", StringComparison.OrdinalIgnoreCase));
+        Assert.Contains(started.Id, line, StringComparison.Ordinal);
+        Assert.DoesNotContain(log.Lines, l => l.Contains($"Run {started.Id} failed", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public async Task A_research_failure_logs_run_failed_and_no_final_save_message()
+    {
+        var log = new CapturingLogger();
+        var (service, host, h) = Start(log: log);
+        h.Overrides["planner"] = _ => ScriptedChatClient.Text("""{"topic":"T","objectives":["o"],"queries":[],"outline":["A"]}""");
+        await host.StartAsync(CancellationToken.None);
+
+        var started = await service.StartAsync(Request(), CancellationToken.None);
+        await UntilAsync(service, started.Id, r => r.Status == RunStatus.Failed);
+
+        Assert.Contains(log.Lines, l => l.Contains($"Run {started.Id} failed", StringComparison.Ordinal));
+        Assert.DoesNotContain(log.Lines, l => l.Contains("final save", StringComparison.OrdinalIgnoreCase));
+    }
+
+    private sealed class CapturingLogger : ILogger<RunService>
+    {
+        public System.Collections.Concurrent.ConcurrentQueue<string> Lines { get; } = new();
+
+        public IDisposable? BeginScope<TState>(TState state)
+            where TState : notnull => null;
+
+        public bool IsEnabled(LogLevel logLevel) => true;
+
+        public void Log<TState>(LogLevel logLevel, EventId eventId, TState state, Exception? exception, Func<TState, Exception?, string> formatter) =>
+            Lines.Enqueue(formatter(state, exception));
+    }
+
+    [Fact]
     public async Task A_cancel_of_a_queued_run_whose_save_fails_still_ends_its_watchers()
     {
         var (service, _, _) = Start();   // the host is not started, so the run stays queued
@@ -329,6 +416,7 @@ public sealed class RunServiceTests : IAsyncDisposable
         await host.StartAsync(CancellationToken.None);
         var started = await service.StartAsync(Request(), CancellationToken.None);
         await h.World.ExtractStarted.Task.WaitAsync(Limit);
+        Assert.NotEmpty(await blobs.ListAsync($"checkpoints/{started.Id}/", CancellationToken.None));   // there is something to remove
 
         Assert.True(await service.CancelAsync(started.Id, Caller.Local, CancellationToken.None));
         var done = await UntilAsync(service, started.Id, r => r.Status is RunStatus.Cancelled or RunStatus.Failed or RunStatus.Interrupted);

@@ -18,6 +18,26 @@ public class CredibilityScorerTests
     }
 
     [Fact]
+    public void A_trailing_dot_host_still_matches_its_rule()
+    {
+        Assert.Equal(85, scorer.Score(new Uri("https://bbc.co.uk./news")).Value);
+    }
+
+    [Fact]
+    public void An_idn_host_is_scored_by_its_punycode_form_without_error()
+    {
+        var score = scorer.Score(new Uri("https://xn--bcher-kva.example/page"));
+        Assert.Equal(55, score.Value);
+    }
+
+    [Fact]
+    public void A_rule_matches_on_a_label_boundary_only()
+    {
+        Assert.Contains("Suspicious domain: bit.ly", scorer.Score(new Uri("https://bit.ly/x")).Rules);
+        Assert.DoesNotContain("Suspicious domain: bit.ly", scorer.Score(new Uri("https://bit.ly.example.com/x")).Rules);
+    }
+
+    [Fact]
     public void Lookalike_domain_is_not_trusted()
     {
         // A substring match would score this 85, because "cnn.com" is a substring of "notcnn.com".

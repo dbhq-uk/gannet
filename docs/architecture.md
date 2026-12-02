@@ -68,6 +68,10 @@ queued, running or interrupted is picked up at start
 sources and sections it has finished. Executor IDs and the saved state's
 names are therefore fixed: renaming one breaks every interrupted run.
 
+Page text and snippets live in memory only. After a process restart a source
+that was never read has no snippet, so Extract gives it no findings and says
+so in a note.
+
 ## Four front ends, one service
 
 The web UI, the REST API, the MCP server and the `gannet` command all call

@@ -51,7 +51,12 @@ public sealed class TimelineModel
         public bool Done { get; set; }
         public int Characters { get; set; }
 
+        /// <summary>The writer gave up on this section (it sent "written" with no characters and no saved reply).</summary>
+        public bool Dropped { get; set; }
+
         public void Append(string part) => text.Append(part);
+
+        public void Clear() => text.Clear();
     }
 
     public sealed record EntryView(string Id, ChatEntryKind Kind, string Text, bool Live);
@@ -77,6 +82,21 @@ public sealed class TimelineModel
     public List<CitationRemoved> RemovedCitations { get; } = [];
     public ReportReady? Ready { get; private set; }
     public RunFinished? Finished { get; private set; }
+
+    /// <summary>
+    /// The latest live text of each lane, for the screen reader's live regions. Plan, Search and Read hold the text of the last
+    /// <see cref="ChatEntryLive"/>, which the saved copy of the same entry never replaces; Write holds the section being written.
+    /// </summary>
+    public Dictionary<ChatLane, string> LiveText { get; } = new()
+    {
+        [ChatLane.Plan] = string.Empty,
+        [ChatLane.Search] = string.Empty,
+        [ChatLane.Read] = string.Empty,
+        [ChatLane.Write] = string.Empty,
+    };
+
+    /// <summary>The section whose draft the Write live region holds, while up to three sections stream at once.</summary>
+    private int? writeAnnouncer;
 
     /// <summary>The chats in each column, in the order they started.</summary>
     public Dictionary<ChatLane, List<ChatView>> Chats { get; } = new()
@@ -171,14 +191,43 @@ public sealed class TimelineModel
                 Sections[s.Index] = new SectionView(s.Index, s.Title);
                 SectionTotal = Math.Max(SectionTotal, s.Total);
                 ChatFor(ChatLane.Write, $"write-{s.Index}", s.Title);
+                if (writeAnnouncer == s.Index)
+                {
+                    // A resumed run starts this section again: its old draft is gone.
+                    HandOverWriteAnnouncer();
+                }
+
                 break;
             case SectionDelta d when Sections.TryGetValue(d.Index, out var drafting):
                 drafting.Append(d.Text);
                 Stream(d.Index, drafting);
+                if (writeAnnouncer is null || !Sections.TryGetValue(writeAnnouncer.Value, out var owner) || owner.Done)
+                {
+                    writeAnnouncer = d.Index;
+                }
+
+                if (writeAnnouncer == d.Index)
+                {
+                    LiveText[ChatLane.Write] = drafting.Text;
+                }
+
                 break;
             case SectionWritten w when Sections.TryGetValue(w.Index, out var written):
                 written.Done = true;
                 written.Characters = w.Characters;
+                if (w.Characters == 0)
+                {
+                    // The writer dropped the section and sent no saved reply, so the draft must not stay on screen as if it were finished.
+                    written.Dropped = true;
+                    written.Clear();
+                    Chats[ChatLane.Write].FirstOrDefault(c => c.Chat == $"write-{w.Index}")?.Entries.RemoveAll(x => x.Id == $"write-{w.Index}#stream");
+                }
+
+                if (writeAnnouncer == w.Index)
+                {
+                    HandOverWriteAnnouncer();
+                }
+
                 break;
             case CitationRemoved c:
                 RemovedCitations.Add(c);
@@ -196,6 +245,7 @@ public sealed class TimelineModel
             case ChatEntryLive live:
                 {
                     var view = ChatFor(live.Lane, live.Chat, live.ChatTitle);
+                    LiveText[live.Lane] = live.Text;
                     var at = view.Entries.FindIndex(x => x.Id == live.EntryId);
                     var entry = new EntryView(live.EntryId, live.Kind, live.Text, Live: true);
                     if (at >= 0)
@@ -226,6 +276,17 @@ public sealed class TimelineModel
                     break;
                 }
         }
+    }
+
+    /// <summary>
+    /// The announced section has finished, was dropped or started again. The region moves to the lowest-index section still
+    /// streaming, or empties when none is.
+    /// </summary>
+    private void HandOverWriteAnnouncer()
+    {
+        var next = Sections.Values.FirstOrDefault(x => !x.Done && x.Text.Length > 0 && x.Index != writeAnnouncer);
+        writeAnnouncer = next?.Index;
+        LiveText[ChatLane.Write] = next?.Text ?? string.Empty;
     }
 
     /// <summary>The streaming draft of a section is one live Reply entry in that section's Write chat, until the checked reply replaces it.</summary>

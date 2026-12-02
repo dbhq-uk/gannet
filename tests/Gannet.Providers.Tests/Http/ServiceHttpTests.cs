@@ -22,7 +22,7 @@ public class ServiceHttpTests
         var error = await Assert.ThrowsAsync<ServiceFailedException>(() =>
             ServiceHttp.SendCheckedAsync(http, request, "Tavily", (_, _) => Task.FromResult(false), CancellationToken.None));
 
-        Assert.Equal("Tavily timed out", error.Message);
+        Assert.Equal("Tavily timed out.", error.Message);
         Assert.Equal("Tavily", error.Service);
     }
 
@@ -35,7 +35,7 @@ public class ServiceHttpTests
         var error = await Assert.ThrowsAsync<ServiceFailedException>(() =>
             ServiceHttp.SendAsync(http, request, "Built-in reader", CancellationToken.None));
 
-        Assert.Equal("Built-in reader timed out", error.Message);
+        Assert.Equal("Built-in reader timed out.", error.Message);
     }
 
     [Fact]
@@ -46,7 +46,7 @@ public class ServiceHttpTests
 
         var error = await Assert.ThrowsAsync<ServiceFailedException>(() => ServiceHttp.SendAsync(http, request, "Tavily", CancellationToken.None));
 
-        Assert.Equal("Tavily is failing repeatedly; gannet is pausing calls to it", error.Message);
+        Assert.Equal("Tavily is failing repeatedly, so gannet is pausing calls to it.", error.Message);
     }
 
     [Fact]
@@ -57,7 +57,7 @@ public class ServiceHttpTests
 
         var error = await Assert.ThrowsAsync<ServiceFailedException>(() => ServiceHttp.SendAsync(http, request, "Tavily", CancellationToken.None));
 
-        Assert.Equal("Tavily is being called too fast; gannet is slowing down", error.Message);
+        Assert.Equal("Tavily is being called too fast, so gannet is slowing down.", error.Message);
     }
 
     [Fact]
@@ -90,7 +90,7 @@ public class ServiceHttpTests
 
         var error = await Assert.ThrowsAsync<ServiceFailedException>(() => reader.ReadAsync(new Uri("https://site.example/a"), 500, CancellationToken.None));
 
-        Assert.Equal("Built-in reader timed out", error.Message);
+        Assert.Equal("Built-in reader timed out.", error.Message);
     }
 
     [Fact]
@@ -101,6 +101,6 @@ public class ServiceHttpTests
 
         var error = await Assert.ThrowsAsync<ServiceFailedException>(() => search.SearchAsync("q", 3, CancellationToken.None));
 
-        Assert.Equal("DuckDuckGo (last resort) timed out", error.Message);
+        Assert.Equal("DuckDuckGo (last resort) timed out.", error.Message);
     }
 }

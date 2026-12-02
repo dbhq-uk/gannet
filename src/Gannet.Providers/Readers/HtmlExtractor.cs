@@ -24,6 +24,7 @@ internal sealed class HtmlExtractor
     private readonly string displayName;
     private readonly SemaphoreSlim gate;
     private readonly TimeSpan parseTimeout;
+    private readonly TimeProvider time;
     private readonly bool skipPrefilter;
     private readonly Func<Uri, IHtmlDocument, (bool Readable, string Title, string Content)> readArticle;
     private readonly Func<Uri, string, (string Title, string Markdown)> parse;
@@ -34,8 +35,10 @@ internal sealed class HtmlExtractor
         TimeSpan? parseTimeout = null,
         bool skipPrefilter = false,
         Func<Uri, IHtmlDocument, (bool Readable, string Title, string Content)>? readArticle = null,
-        Func<Uri, string, (string Title, string Markdown)>? parse = null)
+        Func<Uri, string, (string Title, string Markdown)>? parse = null,
+        TimeProvider? time = null)
     {
+        this.time = time ?? TimeProvider.System;
         this.displayName = displayName;
         this.gate = gate ?? SharedGate;
         this.parseTimeout = parseTimeout ?? DefaultParseTimeout;
@@ -43,6 +46,9 @@ internal sealed class HtmlExtractor
         this.readArticle = readArticle ?? ReadArticleWithSmartReader;
         this.parse = parse ?? Extract;
     }
+
+    /// <summary>For tests: the gate that caps parse workers.</summary>
+    internal SemaphoreSlim Gate => gate;
 
     internal static bool LooksLikeChallenge(string body) =>
         body.Contains("<title>Just a moment...</title>", StringComparison.OrdinalIgnoreCase)
@@ -56,15 +62,23 @@ internal sealed class HtmlExtractor
         switch (scan)
         {
             case HtmlScan.TooDeep:
-                throw new ServiceFailedException(displayName, "the page is too deeply nested to read");
+                throw new ServiceFailedException(displayName, "The page is too deeply nested to read.");
             case HtmlScan.TooManyElements:
-                throw new ServiceFailedException(displayName, "the page has too many elements to read");
+                throw new ServiceFailedException(displayName, "The page has too many elements to read.");
         }
 
         // Wait for a slot, for as long as a parse may take. Cancellation here is a cancellation, not a "busy".
-        if (!await gate.WaitAsync(parseTimeout, ct))
+        using (var limit = new CancellationTokenSource(parseTimeout, time))
+        using (var either = CancellationTokenSource.CreateLinkedTokenSource(limit.Token, ct))
         {
-            throw new ServiceFailedException(displayName, "the reader is busy; try the next reader");
+            try
+            {
+                await gate.WaitAsync(either.Token);
+            }
+            catch (OperationCanceledException) when (limit.IsCancellationRequested && !ct.IsCancellationRequested)
+            {
+                throw new ServiceFailedException(displayName, "The reader is busy; try the next reader.");
+            }
         }
 
         // Parsing cannot be cancelled. The slot is released when the worker really ends, not when the caller gives up: on a timeout the worker
@@ -83,11 +97,11 @@ internal sealed class HtmlExtractor
 
         try
         {
-            return await done.Task.WaitAsync(parseTimeout, ct);
+            return await done.Task.WaitAsync(parseTimeout, time, ct);
         }
         catch (TimeoutException)
         {
-            throw new ServiceFailedException(displayName, "the page took too long to parse");
+            throw new ServiceFailedException(displayName, "The page took too long to parse.");
         }
     }
 
@@ -107,7 +121,7 @@ internal sealed class HtmlExtractor
         catch (Exception)
         {
             // A parser can throw on a hostile page. Its message can quote page text, so it is never passed on.
-            failure = new ServiceFailedException(displayName, "the page could not be parsed");
+            failure = new ServiceFailedException(displayName, "The page could not be parsed.");
         }
         finally
         {
@@ -138,7 +152,7 @@ internal sealed class HtmlExtractor
         // is not run on it.
         if (content.Length > (2L * html.Length) + 100_000)
         {
-            throw new ServiceFailedException(displayName, "the page could not be parsed");
+            throw new ServiceFailedException(displayName, "The page could not be parsed.");
         }
 
         if (readable && !string.IsNullOrWhiteSpace(content))

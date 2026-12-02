@@ -1,11 +1,14 @@
-# gannet with its own Byparr build and SearXNG, on one machine you reach over a private network such as
-# Tailscale. This is how the maintainer's copy runs. Setup and the reasons: README.md beside this file.
+# gannet with its own Byparr build and SearXNG, on one machine you reach over
+# a private network such as Tailscale. This is how the maintainer's copy runs.
+# Setup and the reasons: README.md beside this file.
 #
-# Byparr and SearXNG fetch pages and search results, so a planted page can try to steer them. They sit on
-# the "egress" network, whose traffic to private, tailnet, link-local and host addresses is refused by
-# egress-firewall.sh. Only gannet can call them, each over its own internal network. Byparr and SearXNG
-# share "egress", so two things stop Byparr calling SearXNG: the firewall refuses the egress subnet, and
-# the network turns off container-to-container traffic (enable_icc false).
+# Byparr and SearXNG fetch pages and search results, so a planted page can try
+# to steer them. They sit on the "egress" network, whose traffic to private,
+# tailnet, link-local and host addresses is refused by egress-firewall.sh.
+# Only gannet can call them, each over its own internal network. Byparr and
+# SearXNG share "egress", so two things stop Byparr calling SearXNG: the
+# firewall refuses the egress subnet, and the network turns off
+# container-to-container traffic (enable_icc false).
 name: gannet
 
 services:
@@ -31,7 +34,8 @@ services:
       - ${GANNET_DATA:?Set GANNET_DATA in .env to an absolute folder for runs and checkpoints}:/data
     networks: [default, back-byparr, back-searxng]
     healthcheck:
-      # The runtime image has no curl or wget, so this is bash's own TCP socket.
+      # The runtime image has no curl or wget, so this is bash's own TCP
+      # socket.
       test: ["CMD", "bash", "-c", "exec 3<>/dev/tcp/127.0.0.1/8080 && printf 'GET /healthz HTTP/1.0\\r\\n\\r\\n' >&3 && grep -q '200 OK' <&3"]
       interval: 10s
       timeout: 5s

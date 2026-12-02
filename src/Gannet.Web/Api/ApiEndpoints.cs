@@ -2,6 +2,7 @@ using System.Net.ServerSentEvents;
 using System.Runtime.CompilerServices;
 using System.Security.Claims;
 using System.Text.Json;
+using System.Text.Json.Serialization;
 using Gannet.Core.Configuration;
 using Gannet.Core.Domain;
 using Gannet.Core.Events;
@@ -60,6 +61,11 @@ public static class ApiEndpoints
             var previous = await runs.FindPreviousAsync(caller, request.Question, ct);
             var record = await runs.StartAsync(request, ct);
             var dto = RunDtos.From(record, null, BaseUrl(http, options), endpoints.Ui, previous);
+            if (dto.Links is { } links)
+            {
+                http.Response.Headers.Location = links.Self;
+            }
+
             return Results.Json(dto, GannetJson.Options, statusCode: StatusCodes.Status201Created);
         }).Accepts<StartRunBody>("application/json");
 
@@ -83,7 +89,7 @@ public static class ApiEndpoints
                 : TypedResults.ServerSentEvents(Stream(runs.WatchAsync(id, caller, ct)));
         });
 
-        api.MapGet("/runs/{id}/report", async (string id, string? format, bool? download, ClaimsPrincipal user, IRunService runs, CancellationToken ct) =>
+        api.MapGet("/runs/{id}/report", async (string id, string? format, bool? download, ClaimsPrincipal user, IRunService runs, HttpContext http, CancellationToken ct) =>
         {
             var run = await runs.GetAsync(id, CallerFactory.From(user), ct);
             if (run?.ReportMarkdown is null)
@@ -101,6 +107,7 @@ public static class ApiEndpoints
                 return Problem(ArgumentMessages.Of(e));
             }
 
+            http.Response.Headers.XContentTypeOptions = "nosniff";
             var content = exporter.Export(run.ReportMarkdown, run.Question);
             return download == true
                 ? Results.File(System.Text.Encoding.UTF8.GetBytes(content), exporter.ContentType, $"gannet-{run.Id}{exporter.FileExtension}")
@@ -181,13 +188,32 @@ public static class ApiEndpoints
     private static string BaseUrl(HttpContext http, IOptions<GannetOptions> options) =>
         options.Value.PublicUrl ?? $"{http.Request.Scheme}://{http.Request.Host}";
 
-    private static async IAsyncEnumerable<SseItem<string>> Stream(IAsyncEnumerable<RunEvent> events, [EnumeratorCancellation] CancellationToken ct = default)
+    /// <summary>The discriminator of each event type, read once from the <see cref="JsonDerivedTypeAttribute"/> list on <see cref="RunEvent"/>.</summary>
+    private static readonly Dictionary<Type, string> EventTypeNames = typeof(RunEvent)
+        .GetCustomAttributes(typeof(JsonDerivedTypeAttribute), inherit: false)
+        .Cast<JsonDerivedTypeAttribute>()
+        .ToDictionary(a => a.DerivedType, a => (string)a.TypeDiscriminator!);
+
+    /// <summary>Each event is serialised once. A client that disconnects ends the stream quietly.</summary>
+    internal static async IAsyncEnumerable<SseItem<string>> Stream(IAsyncEnumerable<RunEvent> events, [EnumeratorCancellation] CancellationToken ct = default)
     {
-        await foreach (var e in events.WithCancellation(ct))
+        await using var enumerator = events.GetAsyncEnumerator(ct);
+        while (true)
         {
-            var json = JsonSerializer.Serialize(e, GannetJson.Options);
-            using var document = JsonDocument.Parse(json);
-            yield return new SseItem<string>(json, document.RootElement.GetProperty("type").GetString());
+            try
+            {
+                if (!await enumerator.MoveNextAsync())
+                {
+                    yield break;
+                }
+            }
+            catch (OperationCanceledException) when (ct.IsCancellationRequested)
+            {
+                yield break;
+            }
+
+            var e = enumerator.Current;
+            yield return new SseItem<string>(JsonSerializer.Serialize(e, GannetJson.Options), EventTypeNames[e.GetType()]);
         }
     }
 }

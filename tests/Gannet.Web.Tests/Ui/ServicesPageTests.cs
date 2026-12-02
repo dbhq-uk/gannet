@@ -8,6 +8,46 @@ namespace Gannet.Web.Tests.Ui;
 
 public class ServicesPageTests : UiTestContext
 {
+    public ServicesPageTests() => Auth.SetRoles("admin");
+
+    [Fact]
+    public void A_signed_in_user_who_is_not_an_admin_sees_the_listing_but_no_check_buttons()
+    {
+        Auth.SetRoles();
+        var page = Render<Services>();
+
+        Assert.Empty(page.FindAll("button.check"));
+        Assert.Empty(page.FindAll("th:contains('Check')"));
+        Assert.Contains("Checks are for admins", page.Markup, StringComparison.Ordinal);
+        Assert.Contains("scripted", page.Find("table.models").TextContent, StringComparison.Ordinal);
+        Assert.Contains("builtin", page.Find("table.readers").TextContent, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void An_admin_sees_a_check_button_on_every_row_and_no_admins_only_line()
+    {
+        var page = Render<Services>();
+
+        Assert.Equal(3, page.FindAll("button.check").Count);
+        Assert.DoesNotContain("Checks are for admins", page.Markup, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void A_check_is_not_run_for_a_user_who_is_not_an_admin()
+    {
+        Auth.SetRoles();
+        var calls = 0;
+        Services.AddSingleton<IServiceCatalog>(new ScriptedCheckCatalog(Catalog, _ =>
+        {
+            calls++;
+            return Task.FromResult(new ServiceCheckResult(true, "ok"));
+        }));
+        var page = Render<Services>();
+
+        Assert.Empty(page.FindAll("button.check"));
+        Assert.Equal(0, calls);
+    }
+
     [Fact]
     public void Shows_models_search_services_and_readers_with_terms()
     {

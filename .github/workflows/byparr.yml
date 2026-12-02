@@ -19,6 +19,14 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
 
-      # A Byparr release that moved the patch's anchors fails here.
-      - name: Build
-        run: docker build deploy/docker/byparr
+      # A Byparr release that moved the patch's anchors fails the build. A build that works but reports the wrong
+      # status fails the check: it runs the image against a local fixture (a 200 route and a 404 route) on a
+      # private Docker network, never a public site, and removes its containers and network on exit.
+      - name: Build and check
+        run: deploy/docker/byparr/test/check.sh ci
+
+      - name: Clean up
+        if: always()
+        run: |
+          docker rm -f gannet-byparr-check-ci gannet-byparr-fixture-ci || true
+          docker network rm gannet-byparr-net-ci || true

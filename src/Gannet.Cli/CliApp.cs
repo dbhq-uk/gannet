@@ -23,7 +23,11 @@ public sealed class CliApp(TextWriter stdout, TextWriter stderr, Func<IHost> bui
         root.Subcommands.Add(ServicesCommand.Create(this));
         root.Subcommands.Add(KeysCommand.Create(this));
         root.Subcommands.Add(McpCommand.Create());
-        return await root.Parse(args).InvokeAsync(new InvocationConfiguration { Output = Out, Error = Err }, ct);
+        var parsed = root.Parse(args);
+
+        // On a parse error the usage text is part of the complaint, so it goes to standard error with the message. Standard output stays
+        // for the command's result, and a script piping it never reads usage text as if it were one. The exit code is System.CommandLine's 1.
+        return await parsed.InvokeAsync(new InvocationConfiguration { Output = parsed.Errors.Count > 0 ? Err : Out, Error = Err }, ct);
     }
 
     /// <summary>Starts the in-process host, runs the work, and turns bad input into exit code 2 with the reason.</summary>

@@ -14,6 +14,9 @@ public static class RunText
         return url.IsAbsoluteUri ? url.Host + url.AbsolutePath.TrimEnd('/') : url.ToString();
     }
 
+    /// <summary>The Reader column for a cited source: the reader that fetched its page, or "search result only" when only its search result was ever seen. "-" when the run has no such source.</summary>
+    public static string ReaderText(Source? source) => source is null ? "-" : source.Reader ?? "search result only";
+
     /// <summary>Only http and https addresses become links. A model or a search result could name anything else.</summary>
     public static bool IsWeb(Uri url) => url.IsAbsoluteUri && url.Scheme is "http" or "https";
 

@@ -107,7 +107,7 @@ internal static class PublicAddressGuard
         }
         catch (SocketException)
         {
-            throw new ServiceFailedException(service, $"{host} could not be found.");
+            throw new ServiceFailedException(service, $"The address {host} could not be found.");
         }
 
         if (addresses.Length == 0 || !addresses.All(IsPublic))
@@ -153,10 +153,10 @@ internal static class PublicAddressGuard
 
     /// <summary>Never carries an IP address: for an IP-literal host the message does not name it.</summary>
     public static ServiceFailedException Unreachable(string host) =>
-        new(DefaultService, IPAddress.TryParse(host, out _) ? "The page address could not be reached." : $"{host.TrimEnd('.')} could not be reached.");
+        new(DefaultService, IPAddress.TryParse(host, out _) ? "The page address could not be reached." : $"The address {host.TrimEnd('.')} could not be reached.");
 
     private static ServiceFailedException NotPublic(string host, string service = DefaultService) =>
-        new(service, IPAddress.TryParse(host, out _) ? "The page address is not a public address." : $"{host.TrimEnd('.')} is not a public address");
+        new(service, IPAddress.TryParse(host, out _) ? "The page address is not a public address." : $"The address {host.TrimEnd('.')} is not a public address.");
 
     private static bool IsLocalName(string host) =>
         host.Equals("localhost", StringComparison.OrdinalIgnoreCase)

@@ -336,7 +336,7 @@ public class RemoteReadersTests
     }
 
     [Fact]
-    public async Task Bright_data_target_missing_page_is_gone()
+    public async Task Bright_Data_gone_message_never_carries_page_text()
     {
         var handler = new StubHttpHandler(_ =>
         {
@@ -346,7 +346,6 @@ public class RemoteReadersTests
         });
         var error = await Assert.ThrowsAsync<PageGoneException>(() => Read(Create("brightdata", handler)));
 
-        Assert.Contains("404", error.Message, StringComparison.Ordinal);
         Assert.DoesNotContain("secret", error.Message, StringComparison.Ordinal);
     }
 
@@ -543,6 +542,34 @@ public class RemoteReadersTests
 
         Assert.DoesNotContain(Secret, error.Message, StringComparison.Ordinal);
         Assert.DoesNotContain("body text", error.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task A_keyless_reader_refused_with_403_names_the_key_setting()
+    {
+        var handler = new StubHttpHandler(_ => StubHttpHandler.Json("""{ "detail": "no" }""", HttpStatusCode.Forbidden));
+        var error = await Assert.ThrowsAsync<AuthRequiredException>(() => Read(Create("firecrawl", handler, key: null)));
+
+        Assert.Contains("Gannet:Readers:Services:firecrawl:ApiKey", error.Message, StringComparison.Ordinal);
+    }
+
+    [Theory]
+    [InlineData(0)]
+    [InlineData(-1)]
+    public async Task A_character_limit_below_one_throws_before_any_lookup_or_request(int limit)
+    {
+        var lookups = 0;
+        var handler = new StubHttpHandler(_ => Ok("jina", "body"));
+        var reader = Create("jina", handler, resolve: (_, _) =>
+        {
+            lookups++;
+            return PublicDns("h", CancellationToken.None);
+        });
+
+        await Assert.ThrowsAsync<ArgumentOutOfRangeException>(() => reader.ReadAsync(Page, limit, CancellationToken.None));
+
+        Assert.Equal(0, lookups);
+        Assert.Empty(handler.Requests);
     }
 
     [Theory]

@@ -23,6 +23,9 @@ internal sealed class SearxngSearch : SearchProviderBase
 
     public override ServiceTerms Terms => new(true, "Self-hosted. The terms of the engines it queries still apply.");
 
+    // SearXNG takes no key, so a refusal gets no key advice.
+    protected override AuthHint? AuthHintFor(HttpRequestMessage request) => new(AuthState.NoCredentials, string.Empty, null);
+
     public override async Task<IReadOnlyList<SearchHit>> SearchAsync(string query, int maxResults, CancellationToken ct)
     {
         if (maxResults <= 0)

@@ -75,15 +75,23 @@ public class OllamaModelInfoTests
             OllamaModelInfo.ReadAsync(new HttpClient(hang), new Uri("http://localhost:11434"), "m", CancellationToken.None, TimeSpan.FromMilliseconds(50)));
         Assert.Contains("timed out", error.Message, StringComparison.Ordinal);
 
-        using var cancelled = new CancellationTokenSource(TimeSpan.FromMilliseconds(50));
-        await Assert.ThrowsAnyAsync<OperationCanceledException>(() =>
-            OllamaModelInfo.ReadAsync(new HttpClient(hang), new Uri("http://localhost:11434"), "m", cancelled.Token, TimeSpan.FromSeconds(30)));
+        // Cancel by hand once the handler has been entered, so the request really is hanging.
+        using var cancelled = new CancellationTokenSource();
+        var read = OllamaModelInfo.ReadAsync(new HttpClient(hang), new Uri("http://localhost:11434"), "m", cancelled.Token, TimeSpan.FromSeconds(30));
+        await hang.Entered;
+        await cancelled.CancelAsync();
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => read);
     }
 
     private sealed class HangingHandler : HttpMessageHandler
     {
+        private readonly TaskCompletionSource entered = new(TaskCreationOptions.RunContinuationsAsynchronously);
+
+        public Task Entered => entered.Task;
+
         protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
         {
+            entered.TrySetResult();
             await Task.Delay(Timeout.InfiniteTimeSpan, cancellationToken);
             return new HttpResponseMessage();
         }

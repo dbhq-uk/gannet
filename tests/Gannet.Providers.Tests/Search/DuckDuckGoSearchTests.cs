@@ -192,10 +192,13 @@ public class DuckDuckGoSearchTests
         Assert.Equal(2, (await Create(handler).SearchAsync("q", 5, CancellationToken.None)).Count);
     }
 
+    // A fixed start for the fake clocks: nothing here reads the real time.
+    private static readonly DateTimeOffset Epoch = new(2026, 12, 1, 12, 0, 0, TimeSpan.Zero);
+
     [Fact]
     public async Task Requests_are_at_least_the_minimum_gap_apart()
     {
-        var clock = new FakeTimeProvider(DateTimeOffset.UtcNow.AddHours(1));
+        var clock = new FakeTimeProvider(Epoch.AddHours(1));
         var handler = new StubHttpHandler(_ => StubHttpHandler.Text(Page));
         var search = new DuckDuckGoSearch(handler.Client(), "duckduckgo", new ServiceOptions(), clock, TimeSpan.FromSeconds(1));
 
@@ -216,17 +219,17 @@ public class DuckDuckGoSearchTests
     public async Task A_new_instance_is_not_held_back_by_another_instance()
     {
         var handler = new StubHttpHandler(_ => StubHttpHandler.Text(Page));
-        var ahead = new FakeTimeProvider(DateTimeOffset.UtcNow.AddHours(2));
+        var ahead = new FakeTimeProvider(Epoch.AddHours(2));
         await new DuckDuckGoSearch(handler.Client(), "duckduckgo", new ServiceOptions(), ahead, TimeSpan.FromSeconds(1)).SearchAsync("one", 5, CancellationToken.None).WaitAsync(TimeSpan.FromMinutes(2));
 
-        var behind = new FakeTimeProvider(DateTimeOffset.UtcNow.AddHours(-2));
+        var behind = new FakeTimeProvider(Epoch.AddHours(-2));
         await new DuckDuckGoSearch(handler.Client(), "duckduckgo", new ServiceOptions(), behind, TimeSpan.FromSeconds(1)).SearchAsync("two", 5, CancellationToken.None).WaitAsync(TimeSpan.FromMinutes(2));
     }
 
     [Fact]
     public async Task A_clock_that_goes_backwards_never_waits_longer_than_the_gap()
     {
-        var inner = new FakeTimeProvider(DateTimeOffset.UtcNow.AddHours(1));
+        var inner = new FakeTimeProvider(Epoch.AddHours(1));
         var clock = new ShiftedClock(inner);
         var handler = new StubHttpHandler(_ => StubHttpHandler.Text(Page));
         var search = new DuckDuckGoSearch(handler.Client(), "duckduckgo", new ServiceOptions(), clock, TimeSpan.FromSeconds(1));

@@ -155,6 +155,44 @@ public sealed class CliTests : IDisposable
         Assert.Contains("\"Sha256\": \"" + sha + "\"", lines[4], StringComparison.Ordinal);
     }
 
+    [Theory]
+    [InlineData("")]
+    [InlineData("   ")]
+    [InlineData("local")]
+    [InlineData("LOCAL")]
+    [InlineData(" local ")]
+    public async Task Keys_new_refuses_an_empty_or_reserved_name_with_exit_2_and_nothing_on_stdout(string name)
+    {
+        var code = await App().RunAsync(["keys", "new", name]);
+
+        Assert.Equal(ExitCodes.BadInput, code);
+        Assert.Equal(2, code);
+        Assert.Equal(string.Empty, stdout.ToString());
+        Assert.StartsWith("gannet: ", stderr.ToString(), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task Keys_new_trims_the_name_it_prints()
+    {
+        Assert.Equal(ExitCodes.Ok, await App().RunAsync(["keys", "new", "  laptop  "]));
+
+        using var json = JsonDocument.Parse(stdout.ToString().Split('\n')[4]);
+        Assert.Equal("laptop", json.RootElement.GetProperty("Name").GetString());
+    }
+
+    [Theory]
+    [InlineData("research")]
+    [InlineData("research|q|--no-such-option")]
+    public async Task A_parse_error_is_exit_1_with_a_message_on_stderr_and_nothing_on_stdout(string line)
+    {
+        var code = await App().RunAsync(line.Split('|'));
+
+        Assert.Equal(1, code); // System.CommandLine's exit code for a parse error; 2 is gannet's own bad input
+        Assert.NotEqual(ExitCodes.BadInput, code);
+        Assert.NotEqual(string.Empty, stderr.ToString());
+        Assert.Equal(string.Empty, stdout.ToString());
+    }
+
     [Fact]
     public async Task Cancelling_the_token_stops_the_run_and_exits_stopped()
     {

@@ -1,0 +1,1048 @@
+[
+  {
+    "package": "AngleSharp",
+    "version": "1.8.5",
+    "licence": "MIT",
+    "source": "https://github.com/AngleSharp/AngleSharp",
+    "relationship": "direct",
+    "licenceFiles": [
+      "licences/MIT.txt",
+      "licences/packages/upstream-AngleSharp-AngleSharp-4994f0a06ba7.txt"
+    ]
+  },
+  {
+    "package": "Anthropic",
+    "version": "12.60.0",
+    "licence": "MIT",
+    "source": "https://www.github.com/anthropics/anthropic-sdk-csharp",
+    "relationship": "direct",
+    "licenceFiles": [
+      "licences/MIT.txt",
+      "licences/packages/Anthropic-license.txt"
+    ]
+  },
+  {
+    "package": "AWSSDK.Core",
+    "version": "4.0.102.12",
+    "licence": "Apache-2.0",
+    "source": "https://github.com/aws/aws-sdk-net/",
+    "relationship": "transitive",
+    "licenceFiles": [
+      "licences/Apache-2.0.txt"
+    ]
+  },
+  {
+    "package": "AWSSDK.S3",
+    "version": "4.0.104.5",
+    "licence": "Apache-2.0",
+    "source": "https://github.com/aws/aws-sdk-net/",
+    "relationship": "direct",
+    "licenceFiles": [
+      "licences/Apache-2.0.txt"
+    ]
+  },
+  {
+    "package": "Google.Apis.Auth",
+    "version": "1.69.0",
+    "licence": "Apache-2.0",
+    "source": "https://github.com/googleapis/google-api-dotnet-client",
+    "relationship": "transitive",
+    "licenceFiles": [
+      "licences/Apache-2.0.txt",
+      "licences/packages/Google.Apis.Auth-license.txt"
+    ]
+  },
+  {
+    "package": "Google.Apis.Core",
+    "version": "1.69.0",
+    "licence": "Apache-2.0",
+    "source": "https://github.com/googleapis/google-api-dotnet-client",
+    "relationship": "transitive",
+    "licenceFiles": [
+      "licences/Apache-2.0.txt",
+      "licences/packages/Google.Apis.Auth-license.txt"
+    ]
+  },
+  {
+    "package": "Google.Apis",
+    "version": "1.69.0",
+    "licence": "Apache-2.0",
+    "source": "https://github.com/googleapis/google-api-dotnet-client",
+    "relationship": "transitive",
+    "licenceFiles": [
+      "licences/Apache-2.0.txt",
+      "licences/packages/Google.Apis.Auth-license.txt"
+    ]
+  },
+  {
+    "package": "Google.GenAI",
+    "version": "1.26.1",
+    "licence": "Apache-2.0",
+    "source": "https://github.com/googleapis/dotnet-genai",
+    "relationship": "direct",
+    "licenceFiles": [
+      "licences/Apache-2.0.txt"
+    ]
+  },
+  {
+    "package": "Google.Protobuf",
+    "version": "3.30.2",
+    "licence": "BSD-3-Clause",
+    "source": "https://github.com/protocolbuffers/protobuf",
+    "relationship": "transitive",
+    "licenceFiles": [
+      "licences/BSD-3-Clause.txt",
+      "licences/packages/upstream-protocolbuffers-protobuf-43e1626812c1.txt"
+    ]
+  },
+  {
+    "package": "Markdig",
+    "version": "1.4.2",
+    "licence": "BSD-2-Clause",
+    "source": "https://github.com/xoofx/markdig",
+    "relationship": "direct",
+    "licenceFiles": [
+      "licences/BSD-2-Clause.txt",
+      "licences/packages/upstream-xoofx-markdig-6a410393ba74.txt"
+    ]
+  },
+  {
+    "package": "Microsoft.Agents.AI.Abstractions",
+    "version": "1.25.0",
+    "licence": "MIT",
+    "source": "https://github.com/microsoft/agent-framework",
+    "relationship": "transitive",
+    "licenceFiles": [
+      "licences/MIT.txt",
+      "licences/packages/upstream-microsoft-agent-framework-95511ff025d8.txt"
+    ]
+  },
+  {
+    "package": "Microsoft.Agents.AI.Workflows",
+    "version": "1.25.0",
+    "licence": "MIT",
+    "source": "https://github.com/microsoft/agent-framework",
+    "relationship": "direct",
+    "licenceFiles": [
+      "licences/MIT.txt",
+      "licences/packages/upstream-microsoft-agent-framework-95511ff025d8.txt"
+    ]
+  },
+  {
+    "package": "Microsoft.Agents.AI",
+    "version": "1.25.0",
+    "licence": "MIT",
+    "source": "https://github.com/microsoft/agent-framework",
+    "relationship": "direct",
+    "licenceFiles": [
+      "licences/MIT.txt",
+      "licences/packages/upstream-microsoft-agent-framework-95511ff025d8.txt"
+    ]
+  },
+  {
+    "package": "Microsoft.AspNetCore.Authentication.OpenIdConnect",
+    "version": "10.0.13",
+    "licence": "MIT",
+    "source": "https://github.com/dotnet/dotnet",
+    "relationship": "direct",
+    "licenceFiles": [
+      "licences/MIT.txt",
+      "licences/packages/Microsoft.AspNetCore.Authentication.OpenIdConnect-third-party-notices.txt",
+      "licences/packages/upstream-dotnet-dotnet-4099f83977f4.txt"
+    ]
+  },
+  {
+    "package": "Microsoft.AspNetCore.OpenApi",
+    "version": "10.0.13",
+    "licence": "MIT",
+    "source": "https://github.com/dotnet/dotnet",
+    "relationship": "direct",
+    "licenceFiles": [
+      "licences/MIT.txt",
+      "licences/packages/Microsoft.AspNetCore.Authentication.OpenIdConnect-third-party-notices.txt",
+      "licences/packages/upstream-dotnet-dotnet-4099f83977f4.txt"
+    ]
+  },
+  {
+    "package": "Microsoft.Bcl.Cryptography",
+    "version": "10.0.2",
+    "licence": "MIT",
+    "source": "https://github.com/dotnet/dotnet",
+    "relationship": "transitive",
+    "licenceFiles": [
+      "licences/MIT.txt",
+      "licences/packages/Microsoft.Bcl.Cryptography-third-party-notices.txt",
+      "licences/packages/upstream-dotnet-dotnet-445250245957.txt"
+    ]
+  },
+  {
+    "package": "Microsoft.Extensions.AI.Abstractions",
+    "version": "10.11.0",
+    "licence": "MIT",
+    "source": "https://github.com/dotnet/extensions",
+    "relationship": "direct",
+    "licenceFiles": [
+      "licences/MIT.txt",
+      "licences/packages/upstream-dotnet-extensions-25f07afa5103.txt"
+    ]
+  },
+  {
+    "package": "Microsoft.Extensions.AI.Evaluation",
+    "version": "10.10.0",
+    "licence": "MIT",
+    "source": "https://github.com/dotnet/extensions",
+    "relationship": "transitive",
+    "licenceFiles": [
+      "licences/MIT.txt",
+      "licences/packages/upstream-dotnet-extensions-02107c65bab3.txt"
+    ]
+  },
+  {
+    "package": "Microsoft.Extensions.AI.OpenAI",
+    "version": "10.11.0",
+    "licence": "MIT",
+    "source": "https://github.com/dotnet/extensions",
+    "relationship": "direct",
+    "licenceFiles": [
+      "licences/MIT.txt",
+      "licences/packages/upstream-dotnet-extensions-25f07afa5103.txt"
+    ]
+  },
+  {
+    "package": "Microsoft.Extensions.AI",
+    "version": "10.11.0",
+    "licence": "MIT",
+    "source": "https://github.com/dotnet/extensions",
+    "relationship": "direct",
+    "licenceFiles": [
+      "licences/MIT.txt",
+      "licences/packages/upstream-dotnet-extensions-25f07afa5103.txt"
+    ]
+  },
+  {
+    "package": "Microsoft.Extensions.AmbientMetadata.Application",
+    "version": "10.11.0",
+    "licence": "MIT",
+    "source": "https://github.com/dotnet/extensions",
+    "relationship": "transitive",
+    "licenceFiles": [
+      "licences/MIT.txt",
+      "licences/packages/upstream-dotnet-extensions-25f07afa5103.txt"
+    ]
+  },
+  {
+    "package": "Microsoft.Extensions.Caching.Abstractions",
+    "version": "10.0.13",
+    "licence": "MIT",
+    "source": "https://github.com/dotnet/dotnet",
+    "relationship": "transitive",
+    "licenceFiles": [
+      "licences/MIT.txt",
+      "licences/packages/Microsoft.Bcl.Cryptography-third-party-notices.txt",
+      "licences/packages/upstream-dotnet-dotnet-4099f83977f4.txt"
+    ]
+  },
+  {
+    "package": "Microsoft.Extensions.Compliance.Abstractions",
+    "version": "10.10.0",
+    "licence": "MIT",
+    "source": "https://github.com/dotnet/extensions",
+    "relationship": "transitive",
+    "licenceFiles": [
+      "licences/MIT.txt",
+      "licences/packages/upstream-dotnet-extensions-02107c65bab3.txt"
+    ]
+  },
+  {
+    "package": "Microsoft.Extensions.Compliance.Abstractions",
+    "version": "10.11.0",
+    "licence": "MIT",
+    "source": "https://github.com/dotnet/extensions",
+    "relationship": "transitive",
+    "licenceFiles": [
+      "licences/MIT.txt",
+      "licences/packages/upstream-dotnet-extensions-25f07afa5103.txt"
+    ]
+  },
+  {
+    "package": "Microsoft.Extensions.Configuration.Abstractions",
+    "version": "10.0.13",
+    "licence": "MIT",
+    "source": "https://github.com/dotnet/dotnet",
+    "relationship": "transitive",
+    "licenceFiles": [
+      "licences/MIT.txt",
+      "licences/packages/Microsoft.Bcl.Cryptography-third-party-notices.txt",
+      "licences/packages/upstream-dotnet-dotnet-4099f83977f4.txt"
+    ]
+  },
+  {
+    "package": "Microsoft.Extensions.Configuration.Binder",
+    "version": "10.0.13",
+    "licence": "MIT",
+    "source": "https://github.com/dotnet/dotnet",
+    "relationship": "transitive",
+    "licenceFiles": [
+      "licences/MIT.txt",
+      "licences/packages/Microsoft.Bcl.Cryptography-third-party-notices.txt",
+      "licences/packages/upstream-dotnet-dotnet-4099f83977f4.txt"
+    ]
+  },
+  {
+    "package": "Microsoft.Extensions.Configuration.CommandLine",
+    "version": "10.0.13",
+    "licence": "MIT",
+    "source": "https://github.com/dotnet/dotnet",
+    "relationship": "transitive",
+    "licenceFiles": [
+      "licences/MIT.txt",
+      "licences/packages/Microsoft.Bcl.Cryptography-third-party-notices.txt",
+      "licences/packages/upstream-dotnet-dotnet-4099f83977f4.txt"
+    ]
+  },
+  {
+    "package": "Microsoft.Extensions.Configuration.EnvironmentVariables",
+    "version": "10.0.13",
+    "licence": "MIT",
+    "source": "https://github.com/dotnet/dotnet",
+    "relationship": "transitive",
+    "licenceFiles": [
+      "licences/MIT.txt",
+      "licences/packages/Microsoft.Bcl.Cryptography-third-party-notices.txt",
+      "licences/packages/upstream-dotnet-dotnet-4099f83977f4.txt"
+    ]
+  },
+  {
+    "package": "Microsoft.Extensions.Configuration.FileExtensions",
+    "version": "10.0.13",
+    "licence": "MIT",
+    "source": "https://github.com/dotnet/dotnet",
+    "relationship": "transitive",
+    "licenceFiles": [
+      "licences/MIT.txt",
+      "licences/packages/Microsoft.Bcl.Cryptography-third-party-notices.txt",
+      "licences/packages/upstream-dotnet-dotnet-4099f83977f4.txt"
+    ]
+  },
+  {
+    "package": "Microsoft.Extensions.Configuration.Json",
+    "version": "10.0.13",
+    "licence": "MIT",
+    "source": "https://github.com/dotnet/dotnet",
+    "relationship": "transitive",
+    "licenceFiles": [
+      "licences/MIT.txt",
+      "licences/packages/Microsoft.Bcl.Cryptography-third-party-notices.txt",
+      "licences/packages/upstream-dotnet-dotnet-4099f83977f4.txt"
+    ]
+  },
+  {
+    "package": "Microsoft.Extensions.Configuration.UserSecrets",
+    "version": "10.0.13",
+    "licence": "MIT",
+    "source": "https://github.com/dotnet/dotnet",
+    "relationship": "transitive",
+    "licenceFiles": [
+      "licences/MIT.txt",
+      "licences/packages/Microsoft.Bcl.Cryptography-third-party-notices.txt",
+      "licences/packages/upstream-dotnet-dotnet-4099f83977f4.txt"
+    ]
+  },
+  {
+    "package": "Microsoft.Extensions.Configuration",
+    "version": "10.0.13",
+    "licence": "MIT",
+    "source": "https://github.com/dotnet/dotnet",
+    "relationship": "transitive",
+    "licenceFiles": [
+      "licences/MIT.txt",
+      "licences/packages/Microsoft.Bcl.Cryptography-third-party-notices.txt",
+      "licences/packages/upstream-dotnet-dotnet-4099f83977f4.txt"
+    ]
+  },
+  {
+    "package": "Microsoft.Extensions.DependencyInjection.Abstractions",
+    "version": "10.0.13",
+    "licence": "MIT",
+    "source": "https://github.com/dotnet/dotnet",
+    "relationship": "transitive",
+    "licenceFiles": [
+      "licences/MIT.txt",
+      "licences/packages/Microsoft.Bcl.Cryptography-third-party-notices.txt",
+      "licences/packages/upstream-dotnet-dotnet-4099f83977f4.txt"
+    ]
+  },
+  {
+    "package": "Microsoft.Extensions.DependencyInjection.AutoActivation",
+    "version": "10.11.0",
+    "licence": "MIT",
+    "source": "https://github.com/dotnet/extensions",
+    "relationship": "transitive",
+    "licenceFiles": [
+      "licences/MIT.txt",
+      "licences/packages/upstream-dotnet-extensions-25f07afa5103.txt"
+    ]
+  },
+  {
+    "package": "Microsoft.Extensions.DependencyInjection",
+    "version": "10.0.13",
+    "licence": "MIT",
+    "source": "https://github.com/dotnet/dotnet",
+    "relationship": "transitive",
+    "licenceFiles": [
+      "licences/MIT.txt",
+      "licences/packages/Microsoft.Bcl.Cryptography-third-party-notices.txt",
+      "licences/packages/upstream-dotnet-dotnet-4099f83977f4.txt"
+    ]
+  },
+  {
+    "package": "Microsoft.Extensions.Diagnostics.Abstractions",
+    "version": "10.0.13",
+    "licence": "MIT",
+    "source": "https://github.com/dotnet/dotnet",
+    "relationship": "transitive",
+    "licenceFiles": [
+      "licences/MIT.txt",
+      "licences/packages/Microsoft.Bcl.Cryptography-third-party-notices.txt",
+      "licences/packages/upstream-dotnet-dotnet-4099f83977f4.txt"
+    ]
+  },
+  {
+    "package": "Microsoft.Extensions.Diagnostics.ExceptionSummarization",
+    "version": "10.11.0",
+    "licence": "MIT",
+    "source": "https://github.com/dotnet/extensions",
+    "relationship": "transitive",
+    "licenceFiles": [
+      "licences/MIT.txt",
+      "licences/packages/upstream-dotnet-extensions-25f07afa5103.txt"
+    ]
+  },
+  {
+    "package": "Microsoft.Extensions.Diagnostics",
+    "version": "10.0.13",
+    "licence": "MIT",
+    "source": "https://github.com/dotnet/dotnet",
+    "relationship": "transitive",
+    "licenceFiles": [
+      "licences/MIT.txt",
+      "licences/packages/Microsoft.Bcl.Cryptography-third-party-notices.txt",
+      "licences/packages/upstream-dotnet-dotnet-4099f83977f4.txt"
+    ]
+  },
+  {
+    "package": "Microsoft.Extensions.FileProviders.Abstractions",
+    "version": "10.0.13",
+    "licence": "MIT",
+    "source": "https://github.com/dotnet/dotnet",
+    "relationship": "transitive",
+    "licenceFiles": [
+      "licences/MIT.txt",
+      "licences/packages/Microsoft.Bcl.Cryptography-third-party-notices.txt",
+      "licences/packages/upstream-dotnet-dotnet-4099f83977f4.txt"
+    ]
+  },
+  {
+    "package": "Microsoft.Extensions.FileProviders.Physical",
+    "version": "10.0.13",
+    "licence": "MIT",
+    "source": "https://github.com/dotnet/dotnet",
+    "relationship": "transitive",
+    "licenceFiles": [
+      "licences/MIT.txt",
+      "licences/packages/Microsoft.Bcl.Cryptography-third-party-notices.txt",
+      "licences/packages/upstream-dotnet-dotnet-4099f83977f4.txt"
+    ]
+  },
+  {
+    "package": "Microsoft.Extensions.FileSystemGlobbing",
+    "version": "10.0.13",
+    "licence": "MIT",
+    "source": "https://github.com/dotnet/dotnet",
+    "relationship": "transitive",
+    "licenceFiles": [
+      "licences/MIT.txt",
+      "licences/packages/Microsoft.Bcl.Cryptography-third-party-notices.txt",
+      "licences/packages/upstream-dotnet-dotnet-4099f83977f4.txt"
+    ]
+  },
+  {
+    "package": "Microsoft.Extensions.Hosting.Abstractions",
+    "version": "10.0.13",
+    "licence": "MIT",
+    "source": "https://github.com/dotnet/dotnet",
+    "relationship": "transitive",
+    "licenceFiles": [
+      "licences/MIT.txt",
+      "licences/packages/Microsoft.Bcl.Cryptography-third-party-notices.txt",
+      "licences/packages/upstream-dotnet-dotnet-4099f83977f4.txt"
+    ]
+  },
+  {
+    "package": "Microsoft.Extensions.Hosting",
+    "version": "10.0.13",
+    "licence": "MIT",
+    "source": "https://github.com/dotnet/dotnet",
+    "relationship": "direct",
+    "licenceFiles": [
+      "licences/MIT.txt",
+      "licences/packages/Microsoft.Bcl.Cryptography-third-party-notices.txt",
+      "licences/packages/upstream-dotnet-dotnet-4099f83977f4.txt"
+    ]
+  },
+  {
+    "package": "Microsoft.Extensions.Http.Diagnostics",
+    "version": "10.11.0",
+    "licence": "MIT",
+    "source": "https://github.com/dotnet/extensions",
+    "relationship": "transitive",
+    "licenceFiles": [
+      "licences/MIT.txt",
+      "licences/packages/upstream-dotnet-extensions-25f07afa5103.txt"
+    ]
+  },
+  {
+    "package": "Microsoft.Extensions.Http.Resilience",
+    "version": "10.11.0",
+    "licence": "MIT",
+    "source": "https://github.com/dotnet/extensions",
+    "relationship": "direct",
+    "licenceFiles": [
+      "licences/MIT.txt",
+      "licences/packages/upstream-dotnet-extensions-25f07afa5103.txt"
+    ]
+  },
+  {
+    "package": "Microsoft.Extensions.Http",
+    "version": "10.0.13",
+    "licence": "MIT",
+    "source": "https://github.com/dotnet/dotnet",
+    "relationship": "transitive",
+    "licenceFiles": [
+      "licences/MIT.txt",
+      "licences/packages/Microsoft.Bcl.Cryptography-third-party-notices.txt",
+      "licences/packages/upstream-dotnet-dotnet-4099f83977f4.txt"
+    ]
+  },
+  {
+    "package": "Microsoft.Extensions.Logging.Abstractions",
+    "version": "10.0.13",
+    "licence": "MIT",
+    "source": "https://github.com/dotnet/dotnet",
+    "relationship": "direct",
+    "licenceFiles": [
+      "licences/MIT.txt",
+      "licences/packages/Microsoft.Bcl.Cryptography-third-party-notices.txt",
+      "licences/packages/upstream-dotnet-dotnet-4099f83977f4.txt"
+    ]
+  },
+  {
+    "package": "Microsoft.Extensions.Logging.Configuration",
+    "version": "10.0.13",
+    "licence": "MIT",
+    "source": "https://github.com/dotnet/dotnet",
+    "relationship": "transitive",
+    "licenceFiles": [
+      "licences/MIT.txt",
+      "licences/packages/Microsoft.Bcl.Cryptography-third-party-notices.txt",
+      "licences/packages/upstream-dotnet-dotnet-4099f83977f4.txt"
+    ]
+  },
+  {
+    "package": "Microsoft.Extensions.Logging.Console",
+    "version": "10.0.13",
+    "licence": "MIT",
+    "source": "https://github.com/dotnet/dotnet",
+    "relationship": "transitive",
+    "licenceFiles": [
+      "licences/MIT.txt",
+      "licences/packages/Microsoft.Bcl.Cryptography-third-party-notices.txt",
+      "licences/packages/upstream-dotnet-dotnet-4099f83977f4.txt"
+    ]
+  },
+  {
+    "package": "Microsoft.Extensions.Logging.Debug",
+    "version": "10.0.13",
+    "licence": "MIT",
+    "source": "https://github.com/dotnet/dotnet",
+    "relationship": "transitive",
+    "licenceFiles": [
+      "licences/MIT.txt",
+      "licences/packages/Microsoft.Bcl.Cryptography-third-party-notices.txt",
+      "licences/packages/upstream-dotnet-dotnet-4099f83977f4.txt"
+    ]
+  },
+  {
+    "package": "Microsoft.Extensions.Logging.EventLog",
+    "version": "10.0.13",
+    "licence": "MIT",
+    "source": "https://github.com/dotnet/dotnet",
+    "relationship": "transitive",
+    "licenceFiles": [
+      "licences/MIT.txt",
+      "licences/packages/Microsoft.Bcl.Cryptography-third-party-notices.txt",
+      "licences/packages/upstream-dotnet-dotnet-4099f83977f4.txt"
+    ]
+  },
+  {
+    "package": "Microsoft.Extensions.Logging.EventSource",
+    "version": "10.0.13",
+    "licence": "MIT",
+    "source": "https://github.com/dotnet/dotnet",
+    "relationship": "transitive",
+    "licenceFiles": [
+      "licences/MIT.txt",
+      "licences/packages/Microsoft.Bcl.Cryptography-third-party-notices.txt",
+      "licences/packages/upstream-dotnet-dotnet-4099f83977f4.txt"
+    ]
+  },
+  {
+    "package": "Microsoft.Extensions.Logging",
+    "version": "10.0.13",
+    "licence": "MIT",
+    "source": "https://github.com/dotnet/dotnet",
+    "relationship": "transitive",
+    "licenceFiles": [
+      "licences/MIT.txt",
+      "licences/packages/Microsoft.Bcl.Cryptography-third-party-notices.txt",
+      "licences/packages/upstream-dotnet-dotnet-4099f83977f4.txt"
+    ]
+  },
+  {
+    "package": "Microsoft.Extensions.ObjectPool",
+    "version": "10.0.12",
+    "licence": "MIT",
+    "source": "https://github.com/dotnet/dotnet",
+    "relationship": "transitive",
+    "licenceFiles": [
+      "licences/MIT.txt",
+      "licences/packages/Microsoft.AspNetCore.Authentication.OpenIdConnect-third-party-notices.txt",
+      "licences/packages/upstream-dotnet-dotnet-95017c711e6a.txt"
+    ]
+  },
+  {
+    "package": "Microsoft.Extensions.ObjectPool",
+    "version": "10.0.13",
+    "licence": "MIT",
+    "source": "https://github.com/dotnet/dotnet",
+    "relationship": "transitive",
+    "licenceFiles": [
+      "licences/MIT.txt",
+      "licences/packages/Microsoft.AspNetCore.Authentication.OpenIdConnect-third-party-notices.txt",
+      "licences/packages/upstream-dotnet-dotnet-4099f83977f4.txt"
+    ]
+  },
+  {
+    "package": "Microsoft.Extensions.Options.ConfigurationExtensions",
+    "version": "10.0.13",
+    "licence": "MIT",
+    "source": "https://github.com/dotnet/dotnet",
+    "relationship": "direct",
+    "licenceFiles": [
+      "licences/MIT.txt",
+      "licences/packages/Microsoft.Bcl.Cryptography-third-party-notices.txt",
+      "licences/packages/upstream-dotnet-dotnet-4099f83977f4.txt"
+    ]
+  },
+  {
+    "package": "Microsoft.Extensions.Options",
+    "version": "10.0.13",
+    "licence": "MIT",
+    "source": "https://github.com/dotnet/dotnet",
+    "relationship": "transitive",
+    "licenceFiles": [
+      "licences/MIT.txt",
+      "licences/packages/Microsoft.Bcl.Cryptography-third-party-notices.txt",
+      "licences/packages/upstream-dotnet-dotnet-4099f83977f4.txt"
+    ]
+  },
+  {
+    "package": "Microsoft.Extensions.Primitives",
+    "version": "10.0.13",
+    "licence": "MIT",
+    "source": "https://github.com/dotnet/dotnet",
+    "relationship": "transitive",
+    "licenceFiles": [
+      "licences/MIT.txt",
+      "licences/packages/Microsoft.Bcl.Cryptography-third-party-notices.txt",
+      "licences/packages/upstream-dotnet-dotnet-4099f83977f4.txt"
+    ]
+  },
+  {
+    "package": "Microsoft.Extensions.Resilience",
+    "version": "10.11.0",
+    "licence": "MIT",
+    "source": "https://github.com/dotnet/extensions",
+    "relationship": "transitive",
+    "licenceFiles": [
+      "licences/MIT.txt",
+      "licences/packages/upstream-dotnet-extensions-25f07afa5103.txt"
+    ]
+  },
+  {
+    "package": "Microsoft.Extensions.Telemetry.Abstractions",
+    "version": "10.11.0",
+    "licence": "MIT",
+    "source": "https://github.com/dotnet/extensions",
+    "relationship": "transitive",
+    "licenceFiles": [
+      "licences/MIT.txt",
+      "licences/packages/upstream-dotnet-extensions-25f07afa5103.txt"
+    ]
+  },
+  {
+    "package": "Microsoft.Extensions.Telemetry",
+    "version": "10.11.0",
+    "licence": "MIT",
+    "source": "https://github.com/dotnet/extensions",
+    "relationship": "transitive",
+    "licenceFiles": [
+      "licences/MIT.txt",
+      "licences/packages/upstream-dotnet-extensions-25f07afa5103.txt"
+    ]
+  },
+  {
+    "package": "Microsoft.Extensions.VectorData.Abstractions",
+    "version": "10.10.0",
+    "licence": "MIT",
+    "source": "https://github.com/dotnet/extensions",
+    "relationship": "transitive",
+    "licenceFiles": [
+      "licences/MIT.txt",
+      "licences/packages/upstream-dotnet-extensions-02107c65bab3.txt"
+    ]
+  },
+  {
+    "package": "Microsoft.IdentityModel.Abstractions",
+    "version": "8.23.0",
+    "licence": "MIT",
+    "source": "https://github.com/AzureAD/azure-activedirectory-identitymodel-extensions-for-dotnet",
+    "relationship": "transitive",
+    "licenceFiles": [
+      "licences/MIT.txt",
+      "licences/packages/upstream-AzureAD-azure-activedirectory-identitymodel-extensions-for-dotnet-8b16f418b3d5.txt"
+    ]
+  },
+  {
+    "package": "Microsoft.IdentityModel.JsonWebTokens",
+    "version": "8.23.0",
+    "licence": "MIT",
+    "source": "https://github.com/AzureAD/azure-activedirectory-identitymodel-extensions-for-dotnet",
+    "relationship": "direct",
+    "licenceFiles": [
+      "licences/MIT.txt",
+      "licences/packages/upstream-AzureAD-azure-activedirectory-identitymodel-extensions-for-dotnet-8b16f418b3d5.txt"
+    ]
+  },
+  {
+    "package": "Microsoft.IdentityModel.Logging",
+    "version": "8.23.0",
+    "licence": "MIT",
+    "source": "https://github.com/AzureAD/azure-activedirectory-identitymodel-extensions-for-dotnet",
+    "relationship": "transitive",
+    "licenceFiles": [
+      "licences/MIT.txt",
+      "licences/packages/upstream-AzureAD-azure-activedirectory-identitymodel-extensions-for-dotnet-8b16f418b3d5.txt"
+    ]
+  },
+  {
+    "package": "Microsoft.IdentityModel.Protocols.OpenIdConnect",
+    "version": "8.19.2",
+    "licence": "MIT",
+    "source": "https://github.com/AzureAD/azure-activedirectory-identitymodel-extensions-for-dotnet",
+    "relationship": "transitive",
+    "licenceFiles": [
+      "licences/MIT.txt",
+      "licences/packages/upstream-AzureAD-azure-activedirectory-identitymodel-extensions-for-dotnet-ee19952f21d5.txt"
+    ]
+  },
+  {
+    "package": "Microsoft.IdentityModel.Protocols",
+    "version": "8.19.2",
+    "licence": "MIT",
+    "source": "https://github.com/AzureAD/azure-activedirectory-identitymodel-extensions-for-dotnet",
+    "relationship": "transitive",
+    "licenceFiles": [
+      "licences/MIT.txt",
+      "licences/packages/upstream-AzureAD-azure-activedirectory-identitymodel-extensions-for-dotnet-ee19952f21d5.txt"
+    ]
+  },
+  {
+    "package": "Microsoft.IdentityModel.Tokens",
+    "version": "8.23.0",
+    "licence": "MIT",
+    "source": "https://github.com/AzureAD/azure-activedirectory-identitymodel-extensions-for-dotnet",
+    "relationship": "transitive",
+    "licenceFiles": [
+      "licences/MIT.txt",
+      "licences/packages/upstream-AzureAD-azure-activedirectory-identitymodel-extensions-for-dotnet-8b16f418b3d5.txt"
+    ]
+  },
+  {
+    "package": "Microsoft.ML.Tokenizers",
+    "version": "2.0.0",
+    "licence": "MIT",
+    "source": "https://github.com/dotnet/machinelearning",
+    "relationship": "transitive",
+    "licenceFiles": [
+      "licences/MIT.txt",
+      "licences/packages/Microsoft.ML.Tokenizers-license.txt",
+      "licences/packages/Microsoft.ML.Tokenizers-third-party-notices.txt"
+    ]
+  },
+  {
+    "package": "Microsoft.OpenApi",
+    "version": "2.12.2",
+    "licence": "MIT",
+    "source": "https://github.com/Microsoft/OpenAPI.NET",
+    "relationship": "transitive",
+    "licenceFiles": [
+      "licences/MIT.txt",
+      "licences/packages/upstream-Microsoft-OpenAPI.NET-a24aac560adb.txt"
+    ]
+  },
+  {
+    "package": "MimeTypes",
+    "version": "2.5.2",
+    "licence": "Apache-2.0",
+    "source": "https://github.com/khellang/MimeTypes",
+    "relationship": "transitive",
+    "licenceFiles": [
+      "licences/Apache-2.0.txt"
+    ]
+  },
+  {
+    "package": "ModelContextProtocol.AspNetCore",
+    "version": "2.3.0",
+    "licence": "Apache-2.0",
+    "source": "https://github.com/modelcontextprotocol/csharp-sdk",
+    "relationship": "direct",
+    "licenceFiles": [
+      "licences/Apache-2.0.txt"
+    ]
+  },
+  {
+    "package": "ModelContextProtocol.Core",
+    "version": "2.3.0",
+    "licence": "Apache-2.0",
+    "source": "https://github.com/modelcontextprotocol/csharp-sdk",
+    "relationship": "transitive",
+    "licenceFiles": [
+      "licences/Apache-2.0.txt"
+    ]
+  },
+  {
+    "package": "ModelContextProtocol",
+    "version": "2.3.0",
+    "licence": "Apache-2.0",
+    "source": "https://github.com/modelcontextprotocol/csharp-sdk",
+    "relationship": "direct",
+    "licenceFiles": [
+      "licences/Apache-2.0.txt"
+    ]
+  },
+  {
+    "package": "Newtonsoft.Json",
+    "version": "13.0.3",
+    "licence": "MIT",
+    "source": "https://github.com/JamesNK/Newtonsoft.Json",
+    "relationship": "transitive",
+    "licenceFiles": [
+      "licences/MIT.txt",
+      "licences/packages/Newtonsoft.Json-license.txt"
+    ]
+  },
+  {
+    "package": "OllamaSharp",
+    "version": "5.5.0",
+    "licence": "MIT",
+    "source": "https://github.com/awaescher/OllamaSharp",
+    "relationship": "direct",
+    "licenceFiles": [
+      "licences/MIT.txt",
+      "licences/packages/OllamaSharp-license.txt"
+    ]
+  },
+  {
+    "package": "OpenAI",
+    "version": "2.14.0",
+    "licence": "MIT",
+    "source": "https://github.com/openai/openai-dotnet",
+    "relationship": "direct",
+    "licenceFiles": [
+      "licences/MIT.txt",
+      "licences/packages/upstream-openai-openai-dotnet-2e77b0882814.txt"
+    ]
+  },
+  {
+    "package": "OpenTelemetry.Api",
+    "version": "1.18.0",
+    "licence": "Apache-2.0",
+    "source": "https://github.com/open-telemetry/opentelemetry-dotnet",
+    "relationship": "transitive",
+    "licenceFiles": [
+      "licences/Apache-2.0.txt",
+      "licences/packages/OpenTelemetry.Api-license.txt",
+      "licences/packages/OpenTelemetry.Api-third-party-notices.txt"
+    ]
+  },
+  {
+    "package": "Polly.Core",
+    "version": "8.4.2",
+    "licence": "BSD-3-Clause",
+    "source": "https://github.com/App-vNext/Polly",
+    "relationship": "transitive",
+    "licenceFiles": [
+      "licences/BSD-3-Clause.txt",
+      "licences/packages/upstream-App-vNext-Polly-077cf388fc5a.txt"
+    ]
+  },
+  {
+    "package": "Polly.Extensions",
+    "version": "8.4.2",
+    "licence": "BSD-3-Clause",
+    "source": "https://github.com/App-vNext/Polly",
+    "relationship": "transitive",
+    "licenceFiles": [
+      "licences/BSD-3-Clause.txt",
+      "licences/packages/upstream-App-vNext-Polly-077cf388fc5a.txt"
+    ]
+  },
+  {
+    "package": "Polly.RateLimiting",
+    "version": "8.4.2",
+    "licence": "BSD-3-Clause",
+    "source": "https://github.com/App-vNext/Polly",
+    "relationship": "transitive",
+    "licenceFiles": [
+      "licences/BSD-3-Clause.txt",
+      "licences/packages/upstream-App-vNext-Polly-077cf388fc5a.txt"
+    ]
+  },
+  {
+    "package": "ReverseMarkdown",
+    "version": "6.2.1",
+    "licence": "MIT",
+    "source": "https://github.com/mysticmind/reversemarkdown-net",
+    "relationship": "direct",
+    "licenceFiles": [
+      "licences/MIT.txt",
+      "licences/packages/upstream-mysticmind-reversemarkdown-net-fa0484a6c66a.txt"
+    ]
+  },
+  {
+    "package": "SmartReader",
+    "version": "0.11.1",
+    "licence": "Apache-2.0",
+    "source": "https://github.com/strumenta/SmartReader",
+    "relationship": "direct",
+    "licenceFiles": [
+      "licences/Apache-2.0.txt"
+    ]
+  },
+  {
+    "package": "System.ClientModel",
+    "version": "1.15.0",
+    "licence": "MIT",
+    "source": "https://github.com/Azure/azure-sdk-for-net",
+    "relationship": "transitive",
+    "licenceFiles": [
+      "licences/MIT.txt",
+      "licences/packages/upstream-Azure-azure-sdk-for-net-6366473d5584.txt"
+    ]
+  },
+  {
+    "package": "System.CodeDom",
+    "version": "7.0.0",
+    "licence": "MIT",
+    "source": "https://github.com/dotnet/runtime",
+    "relationship": "transitive",
+    "licenceFiles": [
+      "licences/MIT.txt",
+      "licences/packages/Microsoft.ML.Tokenizers-license.txt",
+      "licences/packages/System.CodeDom-third-party-notices.txt"
+    ]
+  },
+  {
+    "package": "System.CommandLine",
+    "version": "2.0.13",
+    "licence": "MIT",
+    "source": "https://github.com/dotnet/dotnet",
+    "relationship": "direct",
+    "licenceFiles": [
+      "licences/MIT.txt",
+      "licences/packages/upstream-dotnet-dotnet-4099f83977f4.txt"
+    ]
+  },
+  {
+    "package": "System.Diagnostics.EventLog",
+    "version": "10.0.13",
+    "licence": "MIT",
+    "source": "https://github.com/dotnet/dotnet",
+    "relationship": "transitive",
+    "licenceFiles": [
+      "licences/MIT.txt",
+      "licences/packages/Microsoft.Bcl.Cryptography-third-party-notices.txt",
+      "licences/packages/upstream-dotnet-dotnet-4099f83977f4.txt"
+    ]
+  },
+  {
+    "package": "System.IdentityModel.Tokens.Jwt",
+    "version": "8.19.2",
+    "licence": "MIT",
+    "source": "https://github.com/AzureAD/azure-activedirectory-identitymodel-extensions-for-dotnet",
+    "relationship": "transitive",
+    "licenceFiles": [
+      "licences/MIT.txt",
+      "licences/packages/upstream-AzureAD-azure-activedirectory-identitymodel-extensions-for-dotnet-ee19952f21d5.txt"
+    ]
+  },
+  {
+    "package": "System.Management",
+    "version": "7.0.2",
+    "licence": "MIT",
+    "source": "https://github.com/dotnet/runtime",
+    "relationship": "transitive",
+    "licenceFiles": [
+      "licences/MIT.txt",
+      "licences/packages/Microsoft.ML.Tokenizers-license.txt",
+      "licences/packages/System.CodeDom-third-party-notices.txt"
+    ]
+  },
+  {
+    "package": "System.Memory.Data",
+    "version": "10.0.9",
+    "licence": "MIT",
+    "source": "https://github.com/dotnet/dotnet",
+    "relationship": "transitive",
+    "licenceFiles": [
+      "licences/MIT.txt",
+      "licences/packages/Microsoft.Bcl.Cryptography-third-party-notices.txt",
+      "licences/packages/upstream-dotnet-dotnet-901ca9412484.txt"
+    ]
+  },
+  {
+    "package": "System.Numerics.Tensors",
+    "version": "10.0.13",
+    "licence": "MIT",
+    "source": "https://github.com/dotnet/dotnet",
+    "relationship": "transitive",
+    "licenceFiles": [
+      "licences/MIT.txt",
+      "licences/packages/Microsoft.Bcl.Cryptography-third-party-notices.txt",
+      "licences/packages/upstream-dotnet-dotnet-4099f83977f4.txt"
+    ]
+  },
+  {
+    "package": "System.Threading.RateLimiting",
+    "version": "8.0.0",
+    "licence": "MIT",
+    "source": "https://github.com/dotnet/runtime",
+    "relationship": "transitive",
+    "licenceFiles": [
+      "licences/MIT.txt",
+      "licences/packages/Microsoft.ML.Tokenizers-license.txt",
+      "licences/packages/System.Threading.RateLimiting-third-party-notices.txt"
+    ]
+  }
+]

@@ -270,7 +270,10 @@ public class SearchAgentExecutorTests
         await tools.SearchAsync("gannet colonies", "r", CancellationToken.None);
 
         var reads = new[] { "S1", "S2", "S3" }.Select(id => tools.ReadPageAsync(id, CancellationToken.None)).ToArray();
-        await WaitUntilAsync(() => reader.Peak == 2 && tools.Queued == 1);
+        await reader.WaitForPeakAsync(2);
+
+        // Both slots are held. The third read has counted itself as queued or is about to, with nothing to signal it, so hand the scheduler turns until it has.
+        await Waiting.YieldUntilAsync(() => tools.Queued == 1);
 
         Assert.Equal(2, reader.Peak);
         Assert.Equal(1, tools.Queued);
@@ -279,15 +282,6 @@ public class SearchAgentExecutorTests
         Assert.Equal(2, reader.Peak);
         Assert.Equal(0, tools.Queued);
         Assert.Equal(3, reader.Reads);
-    }
-
-    private static async Task WaitUntilAsync(Func<bool> condition)
-    {
-        using var limit = new CancellationTokenSource(TimeSpan.FromSeconds(60));
-        while (!condition())
-        {
-            await Task.Delay(1, limit.Token);
-        }
     }
 
     [Fact]
@@ -685,6 +679,7 @@ public class SearchAgentExecutorTests
         private readonly TaskCompletionSource release = new(TaskCreationOptions.RunContinuationsAsynchronously);
         private int current;
         private int peak;
+        private readonly List<(int Count, TaskCompletionSource Signal)> peakWaiters = [];
         private int reads;
 
         public int Peak => Volatile.Read(ref peak);
@@ -701,12 +696,31 @@ public class SearchAgentExecutorTests
 
         public void Release() => release.TrySetResult();
 
-        public async Task WaitForPeakAsync(int count)
+        /// <summary>Completes once at least <paramref name="count"/> reads have been in flight at the same time.</summary>
+        public Task WaitForPeakAsync(int count)
         {
-            using var limit = new CancellationTokenSource(TimeSpan.FromSeconds(60));
-            while (Peak < count)
+            lock (peakWaiters)
             {
-                await Task.Delay(1, limit.Token);
+                if (Peak >= count)
+                {
+                    return Task.CompletedTask;
+                }
+
+                var signal = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+                peakWaiters.Add((count, signal));
+                return signal.Task;
+            }
+        }
+
+        private void PeakChanged()
+        {
+            lock (peakWaiters)
+            {
+                foreach (var (count, signal) in peakWaiters.Where(w => w.Count <= Peak).ToList())
+                {
+                    signal.TrySetResult();
+                    peakWaiters.Remove((count, signal));
+                }
             }
         }
 
@@ -719,6 +733,7 @@ public class SearchAgentExecutorTests
                 seen = Volatile.Read(ref peak);
             }
             while (now > seen && Interlocked.CompareExchange(ref peak, now, seen) != seen);
+            PeakChanged();
 
             try
             {

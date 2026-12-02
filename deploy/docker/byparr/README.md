@@ -50,3 +50,8 @@ docker stop gannet-byparr-check
 ```
 
 Expected: `200`, then `404`.
+
+CI runs the same check against a local fixture instead of example.com:
+`test/check.sh [<suffix>]` builds the image, starts the fixture and Byparr on
+a private Docker network, waits for Byparr and asserts `200` then `404`. The
+suffix names the image, network and containers, so runs do not clash.
