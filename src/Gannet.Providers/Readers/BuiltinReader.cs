@@ -116,7 +116,7 @@ internal sealed partial class BuiltinReader : IPageReader
             }
             catch (OperationCanceledException) when (timer.IsCancellationRequested && !ct.IsCancellationRequested)
             {
-                throw new ServiceFailedException(DisplayName, "the page took too long to download");
+                throw new ServiceFailedException(DisplayName, "The page took too long to download.");
             }
         }
     }

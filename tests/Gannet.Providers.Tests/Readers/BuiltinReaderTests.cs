@@ -290,7 +290,7 @@ public class BuiltinReaderTests
 
         var error = await Assert.ThrowsAsync<ServiceFailedException>(() => Read(reader));
 
-        Assert.Equal("the page is too deeply nested to read", error.Message);
+        Assert.Equal("The page is too deeply nested to read.", error.Message);
 
         // Refused before any parser ran: that is what "fast" meant.
         Assert.Equal(0, Volatile.Read(ref parseCalls));
@@ -435,7 +435,7 @@ public class BuiltinReaderTests
         await clock.WhenTimersCreated(3);
         clock.Advance(TimeSpan.FromMilliseconds(300));
         var error = await Assert.ThrowsAsync<ServiceFailedException>(() => read);
-        Assert.Equal("the page took too long to parse", error.Message);
+        Assert.Equal("The page took too long to parse.", error.Message);
         Assert.Equal(0, gate.CurrentCount);
 
         // The slot comes back when the worker ends: taking it waits for exactly that.
@@ -602,7 +602,7 @@ public class BuiltinReaderTests
         clock.Advance(TimeSpan.FromMilliseconds(300));
         var error = await Assert.ThrowsAsync<ServiceFailedException>(() => read);
 
-        Assert.Equal("the page took too long to download", error.Message);
+        Assert.Equal("The page took too long to download.", error.Message);
     }
 
     [Fact]
@@ -623,7 +623,7 @@ public class BuiltinReaderTests
     {
         var handler = new StubHttpHandler(_ => StubHttpHandler.Text("<html><body>" + string.Concat(Enumerable.Repeat("<br>", 30_001))));
         var error = await Assert.ThrowsAsync<ServiceFailedException>(() => Read(Reader(handler)));
-        Assert.Equal("the page has too many elements to read", error.Message);
+        Assert.Equal("The page has too many elements to read.", error.Message);
     }
 
     [Fact]

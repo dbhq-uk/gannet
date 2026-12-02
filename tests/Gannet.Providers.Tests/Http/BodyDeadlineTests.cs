@@ -76,7 +76,7 @@ public class BodyDeadlineTests
 
         var error = await Assert.ThrowsAsync<ServiceFailedException>(() => search.SearchAsync("q", 3, CancellationToken.None));
 
-        Assert.Equal("Tavily timed out", error.Message);
+        Assert.Equal("Tavily timed out.", error.Message);
     }
 
     [Fact]
@@ -87,7 +87,7 @@ public class BodyDeadlineTests
 
         var error = await Assert.ThrowsAsync<ServiceFailedException>(() => reader.ReadAsync(new Uri("https://site.example/a"), 500, CancellationToken.None));
 
-        Assert.Equal("Jina Reader timed out", error.Message);
+        Assert.Equal("Jina Reader timed out.", error.Message);
     }
 
     [Fact]
@@ -97,7 +97,7 @@ public class BodyDeadlineTests
 
         var error = await Assert.ThrowsAsync<ServiceFailedException>(() => JsonRead.ReadTextAsync(response, "Bright Data", 1000, CancellationToken.None, Short));
 
-        Assert.Equal("Bright Data timed out", error.Message);
+        Assert.Equal("Bright Data timed out.", error.Message);
     }
 
     [Fact]

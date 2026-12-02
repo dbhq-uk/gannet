@@ -10,8 +10,8 @@ namespace Gannet.Providers.Tests.Readers;
 // bypassed here, so every shape has to be stopped by the exact checks.
 public class ReaderLimitsTests
 {
-    private const string TooMany = "the page has too many elements to read";
-    private const string TooDeep = "the page is too deeply nested to read";
+    private const string TooMany = "The page has too many elements to read.";
+    private const string TooDeep = "The page is too deeply nested to read.";
 
     private static string Rep(string text, int count) => string.Concat(Enumerable.Repeat(text, count));
 
@@ -123,7 +123,7 @@ public class ReaderLimitsTests
         Assert.Equal(TooDeep, error.Message);
     }
 
-    private const string TooManyAttributes = "the page has an element with too many attributes";
+    private const string TooManyAttributes = "The page has an element with too many attributes.";
 
     private static string Attributes(int count) => string.Concat(Enumerable.Range(0, count).Select(i => $" a{i}=1"));
 

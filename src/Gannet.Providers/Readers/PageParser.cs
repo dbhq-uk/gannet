@@ -15,9 +15,9 @@ namespace Gannet.Providers.Readers;
 /// </summary>
 internal static class PageParser
 {
-    private const string TooManyElements = "the page has too many elements to read";
-    private const string TooDeep = "the page is too deeply nested to read";
-    private const string AttributesMessage = "the page has an element with too many attributes";
+    private const string TooManyElements = "The page has too many elements to read.";
+    private const string TooDeep = "The page is too deeply nested to read.";
+    private const string AttributesMessage = "The page has an element with too many attributes.";
 
     /// <summary>The most attributes one element may have. The busiest real page measured has 14.</summary>
     public const int MaxAttributes = 32;

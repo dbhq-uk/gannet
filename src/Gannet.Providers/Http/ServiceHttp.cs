@@ -24,15 +24,15 @@ internal static class ServiceHttp
         }
         catch (TimeoutRejectedException)
         {
-            throw new ServiceFailedException(service, $"{service} timed out");
+            throw new ServiceFailedException(service, $"{service} timed out.");
         }
         catch (BrokenCircuitException)
         {
-            throw new ServiceFailedException(service, $"{service} is failing repeatedly; gannet is pausing calls to it");
+            throw new ServiceFailedException(service, $"{service} is failing repeatedly, so gannet is pausing calls to it.");
         }
         catch (RateLimiterRejectedException)
         {
-            throw new ServiceFailedException(service, $"{service} is being called too fast; gannet is slowing down");
+            throw new ServiceFailedException(service, $"{service} is being called too fast, so gannet is slowing down.");
         }
     }
 

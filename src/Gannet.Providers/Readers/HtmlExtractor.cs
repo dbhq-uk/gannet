@@ -59,9 +59,9 @@ internal sealed class HtmlExtractor
         switch (scan)
         {
             case HtmlScan.TooDeep:
-                throw new ServiceFailedException(displayName, "the page is too deeply nested to read");
+                throw new ServiceFailedException(displayName, "The page is too deeply nested to read.");
             case HtmlScan.TooManyElements:
-                throw new ServiceFailedException(displayName, "the page has too many elements to read");
+                throw new ServiceFailedException(displayName, "The page has too many elements to read.");
         }
 
         // Wait for a slot, for as long as a parse may take. Cancellation here is a cancellation, not a "busy".
@@ -98,7 +98,7 @@ internal sealed class HtmlExtractor
         }
         catch (TimeoutException)
         {
-            throw new ServiceFailedException(displayName, "the page took too long to parse");
+            throw new ServiceFailedException(displayName, "The page took too long to parse.");
         }
     }
 

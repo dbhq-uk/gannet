@@ -88,7 +88,7 @@ internal static class JsonRead
         catch (OperationCanceledException) when (limit.IsCancellationRequested && !ct.IsCancellationRequested)
         {
             await buffer.DisposeAsync();
-            throw new ServiceFailedException(service, $"{service} timed out");
+            throw new ServiceFailedException(service, $"{service} timed out.");
         }
         catch
         {
