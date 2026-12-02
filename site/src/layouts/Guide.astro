@@ -65,14 +65,14 @@ const others = nav.filter((n) => n.path !== path);
       </div>
 
       <div class="guide-close">
-        <p>Gannet is a deep research agent being built in the open, designed to cite every claim to a page it read.</p>
-        <a class="btn btn-primary" href={REPO}>Follow the build on GitHub<span class="btn-arrow" aria-hidden="true">&#8599;</span><span class="sr-only"> (external site)</span></a>
+        <p>Gannet is an open-source deep research agent that cites every claim to a page it read.</p>
+        <a class="btn btn-primary" href={REPO}>Get Gannet on GitHub<span class="btn-arrow" aria-hidden="true">&#8599;</span><span class="sr-only"> (external site)</span></a>
       </div>
 
       <aside class="onward" aria-labelledby="onward-label">
         <p class="onward-label mono-label" id="onward-label">More guides</p>
         <ul class="onward-list" role="list">
-          <li class="onward-card"><a href="/">Gannet</a><p>The deep research agent these guides are published beside, and where its build stands.</p></li>
+          <li class="onward-card"><a href="/">Gannet</a><p>The deep research agent these guides are published beside, and how to run it.</p></li>
           {others.map((n) => <li class="onward-card"><a href={n.path}>{n.label}</a><p>{n.blurb}</p></li>)}
         </ul>
       </aside>

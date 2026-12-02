@@ -267,7 +267,7 @@ A test on 21 October 2026 sent one `format=json` request to each of 71 clearnet 
 
 ## Where Gannet fits
 
-[Gannet](https://github.com/dbhq-uk/gannet) is a deep research tool in development and not released. SearXNG with a local Ollama model is designed to be its fully free path, with no API keys.
+[Gannet](https://github.com/dbhq-uk/gannet) is a deep research tool. SearXNG with a local Ollama model is its fully free path, with no API keys, and its Compose file starts both.
 
 ## FAQ
 

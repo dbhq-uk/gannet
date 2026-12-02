@@ -119,7 +119,7 @@ A separate page covers open-source agents that write long reports, such as open_
 | Farfalle | Apache-2.0 | 3,544 | 27 Sep 2024 | SearXNG, Tavily, Serper, Bing | Yes, Ollama | No commits for two years |
 | SearXNG | AGPL-3.0 | 38,708 | 19 Oct 2026 | It is the search layer | Not applicable | Maintained, but not an answer engine |
 | Khoj | AGPL-3.0 | 37,780 | 2 Aug 2026 | Web and your own documents | Yes | Maintained, broader scope |
-| Gannet | MIT | Not released | Not released | Planned: a choice of search services, including SearXNG | Planned: Ollama, vLLM, llama.cpp | In development, not released |
+| Gannet | MIT | Not measured | Not measured | SearXNG, Tavily, Brave, Serper, Exa and others | Yes: Ollama, vLLM, llama.cpp and cloud APIs | Released as v1.0.0; a research agent, not a quick answer engine |
 
 ## How to choose
 
@@ -149,11 +149,11 @@ The candidate is a good replacement if it matches Perplexity on at least four of
 
 ## A different shape: Gannet
 
-Gannet is a self-hosted deep research tool being built in C# on Microsoft Agent Framework. It is MIT licensed and made by DBHQ, and the code is at github.com/dbhq-uk/gannet. It is in development and not released, so nothing can be installed or used today.
+Gannet is a self-hosted deep research tool written in C# on Microsoft Agent Framework. It is MIT licensed and made by DBHQ, and the code is at github.com/dbhq-uk/gannet. Version 1.0.0 is released, and Docker Compose runs it.
 
-It is also a different shape from Perplexity. It is being built to plan a piece of research, search, weigh each source and write a report in which every citation points at a page the run fetched. It is not designed to give a quick answer in a few seconds. It is planned to offer a choice of model, cloud or local through Ollama, vLLM and llama.cpp, and a choice of search service including self-hosted SearXNG. The design stores no search result text on disk. A web UI, command line, REST API and MCP server are planned.
+It is also a different shape from Perplexity. It plans a piece of research, searches, weighs each source and writes a report in which every citation points at a page the run fetched. It is not built to give a quick answer in a few seconds. It offers a choice of model, cloud or local through Ollama, vLLM and llama.cpp, and a choice of search service including self-hosted SearXNG. It stores no search result text on disk. It has a web UI, a command line, a REST API and an MCP server.
 
-If you need a Perplexity replacement now, use one of the tools above.
+If you want a quick answer in seconds, one of the tools above is the better fit.
 
 ## Frequently asked questions
 

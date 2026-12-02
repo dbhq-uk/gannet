@@ -312,17 +312,18 @@ test("every page emits one JSON-LD graph that parses, with one node per page", (
   }
 });
 
-test("gannet is published as source in development, never as a released application", () => {
+test("gannet is published as released source, never as a hosted application with an offer", () => {
   const index = html.get("/");
   const [code] = nodesOf(index, "SoftwareSourceCode");
   assert.ok(code, "index: no SoftwareSourceCode node");
   assert.equal(code.codeRepository, REPO);
-  assert.equal(code.creativeWorkStatus, "In development");
-  // gannet is not released, so no schema type may say there is something to
-  // install, and nothing may carry a download or an offer.
+  assert.equal(code.creativeWorkStatus, "Released");
+  assert.equal(code.version, "1.0.0");
+  // gannet ships as a repository and an image you run yourself: no schema
+  // type may describe a hosted application, and nothing may carry an offer.
   for (const [path, doc] of html) {
     const text = JSON.stringify(graphOf(doc));
-    assert.equal(/SoftwareApplication|downloadUrl|"offers"|installUrl/.test(text), false, `${path}: structured data describes a released application`);
+    assert.equal(/SoftwareApplication|"offers"/.test(text), false, `${path}: structured data describes a hosted application or an offer`);
   }
   // And the repository node is on the home page alone: a guide is about its
   // subject, not about gannet.
@@ -400,42 +401,44 @@ test("every FAQ question and answer in the structured data is on the page in the
 });
 
 // ---------------------------------------------------------------------------
-// gannet is IN DEVELOPMENT. The site says so, and says nothing that only a
-// released tool could say.
+// gannet is RELEASED (v1.0.0). The site says so, and says nothing that only a
+// capability gannet does not have yet could say.
 // ---------------------------------------------------------------------------
 
-test("the home page states the development status, in the words of site.ts", () => {
+test("the home page states the release status, in the words of site.ts", () => {
   const text = visibleText(html.get("/")).replace(/\s+/g, " ");
   // The page is checked against site.ts, so site.ts is pinned here too: a test
   // that read both from the same place would pass when the status was deleted
   // at the source. The words change only when the state they describe changes,
   // and then this line changes with them, on purpose.
-  assert.equal(status.label, "In development", "site.ts: the status label changed");
-  assert.ok(/\bnot released\b/i.test(status.text), `site.ts: the status text no longer says gannet is not released: "${status.text}"`);
+  assert.equal(status.label, "Released", "site.ts: the status label changed");
+  assert.ok(/\bv1\.0\.0\b/.test(status.text), `site.ts: the status text no longer names the release: "${status.text}"`);
   assert.ok(text.includes(status.label), `index: the status label "${status.label}" is not on the page`);
   assert.ok(text.includes(status.text), `index: the status text "${status.text}" is not on the page`);
 });
 
-// UNSHIPPED: phrases that only make sense for a released gannet. EACH ENTRY
-// COMES OFF THIS LIST IN THE PR THAT SHIPS WHAT IT NAMES - the install line in
-// the release PR, the command in the PR that adds the command line, and so on.
-// Entries are matched against lowercased visible text. They all name gannet on
-// purpose: the SearXNG guide legitimately shows docker commands for SearXNG.
+// UNSHIPPED: phrases that only make sense for a capability gannet does not
+// have yet. EACH ENTRY COMES OFF THIS LIST IN THE PR THAT SHIPS WHAT IT NAMES.
+// At v1.0.0 the install, run, download, try and "can now" phrases came off,
+// because the release made them true. What stays is what is still to come: a
+// hosted service, a package-manager install, a sign-up. Entries are matched
+// against lowercased visible text. They name gannet on purpose: the SearXNG
+// guide legitimately shows docker commands for SearXNG.
 const UNSHIPPED = [
-  "install gannet",
-  "run gannet",
-  "gannet is available",
-  "download gannet",
-  "try gannet",
-  "gannet can now",
-  "dotnet run --project src/gannet",
+  "hosted gannet",
+  "gannet cloud",
+  "sign up for gannet",
+  "brew install gannet",
+  "dotnet tool install gannet",
+  "gannet on nuget",
 ];
 
 test("no unshipped capability is described as though it exists", () => {
+  assert.ok(UNSHIPPED.length > 0, "UNSHIPPED is empty, so this test checks nothing");
   const surfaces = [...html, ["/404/", notFound], ["llms.txt", llms]];
   for (const [path, doc] of surfaces) {
     // Lower-cased both sides: the product is "Gannet" in prose since 22 Oct
-    // 2026, and "install Gannet" must fail exactly as "install gannet" does.
+    // 2026, and "Hosted Gannet" must fail exactly as "hosted gannet" does.
     const text = flat(doc).toLowerCase();
     for (const phrase of UNSHIPPED) {
       assert.equal(text.includes(phrase.toLowerCase()), false, `${path}: "${phrase}" only makes sense for a released Gannet`);
@@ -708,7 +711,7 @@ test("llms.txt names every page and links it on this host", () => {
   }
   assert.ok(llms.startsWith("# Gannet"), "llms.txt: no H1, or it is not the product name");
   assert.ok(llms.includes("DBHQ"), "llms.txt: does not name the publisher");
-  assert.ok(llms.toLowerCase().includes("not released"), "llms.txt: does not say gannet is unreleased");
+  assert.ok(/\breleased\b/i.test(llms) && llms.includes("1.0.0"), "llms.txt: does not say gannet v1.0.0 is released");
 });
 
 test("the edge policy is tight, and stays tight", () => {
