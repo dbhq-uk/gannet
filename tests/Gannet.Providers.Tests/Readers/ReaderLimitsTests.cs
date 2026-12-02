@@ -250,7 +250,7 @@ public class ReaderLimitsTests
         else
         {
             var error = await Assert.ThrowsAsync<ServiceFailedException>(() => Read(reader));
-            Assert.Equal("the page could not be parsed", error.Message);
+            Assert.Equal("The page could not be parsed.", error.Message);
         }
     }
 

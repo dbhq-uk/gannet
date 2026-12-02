@@ -47,6 +47,9 @@ internal sealed class HtmlExtractor
         this.parse = parse ?? Extract;
     }
 
+    /// <summary>For tests: the gate that caps parse workers.</summary>
+    internal SemaphoreSlim Gate => gate;
+
     internal static bool LooksLikeChallenge(string body) =>
         body.Contains("<title>Just a moment...</title>", StringComparison.OrdinalIgnoreCase)
         || body.Contains("Attention Required! | Cloudflare", StringComparison.OrdinalIgnoreCase)
@@ -74,7 +77,7 @@ internal sealed class HtmlExtractor
             }
             catch (OperationCanceledException) when (limit.IsCancellationRequested && !ct.IsCancellationRequested)
             {
-                throw new ServiceFailedException(displayName, "the reader is busy; try the next reader");
+                throw new ServiceFailedException(displayName, "The reader is busy; try the next reader.");
             }
         }
 
@@ -118,7 +121,7 @@ internal sealed class HtmlExtractor
         catch (Exception)
         {
             // A parser can throw on a hostile page. Its message can quote page text, so it is never passed on.
-            failure = new ServiceFailedException(displayName, "the page could not be parsed");
+            failure = new ServiceFailedException(displayName, "The page could not be parsed.");
         }
         finally
         {
@@ -149,7 +152,7 @@ internal sealed class HtmlExtractor
         // is not run on it.
         if (content.Length > (2L * html.Length) + 100_000)
         {
-            throw new ServiceFailedException(displayName, "the page could not be parsed");
+            throw new ServiceFailedException(displayName, "The page could not be parsed.");
         }
 
         if (readable && !string.IsNullOrWhiteSpace(content))

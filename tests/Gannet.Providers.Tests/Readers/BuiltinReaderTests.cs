@@ -413,7 +413,7 @@ public class BuiltinReaderTests
         clock.Advance(TimeSpan.FromSeconds(5));
 
         var error = await Assert.ThrowsAsync<ServiceFailedException>(() => second);
-        Assert.Equal("the reader is busy; try the next reader", error.Message);
+        Assert.Equal("The reader is busy; try the next reader.", error.Message);
         Assert.Equal(1, parse.Calls);
 
         await Assert.ThrowsAsync<ServiceFailedException>(() => first);
@@ -456,7 +456,7 @@ public class BuiltinReaderTests
 
         var bad = new BuiltinReader(handler.Client(), false, PublicDns, ParseLimit, gate, (_, _) => throw new InvalidOperationException("boom"));
         var error = await Assert.ThrowsAsync<ServiceFailedException>(() => Read(bad));
-        Assert.Equal("the page could not be parsed", error.Message);
+        Assert.Equal("The page could not be parsed.", error.Message);
         Assert.DoesNotContain("boom", error.Message, StringComparison.Ordinal);
         Assert.Equal(1, gate.CurrentCount);
     }

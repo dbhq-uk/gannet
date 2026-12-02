@@ -55,6 +55,9 @@ internal sealed partial class BuiltinReader : IPageReader
         extractor = new HtmlExtractor(DisplayName, gate, parseTimeout, skipPrefilter, readArticle, parse, this.time);
     }
 
+    /// <summary>For tests: the parser this reader uses.</summary>
+    internal HtmlExtractor Extractor => extractor;
+
     public string Name => "builtin";
 
     public string Type => "builtin";

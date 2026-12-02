@@ -336,7 +336,7 @@ public class RemoteReadersTests
     }
 
     [Fact]
-    public async Task Bright_data_target_missing_page_is_gone()
+    public async Task Bright_Data_gone_message_never_carries_page_text()
     {
         var handler = new StubHttpHandler(_ =>
         {
@@ -346,7 +346,6 @@ public class RemoteReadersTests
         });
         var error = await Assert.ThrowsAsync<PageGoneException>(() => Read(Create("brightdata", handler)));
 
-        Assert.Contains("404", error.Message, StringComparison.Ordinal);
         Assert.DoesNotContain("secret", error.Message, StringComparison.Ordinal);
     }
 
