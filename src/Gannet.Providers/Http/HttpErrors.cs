@@ -3,6 +3,17 @@ using Gannet.Core.Services;
 
 namespace Gannet.Providers.Http;
 
+/// <summary>What the request did about authentication: sent a credential, sent none, or dropped a configured key because Keyless is on.</summary>
+internal enum AuthState
+{
+    Authenticated,
+    Unauthenticated,
+    KeylessDroppedKey,
+}
+
+/// <summary>Where to point the user when a service refuses a request: the setting that holds the key, and the one that turns Keyless on.</summary>
+internal sealed record AuthHint(AuthState State, string ConfigPath, string? FreeModeSetting);
+
 internal static class HttpErrors
 {
     /// <summary>
@@ -10,7 +21,7 @@ internal static class HttpErrors
     /// result text, so it is never copied into an exception. For a website (not an API), 401 and 403 mean
     /// the site blocked gannet, which is a challenge, not a key problem.
     /// </summary>
-    public static Task EnsureSuccessAsync(HttpResponseMessage response, string service, bool website, CancellationToken ct)
+    public static Task EnsureSuccessAsync(HttpResponseMessage response, string service, bool website, CancellationToken ct, AuthHint? hint = null)
     {
         if (ct.IsCancellationRequested)
         {
@@ -33,7 +44,7 @@ internal static class HttpErrors
             HttpStatusCode.Unauthorized or HttpStatusCode.Forbidden when website =>
                 new ChallengeDetectedException(service, $"The site refused the request ({status})."),
             HttpStatusCode.Unauthorized or HttpStatusCode.Forbidden =>
-                new AuthRequiredException(service, $"{service} refused the request ({status}). Check its API key."),
+                new AuthRequiredException(service, RefusedText(service, status, hint)),
             HttpStatusCode.PaymentRequired =>
                 new QuotaExhaustedException(service, $"{service} says the quota or credit is used up (402)."),
             HttpStatusCode.TooManyRequests =>
@@ -41,6 +52,13 @@ internal static class HttpErrors
             _ => new ServiceFailedException(service, $"{service} answered {status} ({response.StatusCode})."),
         });
     }
+
+    private static string RefusedText(string service, int status, AuthHint? hint) => hint?.State switch
+    {
+        AuthState.Unauthenticated => $"{service} refused the request ({status}). It may need an API key: set {hint.ConfigPath}.",
+        AuthState.KeylessDroppedKey => $"{service} refused the request ({status}). Keyless mode is on, so the configured key was not sent: turn Keyless off ({hint.FreeModeSetting}).",
+        _ => $"{service} refused the request ({status}). Check its API key.",
+    };
 
     private static TimeSpan? RetryAfter(HttpResponseMessage response)
     {

@@ -154,4 +154,36 @@ public class TavilySearchTests
 
         Assert.DoesNotContain("tvly-secret", error.Message, StringComparison.Ordinal);
     }
+
+    private static async Task<AuthRequiredException> Refused(ServiceOptions options)
+    {
+        var handler = new StubHttpHandler(_ => StubHttpHandler.Json("""{ "detail": "bad key tvly-secret" }""", HttpStatusCode.Unauthorized));
+        return await Assert.ThrowsAsync<AuthRequiredException>(() => new TavilySearch(handler.Client(), "tavily", options).SearchAsync("q", 3, CancellationToken.None));
+    }
+
+    [Fact]
+    public async Task A_keyed_refusal_keeps_the_key_advice()
+    {
+        var error = await Refused(new ServiceOptions { ApiKey = "tvly-secret" });
+
+        Assert.Contains("Check its API key.", error.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task A_refusal_with_no_key_names_the_key_setting()
+    {
+        var error = await Refused(new ServiceOptions());
+
+        Assert.Contains("set Gannet:Search:tavily:ApiKey.", error.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task A_refusal_with_keyless_on_and_a_key_says_to_turn_keyless_off()
+    {
+        var error = await Refused(new ServiceOptions { ApiKey = "tvly-secret", Keyless = true });
+
+        Assert.Contains("turn Keyless off (Gannet:Search:tavily:Keyless)", error.Message, StringComparison.Ordinal);
+        Assert.DoesNotContain("set Gannet:Search:tavily:ApiKey", error.Message, StringComparison.Ordinal);
+        Assert.DoesNotContain("tvly-secret", error.Message, StringComparison.Ordinal);
+    }
 }

@@ -35,6 +35,7 @@ internal abstract class RemoteReaderBase(HttpClient http, string name, ServiceOp
 
     public async Task<PageContent> ReadAsync(Uri url, int maxCharacters, CancellationToken ct)
     {
+        ArgumentOutOfRangeException.ThrowIfLessThan(maxCharacters, 1);
         await PublicAddressGuard.EnsurePublicAsync(url, resolve, ct, DisplayName);
 
         var (title, markdown) = await FetchAsync(url, ct);
@@ -67,7 +68,7 @@ internal abstract class RemoteReaderBase(HttpClient http, string name, ServiceOp
     {
         using (request)
         {
-            using var response = await ServiceHttp.SendCheckedAsync(Http, request, DisplayName, IsQuotaResponseAsync, ct);
+            using var response = await ServiceHttp.SendCheckedAsync(Http, request, DisplayName, IsQuotaResponseAsync, ct, ServiceHttp.HintFor(request, Options, $"Gannet:Readers:Services:{Name}:ApiKey", $"Gannet:Readers:Services:{Name}:Keyless"));
             return await JsonRead.ParseAsync(response, DisplayName, ct, BodyDeadline);
         }
     }
