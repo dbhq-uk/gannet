@@ -17,14 +17,14 @@ jobs:
 
       - name: Dash check
         run: |
-          # Vendored third-party files under src/Gannet.Web/wwwroot/lib are not ours to edit.
+          # Vendored third-party files under src/Gannet.Web/wwwroot/lib and the package notice files under licences/packages are not ours to edit.
           if grep -rnP '[\x{2013}\x{2014}]' \
               --include='*.md' --include='*.cs' --include='*.razor' --include='*.css' --include='*.ts' \
               --include='*.json' --include='*.jsonc' --include='*.yml' --include='*.yaml' --include='*.csproj' \
               --include='*.props' --include='*.slnx' --include='*.html' --include='*.txt' --include='*.js' \
               --include='Dockerfile' \
               --exclude-dir=node_modules --exclude-dir=bin --exclude-dir=obj --exclude-dir=.git . \
-              | grep -v '^\./src/Gannet\.Web/wwwroot/lib/' | grep .; then
+              | grep -v -e '^\./src/Gannet\.Web/wwwroot/lib/' -e '^\./licences/packages/' | grep .; then
             echo "Em or en dash found; use a plain hyphen." >&2
             exit 1
           fi
