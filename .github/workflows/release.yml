@@ -1,0 +1,121 @@
+name: Release
+
+# A pushed tag such as v1.0.0 publishes the image to the GitHub Container
+# Registry and creates the GitHub Release. Nothing else triggers it.
+#
+# The image is tagged <version> (1.0.0) and <major>.<minor> (1.0), never
+# `latest`: validate.yml's "Pin every image" step bans :latest in the Compose
+# files, and a floating tag is what that rule exists to avoid. Compose pins the
+# full version.
+#
+# The build attaches an SBOM and a provenance attestation to the image, both
+# stored beside it in the registry.
+#
+# Every action is pinned to a commit SHA, as in the other workflows.
+
+on:
+  push:
+    tags:
+      - "v[0-9]+.[0-9]+.[0-9]+"
+
+permissions:
+  contents: read
+
+env:
+  IMAGE: ghcr.io/dbhq-uk/gannet
+
+jobs:
+  image:
+    name: build and push the image
+    if: github.repository == 'dbhq-uk/gannet'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+
+      - name: The changelog has a section for this version
+        run: |
+          set -euo pipefail
+          VERSION="${GITHUB_REF_NAME#v}"
+          grep -q "^## \[${VERSION}\]" CHANGELOG.md \
+            || { echo "CHANGELOG.md has no '## [${VERSION}]' section." >&2; exit 1; }
+
+      - uses: docker/setup-qemu-action@99012661954931238ded8c8b007157a8430204e1 # v4.4.0
+
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+
+      - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Image tags and labels
+        id: meta
+        uses: docker/metadata-action@dc802804100637a589fabce1cb79ff13a1411302 # v6.2.0
+        with:
+          images: ${{ env.IMAGE }}
+          flavor: latest=false
+          tags: |
+            type=semver,pattern={{version}}
+            type=semver,pattern={{major}}.{{minor}}
+          labels: |
+            org.opencontainers.image.title=Gannet
+            org.opencontainers.image.description=Deep research that cites every claim to a page it fetched
+            org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}
+            org.opencontainers.image.licenses=MIT
+            org.opencontainers.image.version={{version}}
+            org.opencontainers.image.revision=${{ github.sha }}
+
+      - name: Build and push for both architectures
+        id: build
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: .
+          platforms: linux/amd64,linux/arm64
+          push: true
+          tags: ${{ steps.meta.outputs.tags }}
+          labels: ${{ steps.meta.outputs.labels }}
+          sbom: true
+          provenance: mode=max
+
+      - name: Show what was pushed
+        run: |
+          set -euo pipefail
+          VERSION="${GITHUB_REF_NAME#v}"
+          docker buildx imagetools inspect "${IMAGE}:${VERSION}"
+          echo "digest: ${{ steps.build.outputs.digest }}"
+
+  release:
+    name: create the GitHub Release
+    needs: image
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+
+      - name: Notes from the changelog
+        run: |
+          set -euo pipefail
+          VERSION="${GITHUB_REF_NAME#v}"
+          # The lines between this version's heading and the next "## [".
+          awk -v h="## [${VERSION}]" '
+            index($0, h) == 1 { on = 1; next }
+            on && /^## \[/ { exit }
+            on { print }
+          ' CHANGELOG.md > "${RUNNER_TEMP}/notes.md"
+          [ -s "${RUNNER_TEMP}/notes.md" ] || { echo "The section for ${VERSION} is empty." >&2; exit 1; }
+          cat "${RUNNER_TEMP}/notes.md"
+
+      - name: Create the release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          gh release create "${GITHUB_REF_NAME}" \
+            --verify-tag \
+            --title "Gannet ${GITHUB_REF_NAME}" \
+            --notes-file "${RUNNER_TEMP}/notes.md"

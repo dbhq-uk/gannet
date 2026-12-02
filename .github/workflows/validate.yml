@@ -61,9 +61,10 @@ jobs:
       - name: Compose files parse and have pinned images
         run: |
           SEARXNG_SECRET=ci docker compose config -q
+          SEARXNG_SECRET=ci docker compose -f compose.yaml -f compose.build.yaml config -q
           touch deploy/docker/.env deploy/docker/secret.env deploy/docker/searxng.env
           GANNET_BIND=127.0.0.1 GANNET_DATA=/tmp/gannet-ci docker compose -f deploy/docker/compose.yaml config -q
-          if grep -n 'PIN-A-DATED-TAG\|:latest\|<the ' compose.yaml deploy/docker/compose.yaml deploy/docker/byparr/Dockerfile; then echo "Pin every image" >&2; exit 1; fi
+          if grep -n 'PIN-A-DATED-TAG\|:latest\|<the ' compose.yaml compose.build.yaml deploy/docker/compose.yaml deploy/docker/byparr/Dockerfile; then echo "Pin every image" >&2; exit 1; fi
 
       - name: Shell scripts pass shellcheck
         run: shellcheck deploy/docker/*.sh deploy/docker/test/*.sh deploy/docker/byparr/test/*.sh scripts/*.sh
