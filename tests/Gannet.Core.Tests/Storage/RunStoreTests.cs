@@ -275,6 +275,19 @@ public class RunStoreTests
     }
 
     [Fact]
+    public async Task An_explicit_rebuild_counts_as_the_lost_run_check()
+    {
+        var counting = new CountingBlobStore(blobs);
+        var store = new RunStore(counting, time);
+        await store.SaveAsync(Run("local", "Kept?", RunStatus.Completed, time.GetUtcNow()), CancellationToken.None);
+        var scansBefore = counting.Scans;
+
+        await store.RebuildIndexAsync(CancellationToken.None);
+        await store.ListAsync("local", CancellationToken.None);
+        Assert.Equal(1, counting.Scans - scansBefore);
+    }
+
+    [Fact]
     public async Task Rebuild_skips_a_record_that_cannot_be_read_safely()
     {
         var root = Path.Combine(Path.GetTempPath(), "gannet-runs-" + Guid.NewGuid().ToString("N"));

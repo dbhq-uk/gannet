@@ -166,6 +166,7 @@ public sealed partial class RunStore(IBlobStore blobs, TimeProvider time, ILogge
         try
         {
             await WriteIndexAsync(await ScanRunsAsync(ct), ct);
+            lastLostRunCheck = Time.GetUtcNow(); // this rebuild has just looked at every run file
         }
         finally
         {
