@@ -25,7 +25,6 @@ src/Gannet.Research    the workflow graph, the search agent, RunService
 src/Gannet.Web         Blazor UI, REST API (/api), MCP (/mcp), sign-in
 src/Gannet.Cli         the gannet command
 tests/                 one test project per source project, plus TestSupport
-deploy/cloudflare      the Worker and Container config for a Cloudflare deployment
 site                   gannet.dbhq.uk, an Astro site; see site/README.md
 assets                 the logo; every file is drawn by assets/_gen/logo.py
 ```
