@@ -431,13 +431,18 @@ public class WriteAndAssembleTests
         using var h = new Harness();
         var gate = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         var reachedExpected = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var beyondLimit = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         var current = 0;
         var peak = 0;
         var total = 0;
         var client = new ScriptedChatClient(async (_, _, ct) =>
         {
             var now = Interlocked.Increment(ref current);
-            Interlocked.Increment(ref total);
+            if (Interlocked.Increment(ref total) > expected)
+            {
+                // A worker beyond the limit has started while the first ones are still held at the gate.
+                beyondLimit.TrySetResult();
+            }
 
             int seen;
             do
@@ -468,20 +473,21 @@ public class WriteAndAssembleTests
         var step = h.RunStepAsync(new WriteExecutor(context), WithSections(Ready(h), 5));
         await reachedExpected.Task;
 
-        // The events reach the harness through the event path a moment after the calls start, and have no signal of their own.
-        await Waiting.YieldUntilAsync(() => h.AllEvents.OfType<SectionStarted>().Count() >= expected);
-        for (var i = 0; i < 300; i++)
+        // The first workers are blocked on the gate, so a worker beyond the limit has no slot and has not started.
+        // A few turns on the scheduler give one that wrongly has a slot the chance to reach the model (this is not a wait on the clock).
+        for (var turn = 0; turn < 2000; turn++)
         {
             await Task.Yield();
         }
 
-        // A section is announced only once it has a place, so the events show the queue: the rest have not started.
-        Assert.Equal(expected, h.AllEvents.OfType<SectionStarted>().Count());
+        Assert.False(beyondLimit.Task.IsCompleted);
         Assert.Equal(expected, Volatile.Read(ref peak));
         Assert.Equal(expected, Volatile.Read(ref total));
         gate.TrySetResult();
         var (state, events) = await step;
 
+        // Releasing the gate frees the slots, so every other worker starts and finishes.
+        Assert.True(beyondLimit.Task.IsCompleted);
         Assert.Equal(expected, Volatile.Read(ref peak));
         Assert.Equal(5, Volatile.Read(ref total));
         Assert.Equal(5, events.OfType<SectionStarted>().Count());
@@ -503,6 +509,42 @@ public class WriteAndAssembleTests
         Assert.Contains("[1]", state.Report.Markdown, StringComparison.Ordinal);
         Assert.Equal(2, state.Report.References.Count);
         Assert.Contains(events, e => e is ReportReady);
+    }
+
+    private static readonly string Filler = string.Join(' ', Enumerable.Repeat("gannets are large white seabirds with black wingtips", 5));
+
+    [Fact]
+    public async Task Assemble_numbers_citations_in_the_order_they_first_appear_and_reports_what_it_made()
+    {
+        using var h = new Harness();
+        var state = Ready(h) with
+        {
+            Sections =
+            [
+                new ReportSection("Colonies", $"{Filler} They nest in colonies [S2].\n\n{Filler} They dive from height [S1]."),
+                new ReportSection("Diving", $"{Filler} No source is named here."),
+            ],
+        };
+
+        var (done, events) = await h.RunStepAsync(new AssembleExecutor(h.Context), state);
+
+        var report = done.Report!;
+        Assert.True(report.Markdown.IndexOf("[1]", StringComparison.Ordinal) < report.Markdown.IndexOf("[2]", StringComparison.Ordinal));
+        Assert.Equal([new SourceId(2), new SourceId(1)], report.References.Select(r => r.Source));
+        Assert.Equal([1, 2], report.References.Select(r => r.Number));
+        Assert.Equal(2.0 / 3, report.CitationCoverage, 6);
+        var ready = Assert.Single(events.OfType<ReportReady>());
+        Assert.Equal(2, ready.References);
+        Assert.Equal(report.CitationCoverage, ready.CitationCoverage);
+    }
+
+    [Fact]
+    public async Task Assemble_without_a_plan_is_a_programming_error()
+    {
+        using var h = new Harness();
+        var noPlan = Ready(h) with { Plan = null };
+
+        await Assert.ThrowsAsync<InvalidOperationException>(() => h.RunStepAsync(new AssembleExecutor(h.Context), noPlan));
     }
 
     [Fact]
