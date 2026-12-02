@@ -3,6 +3,7 @@
 @using Gannet.Research.Runs
 @implements IDisposable
 @inject IServiceCatalog Catalog
+@inject CurrentCaller CurrentCaller
 
 <PageTitle>Services - gannet</PageTitle>
 
@@ -10,16 +11,23 @@
     <div class="eyebrow">Services</div>
     <h1 id="services-h">What gannet uses</h1>
     <p class="lede">The models, search services and readers this gannet is set up with. Keys never appear here: change services in configuration. A check makes one small live call to that service.</p>
+    @if (!isAdmin)
+    {
+        <p class="checks-note">Checks are for admins.</p>
+    }
 
     <h2>Models</h2>
     <table class="services-table models" role="table">
-        <thead role="rowgroup"><tr role="row"><th role="columnheader" scope="col">Name</th><th role="columnheader" scope="col">Provider</th><th role="columnheader" scope="col">Model</th><th role="columnheader" scope="col">Check</th></tr></thead>
+        <thead role="rowgroup"><tr role="row"><th role="columnheader" scope="col">Name</th><th role="columnheader" scope="col">Provider</th><th role="columnheader" scope="col">Model</th>@if (isAdmin){<th role="columnheader" scope="col">Check</th>}</tr></thead>
         <tbody role="rowgroup">
             @foreach (var m in Catalog.Models)
             {
                 <tr role="row">
                     <td class="n" role="cell" data-label="Name">@m.Name</td><td role="cell" data-label="Provider">@m.Provider</td><td role="cell" data-label="Model">@m.Model</td>
-                    <td class="chk" role="cell"><button type="button" class="btn btn-outline check" aria-label="Check model @m.Name" disabled="@IsChecking("model", m.Name)" @onclick='() => CheckAsync("model", m.Name)'>Check</button> <span class="check-result @ResultClass("model", m.Name)" role="status">@Result("model", m.Name)</span></td>
+                    @if (isAdmin)
+                    {
+                        <td class="chk" role="cell"><button type="button" class="btn btn-outline check" aria-label="Check model @m.Name" disabled="@IsChecking("model", m.Name)" @onclick='() => CheckAsync("model", m.Name)'>Check</button> <span class="check-result @ResultClass("model", m.Name)" role="status">@Result("model", m.Name)</span></td>
+                    }
                 </tr>
             }
         </tbody>
@@ -27,14 +35,17 @@
 
     <h2>Search services</h2>
     <table class="services-table search" role="table">
-        <thead role="rowgroup"><tr role="row"><th role="columnheader" scope="col">Name</th><th role="columnheader" scope="col">Service</th><th role="columnheader" scope="col">Terms</th><th role="columnheader" scope="col">Results</th><th role="columnheader" scope="col">Check</th></tr></thead>
+        <thead role="rowgroup"><tr role="row"><th role="columnheader" scope="col">Name</th><th role="columnheader" scope="col">Service</th><th role="columnheader" scope="col">Terms</th><th role="columnheader" scope="col">Results</th>@if (isAdmin){<th role="columnheader" scope="col">Check</th>}</tr></thead>
         <tbody role="rowgroup">
             @foreach (var s in Catalog.SearchServices)
             {
                 <tr role="row">
                     <td class="n" role="cell" data-label="Name">@s.Name</td><td role="cell" data-label="Service">@s.DisplayName</td><td class="terms-note" role="cell" data-label="Terms">@s.Terms.Note</td>
                     <td class="stored" role="cell" data-label="Results">@Stored(s)</td>
-                    <td class="chk" role="cell"><button type="button" class="btn btn-outline check" aria-label="Check search service @s.Name" disabled="@IsChecking("search", s.Name)" @onclick='() => CheckAsync("search", s.Name)'>Check</button> <span class="check-result @ResultClass("search", s.Name)" role="status">@Result("search", s.Name)</span></td>
+                    @if (isAdmin)
+                    {
+                        <td class="chk" role="cell"><button type="button" class="btn btn-outline check" aria-label="Check search service @s.Name" disabled="@IsChecking("search", s.Name)" @onclick='() => CheckAsync("search", s.Name)'>Check</button> <span class="check-result @ResultClass("search", s.Name)" role="status">@Result("search", s.Name)</span></td>
+                    }
                 </tr>
             }
         </tbody>
@@ -42,14 +53,17 @@
 
     <h2>Readers</h2>
     <table class="services-table readers" role="table">
-        <thead role="rowgroup"><tr role="row"><th role="columnheader" scope="col">Name</th><th role="columnheader" scope="col">Reader</th><th role="columnheader" scope="col">Terms</th><th role="columnheader" scope="col">Results</th><th role="columnheader" scope="col">Check</th></tr></thead>
+        <thead role="rowgroup"><tr role="row"><th role="columnheader" scope="col">Name</th><th role="columnheader" scope="col">Reader</th><th role="columnheader" scope="col">Terms</th><th role="columnheader" scope="col">Results</th>@if (isAdmin){<th role="columnheader" scope="col">Check</th>}</tr></thead>
         <tbody role="rowgroup">
             @foreach (var r in Catalog.Readers)
             {
                 <tr role="row">
                     <td class="n" role="cell" data-label="Name">@r.Name</td><td role="cell" data-label="Reader">@r.DisplayName</td><td class="terms-note" role="cell" data-label="Terms">@r.Terms.Note</td>
                     <td class="stored" role="cell" data-label="Results">@Stored(r)</td>
-                    <td class="chk" role="cell"><button type="button" class="btn btn-outline check" aria-label="Check reader @r.Name" disabled="@IsChecking("reader", r.Name)" @onclick='() => CheckAsync("reader", r.Name)'>Check</button> <span class="check-result @ResultClass("reader", r.Name)" role="status">@Result("reader", r.Name)</span></td>
+                    @if (isAdmin)
+                    {
+                        <td class="chk" role="cell"><button type="button" class="btn btn-outline check" aria-label="Check reader @r.Name" disabled="@IsChecking("reader", r.Name)" @onclick='() => CheckAsync("reader", r.Name)'>Check</button> <span class="check-result @ResultClass("reader", r.Name)" role="status">@Result("reader", r.Name)</span></td>
+                    }
                 </tr>
             }
         </tbody>
@@ -61,6 +75,10 @@
     private enum Outcome { Checking, Ok, Bad }
 
     private readonly CancellationTokenSource pageGone = new();
+    private bool isAdmin;
+
+    protected override async Task OnInitializedAsync() => isAdmin = (await CurrentCaller.GetAsync()).IsAdmin;
+
     private readonly Dictionary<string, (Outcome Outcome, string Text)> results = [];
 
     private static string Stored(ServiceDescriptor s) => s.Terms.MayPersistResults ? "May be stored" : "Not stored";

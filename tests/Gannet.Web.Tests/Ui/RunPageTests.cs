@@ -468,6 +468,7 @@ public class RunPageTests : UiTestContext
         page.Find("button.copy-md").Click();
 
         page.WaitForAssertion(() => Assert.Contains("Copied", page.Find(".copy-state").TextContent, StringComparison.Ordinal));
+        Assert.NotEmpty(page.FindAll(".copy-state .ti-check"));
         JSInterop.VerifyInvoke("navigator.clipboard.writeText");
         Time.Advance(TimeSpan.FromSeconds(3));
         page.WaitForAssertion(() => Assert.DoesNotContain("Copied", page.Find(".copy-state").TextContent, StringComparison.Ordinal));
