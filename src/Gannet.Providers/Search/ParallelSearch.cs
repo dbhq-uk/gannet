@@ -18,7 +18,7 @@ internal sealed class ParallelSearch(HttpClient http, string name, ServiceOption
     public override string DisplayName => "Parallel";
 
     public override ServiceTerms Terms => new(false,
-        "Results may go into a report for the person who asked, but never into a cache for later queries (Customer Terms s.2(b) and s.2(c)(xi)).");
+        "Results may go into a report for the person who asked, but never into a cache for later queries (Customer Terms s.2(b), s.2(c)(xi) and s.4(b)).");
 
     public override async Task<IReadOnlyList<SearchHit>> SearchAsync(string query, int maxResults, CancellationToken ct)
     {

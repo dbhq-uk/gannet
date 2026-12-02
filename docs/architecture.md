@@ -55,8 +55,8 @@ question, settings, source addresses and titles, scores, timings) and
 findings.
 
 Never stored: search or reader result text. Page text lives in memory for one
-run and is written only through `StorePage`. Some providers' terms forbid
-storing results (Parallel Customer Terms s.2(c)(xi)).
+run and is written only through `StorePage`. Some providers' terms limit
+keeping results (Parallel Customer Terms s.2(b), s.2(c)(xi) and s.4(b)).
 
 API keys never leave configuration.
 

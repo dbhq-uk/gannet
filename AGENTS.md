@@ -25,7 +25,6 @@ src/Gannet.Research    the workflow graph, the search agent, RunService
 src/Gannet.Web         Blazor UI, REST API (/api), MCP (/mcp), sign-in
 src/Gannet.Cli         the gannet command
 tests/                 one test project per source project, plus TestSupport
-deploy/cloudflare      the Worker and Container config for a Cloudflare deployment
 site                   gannet.dbhq.uk, an Astro site; see site/README.md
 assets                 the logo; every file is drawn by assets/_gen/logo.py
 ```
@@ -33,7 +32,7 @@ assets                 the logo; every file is drawn by assets/_gen/logo.py
 ## The rules that define this tool
 
 1. **Every citation points at a source the run fetched.** Sources get IDs (`S1`, `S2`) the moment a tool fetches them. The writer cites IDs; `CitationChecker` removes anything else; `CitationNumberer` turns IDs into numbers. Never parse citation numbers out of model text any other way.
-2. **No search or reader result text is ever written to disk.** Page text lives in `RunContext` (private, written only through `StorePage`) for one run. Checkpoints, run records and event logs carry metadata and findings only. Some providers' terms forbid storing results (Parallel Customer Terms s.2(c)(xi)).
+2. **No search or reader result text is ever written to disk.** Page text lives in `RunContext` (private, written only through `StorePage`) for one run. Checkpoints, run records and event logs carry metadata and findings only. Some providers' terms limit keeping results (Parallel Customer Terms s.2(c)(xi) bars making outputs from previous queries available for future uses, and s.4(b) bars copying, caching or storing them in connection with AI and data-selling services).
 3. **Executor IDs never change.** Checkpoint resume matches executors by ID (`ExecutorIds`). Renaming one breaks every interrupted run.
    The `ResearchState` type name, its property names and the numeric values of the enums it holds are persisted in checkpoints too; renaming or reordering them breaks resume.
 4. **Keys never leave configuration.**

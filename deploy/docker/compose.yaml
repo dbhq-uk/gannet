@@ -14,6 +14,7 @@ services:
       context: ../..
     ports:
       - "${GANNET_BIND:?Set GANNET_BIND in .env to the one address gannet listens on, such as a Tailscale address}:8080:8080"
+    user: "${GANNET_UID:-1654}:${GANNET_GID:-1654}"
     env_file:
       - path: .env
         required: true
