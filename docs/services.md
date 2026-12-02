@@ -77,8 +77,8 @@ notes under each are gannet's own terms notes, from the code.
 - `firecrawl` - `ApiKey`, or keyless. 1,000 free credits a month; keyless
   use has an unpublished daily cap per IP address.
 - `parallel` - `ApiKey`. Results may go into a report for the person who
-  asked, but never into a cache for later queries (Customer Terms s.2(b)
-  and s.2(c)(xi)).
+  asked, but never into a cache for later queries (Customer Terms s.2(b),
+  s.2(c)(xi) and s.4(b)).
 - `exa` - `ApiKey`. Terms s.4.2(a) restrict copying or displaying results
   without written permission; gannet keeps them in memory for the one
   report.
@@ -128,7 +128,7 @@ paid reader is tried for it.
   private addresses: gannet checks the address it sends, but the browser
   follows redirects and runs page script itself.
 - `parallel-extract` - output may go into this report only, never into a
-  cache for later queries (Customer Terms s.2(c)(xi)).
+  cache for later queries (Customer Terms s.2(c)(xi) and s.4(b)).
 - `exa-contents` - terms s.4.2(a) restrict copying or displaying output
   without written permission; kept in memory for this report only.
 
@@ -139,6 +139,8 @@ built-in reader's requests through an HTTP proxy.
 
 ## Why results are never stored
 
-Some providers' terms forbid keeping their results. Parallel's Customer
-Terms s.2(c)(xi) is one. So gannet holds page text in memory for one run and
+Some providers' terms limit keeping their results. Parallel's Customer
+Terms s.2(c)(xi) bars reusing outputs from earlier queries for later ones,
+and s.4(b) bars copying, caching or storing them in connection with AI and
+data-selling services. So gannet holds page text in memory for one run and
 writes only metadata and findings to disk.

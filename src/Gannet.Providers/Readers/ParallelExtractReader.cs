@@ -12,7 +12,7 @@ internal sealed class ParallelExtractReader(HttpClient http, string name, Servic
 
     public override string DisplayName => "Parallel Extract";
 
-    public override ServiceTerms Terms => new(false, "Output may go into this report only, never into a cache for later queries (Customer Terms s.2(c)(xi)).");
+    public override ServiceTerms Terms => new(false, "Output may go into this report only, never into a cache for later queries (Customer Terms s.2(c)(xi) and s.4(b)).");
 
     protected override async Task<(string Title, string Markdown)> FetchAsync(Uri url, CancellationToken ct)
     {
