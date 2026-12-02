@@ -31,7 +31,8 @@ not chosen.
 with recessed panels and 1px edges, no shadows, a persistent left rail, a
 right annotation gutter, a white pill as the only primary action, monospace
 for annotations, and green only as a status dot. The navy palette is a hand
-retune of Reflag's neutral black; the structure is unchanged. Narrow borrowings:
+retune of Reflag's neutral black; the structure is unchanged. Narrow
+borrowings:
 
 - Gladia (R12): kind filter chips and the stop pill.
 - Factory (R11): long instructions and tool results fold to one line.
@@ -125,9 +126,9 @@ shown.
 | `--c-tree` | `#5f759c` | Tree guides in the search strip. Decoration only |
 
 Hover surfaces: `#16243c` for rows and ghost buttons, `#1a2a45` for a
-citation. Hairlines inside a panel: `#19273f`. Scrollbar thumb: `#2c3f5e`.
-The primary pill is white (`#fff`) with `#0b1424` text, hover `#e6ecf7`. Links
-are white with a 3px-offset underline in `#92a5c6`, which turns white on hover.
+citation. Hairlines inside a panel: `#19273f`. Scrollbar thumb: `#2c3f5e`. The
+primary pill is white (`#fff`) with `#0b1424` text, hover `#e6ecf7`. Links are
+white with a 3px-offset underline in `#92a5c6`, which turns white on hover.
 
 ### Type
 
@@ -150,23 +151,26 @@ At 390px the title is 28px, the start title 30px and the report body 17px.
 
 ### Spacing, radius, borders, elevation
 
-- Scale: 8, 16, 24, 32, 48, 64. Chat entry padding 8px 12px. Panel padding 16px.
-  Gap between chat columns 16px. Main side padding 32px (16px at 390px).
-- Scale tokens: `--space-xs` 4px, `--space-1` 8px, `--space-1-5` 12px, `--space-2` 16px,
-  `--space-3` 24px, `--space-4` 32px, `--space-5` 48px, `--space-6` 64px.
-  - `--space-xs` (4px): gaps inside a row of tags, and the top and bottom padding of a source row.
-  - `--space-1-5` (12px): chat entry side padding, panel header padding, and the gap between a button and its note.
-- Off-scale values: 1, 2, 3, 5, 6, 7, 9, 10, 14, 18, 20, 28, 40, 44, 52 and 66px
-  exist as `--space-<n>px` tokens, one per literal the first build used, so no
-  spacing value in `app.css` is a bare number. Move one onto the scale when you
-  touch the rule that uses it.
+- Scale: 8, 16, 24, 32, 48, 64. Chat entry padding 8px 12px. Panel padding
+  16px. Gap between chat columns 16px. Main side padding 32px (16px at 390px).
+- Scale tokens: `--space-xs` 4px, `--space-1` 8px, `--space-1-5` 12px,
+  `--space-2` 16px, `--space-3` 24px, `--space-4` 32px, `--space-5` 48px,
+  `--space-6` 64px.
+  - `--space-xs` (4px): gaps inside a row of tags, and the top and bottom
+    padding of a source row.
+  - `--space-1-5` (12px): chat entry side padding, panel header padding, and
+    the gap between a button and its note.
+- Off-scale values: 1, 2, 3, 5, 6, 7, 9, 10, 14, 18, 20, 28, 40, 44, 52 and
+  66px exist as `--space-<n>px` tokens, one per literal the first build used,
+  so no spacing value in `app.css` is a bare number. Move one onto the scale
+  when you touch the rule that uses it.
 - Font sizes are `--text-*` tokens (`--text-label` 12px, `--text-note` 13px,
-  `--text-body` 14px, `--text-row` 15px, `--text-title` 32px, and the larger and
-  smaller steps named in `app.css`). `StylesheetTests` fails on a literal px
-  font size or spacing value outside `:root`. 1px borders, outline widths and
-  media-query breakpoints are not spacing and stay literal.
-- Radius: 8px panels, inputs and notices. 48px pills and chips (buttons are 35px
-  high, 44px at 390px). 4px small tags and checkboxes. 50% for dots.
+  `--text-body` 14px, `--text-row` 15px, `--text-title` 32px, and the larger
+  and smaller steps named in `app.css`). `StylesheetTests` fails on a literal
+  px font size or spacing value outside `:root`. 1px borders, outline widths
+  and media-query breakpoints are not spacing and stay literal.
+- Radius: 8px panels, inputs and notices. 48px pills and chips (buttons are
+  35px high, 44px at 390px). 4px small tags and checkboxes. 50% for dots.
 - Borders: 1px `--c-rule` for layout, 1px `--c-ctl` for controls.
 - Elevation: none. No shadows and no blur. An open menu takes a 1px edge.
 
@@ -186,9 +190,10 @@ served from `wwwroot` in the same way. The licence files ship with the fonts.
 
 Each lists its states. A state that is not listed does not exist.
 
-**Rail.** Wordmark, grouped links with an icon, and a footer with the signed-in
-name, the green dot and "keys stay on the server". Link states: rest, hover
-(`#16243c` fill), current page (`#19273f` fill, `aria-current="page"`), focus.
+**Rail.** Wordmark, grouped links with an icon, and a footer with the
+signed-in name, the green dot and "keys stay on the server". Link states:
+rest, hover (`#16243c` fill), current page (`#19273f` fill,
+`aria-current="page"`), focus.
 
 **Buttons.** Primary: white pill, 35px. Outline: transparent, 1px `--c-ctl`,
 hover fill `#16243c`. There is one primary action per page. "Stop run" is an
@@ -202,16 +207,19 @@ ring.
 
 **Run header.** Title, state line (green dot and word, then text, as a
 `role="status"`), Stop run, and the counters line in mono:
-`searches 3  pages read 3/4  sections 1/2  tokens 80 in, 40 out  elapsed 1m 48s`.
+
+```
+searches 3  pages read 3/4  sections 1/2  tokens 80 in, 40 out  elapsed 1m 48s
+```
 
 **Search strip.** One recessed panel that reads like standard output. A header
-line, then one block per search. A search row is `R0.1  gannet diving` with its
-reason beneath in muted text. Its **source rows** follow, joined by tree
+line, then one block per search. A search row is `R0.1  gannet diving` with
+its reason beneath in muted text. Its **source rows** follow, joined by tree
 guides: tree, id (`S1`), title, host and path, reader and characters, score
-and level, rules. A source row is one of: waiting for a reader, reading,
-read (reader and characters), scored (`78 high`), not scored. The newest
-search carries a caret. At 390px the earlier searches fold into one
-"2 earlier searches, 3 sources" disclosure and each source row stacks.
+and level, rules. A source row is one of: waiting for a reader, reading, read
+(reader and characters), scored (`78 high`), not scored. The newest search
+carries a caret. At 390px the earlier searches fold into one "2 earlier
+searches, 3 sources" disclosure and each source row stacks.
 
 **Chat column (Plan, Search, Read, Write).** A recessed panel, 8px radius,
 about 288px wide and 640px tall at 1440px, with its own scroll. The scroll
@@ -222,8 +230,10 @@ Inside, each conversation has a sticky title row (name, id or state).
 **Chat entry.** A kind label in a 46px column, then the text, in mono 13px.
 Kinds and states:
 
-- `input`, `reply`: silver text. A `reply` that is JSON stays as one wrapped line.
-- `tool-call`: white text, for example `search("gannet diving", "start with the main topic")`.
+- `input`, `reply`: silver text. A `reply` that is JSON stays as one wrapped
+  line.
+- `tool-call`: white text, for example
+  `search("gannet diving", "start with the main topic")`.
 - `tool-result`: silver text. The saved twin reads as muted and carries the
   tag "page text not kept". That line is a normal muted line, never an error.
 - `instructions`: folded to one line with a chevron, opens on demand.
@@ -234,9 +244,9 @@ Kinds and states:
   and it stops being live.
 - **folded**: long input and results fold to one line (Factory, R11).
 
-**Kind chips.** Toggle buttons with `aria-pressed`. On: 1px `--c-ctl` edge and a
-5px dot. Off: dashed edge, muted text, struck through. Hiding a kind hides its
-entries in that column only. 24px high at 1440px, 32px at 390px.
+**Kind chips.** Toggle buttons with `aria-pressed`. On: 1px `--c-ctl` edge and
+a 5px dot. Off: dashed edge, muted text, struck through. Hiding a kind hides
+its entries in that column only. 24px high at 1440px, 32px at 390px.
 
 **Plan summary and gap check.** A well (`--c-media`) in the Plan column. Plan:
 topic, objectives (numbered), searches, outline. Gap check: a row with the
@@ -246,8 +256,8 @@ state "Searching again", the gap, and the follow-up query in mono.
 reply text. One chat per source, titled `S1 Diving`, with the state `done`,
 `reading` (green dot) or `queued`.
 
-**Section.** A Write chat per report section, titled `1 Diving`, with the state
-`written, 412 chars` or `writing` (green dot, live reply, caret).
+**Section.** A Write chat per report section, titled `1 Diving`, with the
+state `written, 412 chars` or `writing` (green dot, live reply, caret).
 
 **Notice.** A removed citation. An amber icon, a bold amber label and silver
 text, in a 1px amber edge with an 8px radius and a 4% amber tint. Text and an
@@ -267,12 +277,12 @@ mockup never shows a raw `[S1]` in the report. On hover or focus, a 2px white
 left rule appears on its gutter note and reference row. The colour does not
 change.
 
-**Gutter note.** Beside the paragraph that cites it: `[1] Diving`, host in mono,
-score and level with a shield icon, then the rules (`HTTPS, known publisher`),
-joined to the paragraph by a 1px `--c-tree` rule 32px long. One note per cited
-source. At 390px each paragraph's notes move below it as a collapsed
-"Sources for this paragraph" row with a count (a Delphi-style drawer row, 44px
-high).
+**Gutter note.** Beside the paragraph that cites it: `[1] Diving`, host in
+mono, score and level with a shield icon, then the rules (`HTTPS, known
+publisher`), joined to the paragraph by a 1px `--c-tree` rule 32px long. One
+note per cited source. At 390px each paragraph's notes move below it as a
+collapsed "Sources for this paragraph" row with a count (a Delphi-style drawer
+row, 44px high).
 
 **Reference.** A table row: number, title as a link with the URL under it in
 mono, reader, score. At 390px a row stacks with the number at its left.

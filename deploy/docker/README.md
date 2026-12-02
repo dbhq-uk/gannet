@@ -40,9 +40,9 @@ One path stays open: Byparr can still call gannet's own port
 try to steer Byparr there. ApiKey sign-in is what stops it: gannet refuses a
 call without a valid key, and Byparr never holds one.
 
-`deploy.sh` waits for every service to report healthy before it switches to the
-new release. If one does not, it starts the previous release again and leaves
-`current` on it.
+`deploy.sh` waits for every service to report healthy before it switches to
+the new release. If one does not, it starts the previous release again and
+leaves `current` on it.
 
 ## What the host needs
 
@@ -67,8 +67,8 @@ to (`~/gannet` unless you choose another):
 
 The data folder, `GANNET_DATA` in `.env`, must be owned by the container's
 user. Set `GANNET_UID` and `GANNET_GID` in `.env` to the folder's owner
-(`id -u`, `id -g`) and no chown is needed. If you leave them blank, the user is
-the image's own, uid 1654:
+(`id -u`, `id -g`) and no chown is needed. If you leave them blank, the user
+is the image's own, uid 1654:
 
 ```bash
 sudo mkdir -p <folder>/data && sudo chown 1654:1654 <folder>/data

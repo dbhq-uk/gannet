@@ -199,4 +199,71 @@ public class DocsTests
         var text = Regex.Replace(RepoFile(file), @"\s+", " ");
         Assert.Contains(phrase, text, StringComparison.Ordinal);
     }
+
+    private const int WrapColumns = 78;
+
+    private static bool IsLinkOrUrl(string line) =>
+        line.Contains("http://", StringComparison.Ordinal) || line.Contains("https://", StringComparison.Ordinal) || line.Contains("](", StringComparison.Ordinal);
+
+    /// <summary>The prose lines of a markdown file past the wrap: fenced code, tables, HTML, images and links are left alone.</summary>
+    private static IEnumerable<string> LongMarkdownLines(string relative)
+    {
+        var fenced = false;
+        var number = 0;
+        foreach (var line in RepoFile(relative).Split('\n'))
+        {
+            number++;
+            var trimmed = line.TrimStart();
+            if (trimmed.StartsWith("```", StringComparison.Ordinal))
+            {
+                fenced = !fenced;
+                continue;
+            }
+
+            if (fenced || line.Length <= WrapColumns || trimmed.StartsWith('|') || trimmed.StartsWith('<') || trimmed.StartsWith("!["))
+            {
+                continue;
+            }
+
+            if (!IsLinkOrUrl(line))
+            {
+                yield return $"{relative}:{number} ({line.Length} columns)";
+            }
+        }
+    }
+
+    /// <summary>The comment prose of a YAML file past the wrap: indented comment text (commands) and links are left alone.</summary>
+    private static IEnumerable<string> LongYamlComments(string relative)
+    {
+        var number = 0;
+        foreach (var line in RepoFile(relative).Split('\n'))
+        {
+            number++;
+            var trimmed = line.TrimStart();
+            if (line.Length <= WrapColumns || !trimmed.StartsWith("# ", StringComparison.Ordinal) || trimmed.StartsWith("#  ", StringComparison.Ordinal) || IsLinkOrUrl(line))
+            {
+                continue;
+            }
+
+            yield return $"{relative}:{number} ({line.Length} columns)";
+        }
+    }
+
+    [Fact]
+    public void Prose_lines_are_wrapped_at_78_columns()
+    {
+        var root = RepoRoot();
+        var excluded = new[] { Path.Combine(root, "docs", "design"), Path.Combine(root, "docs", "acceptance") };
+        var markdown = Directory.EnumerateFiles(Path.Combine(root, "docs"), "*.md", SearchOption.AllDirectories)
+            .Where(f => !excluded.Any(e => f.StartsWith(e + Path.DirectorySeparatorChar, StringComparison.Ordinal)))
+            .Select(f => Path.GetRelativePath(root, f).Replace('\\', '/'))
+            .Append("README.md")
+            .Append("deploy/docker/README.md");
+
+        var long_ = markdown.SelectMany(LongMarkdownLines)
+            .Concat(new[] { "compose.yaml", "deploy/docker/compose.yaml" }.SelectMany(LongYamlComments))
+            .ToList();
+
+        Assert.True(long_.Count == 0, "Prose past 78 columns:\n" + string.Join("\n", long_));
+    }
 }

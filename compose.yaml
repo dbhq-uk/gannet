@@ -6,11 +6,11 @@
 #   docker compose exec ollama ollama pull qwen2.5:1.5b
 #   open http://127.0.0.1:8080
 #
-# gannet runs here in None sign-in mode. None mode normally refuses anything but
-# loopback, but inside a container gannet must listen on all addresses, so this file
-# sets Gannet__Auth__AllowUnauthenticatedNetwork and publishes the port on 127.0.0.1
-# only. To reach gannet from another machine, choose a sign-in mode first
-# (docs/sign-in.md) and remove that line.
+# gannet runs here in None sign-in mode. None mode normally refuses anything
+# but loopback, but inside a container gannet must listen on all addresses, so
+# this file sets Gannet__Auth__AllowUnauthenticatedNetwork and publishes the
+# port on 127.0.0.1 only. To reach gannet from another machine, choose a
+# sign-in mode first (docs/sign-in.md) and remove that line.
 name: gannet
 
 services:
@@ -30,7 +30,8 @@ services:
       Gannet__Models__fast__Model: ${GANNET_OLLAMA_FAST_MODEL:-qwen2.5:1.5b}
       Gannet__Defaults__Main: local
       Gannet__Defaults__Fast: fast
-      # .env holds the SearXNG secret too; gannet does not need it, so blank it here.
+      # .env holds the SearXNG secret too; gannet does not need it, so blank
+      # it here.
       SEARXNG_SECRET: ""
     env_file:
       - path: .env
