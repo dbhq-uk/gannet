@@ -98,9 +98,10 @@ public sealed class WallClockGateTests
             yield return "Thread.Sleep";
         }
 
-        if (method == "WaitForState" && arguments.Any(a => Squash(a).Contains("TimeSpan", StringComparison.Ordinal) || Squash(a).Contains("Patient", StringComparison.Ordinal)))
+        // bUnit's WaitForState polls in real time and, with no timeout, gives up after one real second.
+        if (method == "WaitForState")
         {
-            yield return "WaitForState with a timeout";
+            yield return arguments.Count > 1 ? "WaitForState with a timeout" : "WaitForState without a timeout (bUnit's default is one real second)";
         }
 
         if (method == "CancelAfter")
@@ -176,7 +177,10 @@ public sealed class WallClockGateTests
     [InlineData("var t = DateTimeOffset.Now;", true)]
     [InlineData("var t = Stopwatch.StartNew();", true)]
     [InlineData("page.WaitForState(() => ok, TimeSpan.FromMilliseconds(500));", true)]
-    [InlineData("page.WaitForState(() => ok);", false)]
+    [InlineData("page.WaitForState(() => ok);", true)]
+    [InlineData("page.WaitForState(() => ok, Patient);", true)]
+    [InlineData("WaitForState(() => ok);", true)]
+    [InlineData("page.WaitForAssertion(() => Assert.True(ok));", false)]
     [InlineData("using var c = new CancellationTokenSource(TimeSpan.FromMilliseconds(50));", true)]
     [InlineData("using var c = new CancellationTokenSource(Limit);", true)]
     [InlineData("using var c = new CancellationTokenSource();", false)]
@@ -190,7 +194,7 @@ public sealed class WallClockGateTests
     [InlineData("using var c = new\n    CancellationTokenSource(\n        Limit);", true)]
     [InlineData("using var c = new CancellationTokenSource(\n);", false)]
     [InlineData("page.WaitForState(\n    () => ok,\n    TimeSpan.FromMilliseconds(500));", true)]
-    [InlineData("page.WaitForState(\n    () => ok);", false)]
+    [InlineData("page.WaitForState(\n    () => ok);", true)]
     [InlineData("c\n    .CancelAfter(\n        100);", true)]
     [InlineData("// await Task.Delay(20);", false)]
     [InlineData("var t = DateTimeOffset\n    .UtcNow;", true)]

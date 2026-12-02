@@ -393,13 +393,23 @@ public class RunPageTests : UiTestContext
     /// <summary>Waits for the page to ask for its next 40 ms step, moves the fake clock on by it, and waits for the page to show the next event.</summary>
     private async Task NextReplayStepAsync(IRenderedComponent<RunPage> page)
     {
-        var before = page.RenderCount;
         replaySteps++;
 
         // The page sets a 40 ms timer after each event it shows; advancing before that timer exists would move the clock past nothing.
         await Time.WhenTimersCreated(replaySteps, TimeSpan.FromMilliseconds(40));
-        Time.Advance(TimeSpan.FromMilliseconds(40));
-        page.WaitForState(() => page.RenderCount > before);
+        // The page raises OnAfterRender when it has drawn the next event; the test awaits that signal, never a timeout.
+        var rendered = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        void OnRendered(object? sender, EventArgs e) => rendered.TrySetResult();
+        page.OnAfterRender += OnRendered;
+        try
+        {
+            Time.Advance(TimeSpan.FromMilliseconds(40));
+            await rendered.Task;
+        }
+        finally
+        {
+            page.OnAfterRender -= OnRendered;
+        }
     }
 
     [Fact]
