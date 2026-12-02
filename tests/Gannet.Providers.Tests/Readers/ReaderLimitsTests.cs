@@ -388,11 +388,11 @@ public class ReaderLimitsTests
         Assert.DoesNotContain("Cookie settings", result.Markdown, StringComparison.Ordinal);
     }
 
-    // The real page, saved outside the repository. Skipped, and reported as skipped, when it is not on this machine.
-    [FileFact(Environment.SpecialFolder.UserProfile, "dbhq/docs/research/Gannet_Build_Facts_20261021/raw/provider-docs/wikipedia-gannet.html.xz")]
+    // The real page, saved outside the repository as an xz file; GANNET_WIKIPEDIA_FIXTURE is its path. Skipped, and reported as skipped, when it is not set.
+    [FileFact("GANNET_WIKIPEDIA_FIXTURE")]
     public async Task The_saved_wikipedia_gannet_page_is_read()
     {
-        var path = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), "dbhq", "docs", "research", "Gannet_Build_Facts_20261021", "raw", "provider-docs", "wikipedia-gannet.html.xz");
+        var path = Environment.GetEnvironmentVariable("GANNET_WIKIPEDIA_FIXTURE")!;
 
         using var xz = Process.Start(new ProcessStartInfo("xz", ["-dc", path]) { RedirectStandardOutput = true, UseShellExecute = false })!;
         var html = await xz.StandardOutput.ReadToEndAsync();

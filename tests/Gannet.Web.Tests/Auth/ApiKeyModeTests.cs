@@ -159,14 +159,24 @@ public sealed partial class ApiKeyModeTests : IDisposable
     [Fact]
     public async Task Signing_in_with_a_key_sets_a_cookie_that_holds_no_key_and_no_name()
     {
-        var client = factory.CreateClient(new WebApplicationFactoryClientOptions { AllowAutoRedirect = false });
-        var response = await PostSignInAsync(client, DanKey);
+        // A long, distinctive owner name: a short one such as "dan" can appear in base64url by chance.
+        const string owner = "Owner7Kq2Xv9Lm4Pz8Rt3Wb6Yc1Nd5";
+        const string ownerKey = "gnt_testownerkeytestownerkeytestow12";
+        using var ownerFactory = new GannetFactory(new Dictionary<string, string?>
+        {
+            ["Gannet:Auth:Mode"] = "ApiKey",
+            ["Gannet:Auth:ApiKeys:0:Name"] = owner,
+            ["Gannet:Auth:ApiKeys:0:Sha256"] = ApiKeys.Hash(ownerKey),
+        });
+        var client = ownerFactory.CreateClient(new WebApplicationFactoryClientOptions { AllowAutoRedirect = false });
+        var response = await PostSignInAsync(client, ownerKey);
 
         Assert.Equal(HttpStatusCode.Redirect, response.StatusCode);
         var cookie = Assert.Single(response.Headers.GetValues("Set-Cookie"), c => c.StartsWith("gannet=", StringComparison.Ordinal));
         var value = cookie["gannet=".Length..].Split(';')[0];
-        Assert.DoesNotContain(DanKey, value, StringComparison.Ordinal);
-        Assert.DoesNotContain("dan", value, StringComparison.OrdinalIgnoreCase);
+        Assert.DoesNotContain(ownerKey, value, StringComparison.Ordinal);
+        Assert.DoesNotContain(owner, value, StringComparison.Ordinal);
+        Assert.DoesNotContain(owner.ToLowerInvariant(), value, StringComparison.Ordinal);
         Assert.Contains("httponly", cookie, StringComparison.OrdinalIgnoreCase);
 
         client.DefaultRequestHeaders.Add("Cookie", "gannet=" + value);

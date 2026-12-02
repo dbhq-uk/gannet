@@ -56,7 +56,7 @@ new release. If one does not, it starts the previous release again and leaves
 ## The three files on the host
 
 None of them is ever in git. All three are mode 600, in the folder you deploy
-to (`~/services/gannet` unless you choose another):
+to (`~/gannet` unless you choose another):
 
 - `.env`: copy `.env.example` and edit it. No secrets.
 - `secret.env`: the API key line from `gannet keys new <name>`

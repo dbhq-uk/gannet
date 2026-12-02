@@ -9,9 +9,8 @@ name: deploy-site
 #
 # Cloudflare never builds from this repository: the Pages project `gannet-site`
 # is direct-upload, and it serves exactly what this workflow last uploaded. The
-# project, its custom domain and the DNS record are Terraform in the dbhq repo
-# at infra/gannet-site/, applied by hand and never from CI - terraken's split
-# (dbhq repo, docs/reference/hosting.md): the source lives beside the code it
+# project, its custom domain and the DNS record are managed outside this repository,
+# applied by hand and never from CI - terraken's split: the source lives beside the code it
 # describes, the zone stays with the estate.
 #
 # THE DEPLOY IS SWITCHED OFF UNTIL THE SITE IS READY, as 6502's is. It runs only

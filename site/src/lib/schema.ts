@@ -38,7 +38,7 @@ function organizationNode() {
     legalName: "DBHQ Consulting Ltd",
     url: `${DBHQ}/`,
     logo: { "@type": "ImageObject", url: `${DBHQ}/icon-512.png`, width: 512, height: 512 },
-    email: "dan@dbhq.uk",
+    contactPoint: { "@type": "ContactPoint", contactType: "customer support", url: `${DBHQ}/contact/` },
     sameAs: ["https://www.linkedin.com/company/dbhq-uk", "https://github.com/dbhq-uk"],
   };
 }
