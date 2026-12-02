@@ -3,12 +3,13 @@ using Gannet.Core.Services;
 
 namespace Gannet.Providers.Http;
 
-/// <summary>What the request did about authentication: sent a credential, sent none, or dropped a configured key because Keyless is on.</summary>
+/// <summary>What the request did about authentication: sent a credential, sent none, dropped a configured key because Keyless is on, or the service takes no credentials at all.</summary>
 internal enum AuthState
 {
     Authenticated,
     Unauthenticated,
     KeylessDroppedKey,
+    NoCredentials,
 }
 
 /// <summary>Where to point the user when a service refuses a request: the setting that holds the key, and the one that turns Keyless on.</summary>
@@ -57,6 +58,7 @@ internal static class HttpErrors
     {
         AuthState.Unauthenticated => $"{service} refused the request ({status}). It may need an API key: set {hint.ConfigPath}.",
         AuthState.KeylessDroppedKey => $"{service} refused the request ({status}). Keyless mode is on, so the configured key was not sent: turn Keyless off ({hint.FreeModeSetting}).",
+        AuthState.NoCredentials => $"{service} refused the request ({status}). It takes no API key, so check the address and any proxy or firewall in front of it.",
         _ => $"{service} refused the request ({status}). Check its API key.",
     };
 
