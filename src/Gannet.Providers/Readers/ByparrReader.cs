@@ -54,6 +54,9 @@ internal sealed class ByparrReader : RemoteReaderBase
         extractor = new HtmlExtractor(DisplayName);
     }
 
+    /// <summary>For tests: the parser this reader uses.</summary>
+    internal HtmlExtractor Extractor => extractor;
+
     public override string Type => "byparr";
 
     public override string DisplayName => "Byparr";

@@ -41,7 +41,7 @@ internal sealed class BrightDataUnlockerReader : RemoteReaderBase
 
         using (request)
         {
-            using var response = await ServiceHttp.SendCheckedAsync(Http, request, DisplayName, IsQuotaResponseAsync, ct);
+            using var response = await ServiceHttp.SendCheckedAsync(Http, request, DisplayName, IsQuotaResponseAsync, ct, ServiceHttp.HintFor(request, Options, $"Gannet:Readers:Services:{Name}:ApiKey", $"Gannet:Readers:Services:{Name}:Keyless"));
 
             // Once a request reaches the unlocker the outer status is 200. An unlock that failed says so in x-brd-error or x-brd-error-code, or in x-brd-err-code
             // for a proxy-level error passed through (its quota codes were handled above). The status of the page itself is in x-brd-status-code.

@@ -1,4 +1,5 @@
 using System.Text.Json;
+using Gannet.Core.Configuration;
 using Gannet.Core.Services;
 using Polly.CircuitBreaker;
 using Polly.RateLimiting;
@@ -23,15 +24,15 @@ internal static class ServiceHttp
         }
         catch (TimeoutRejectedException)
         {
-            throw new ServiceFailedException(service, $"{service} timed out");
+            throw new ServiceFailedException(service, $"{service} timed out.");
         }
         catch (BrokenCircuitException)
         {
-            throw new ServiceFailedException(service, $"{service} is failing repeatedly; gannet is pausing calls to it");
+            throw new ServiceFailedException(service, $"{service} is failing repeatedly, so gannet is pausing calls to it.");
         }
         catch (RateLimiterRejectedException)
         {
-            throw new ServiceFailedException(service, $"{service} is being called too fast; gannet is slowing down");
+            throw new ServiceFailedException(service, $"{service} is being called too fast, so gannet is slowing down.");
         }
     }
 
@@ -44,7 +45,8 @@ internal static class ServiceHttp
         HttpRequestMessage request,
         string service,
         Func<HttpResponseMessage, CancellationToken, Task<bool>> isQuota,
-        CancellationToken ct)
+        CancellationToken ct,
+        AuthHint? hint = null)
     {
         var response = await SendAsync(http, request, service, ct);
         try
@@ -54,7 +56,7 @@ internal static class ServiceHttp
                 throw new QuotaExhaustedException(service, $"{service} says the plan or credit limit is reached ({(int)response.StatusCode}).");
             }
 
-            await HttpErrors.EnsureSuccessAsync(response, service, website: false, ct);
+            await HttpErrors.EnsureSuccessAsync(response, service, website: false, ct, hint);
             return response;
         }
         catch
@@ -62,6 +64,26 @@ internal static class ServiceHttp
             response.Dispose();
             throw;
         }
+    }
+
+    /// <summary>
+    /// Says what the request did about authentication, from the request itself: a request that carries a credential header is authenticated. Without one, a
+    /// configured key means Keyless dropped it. Returns null when the service takes no key, so the standard text stays.
+    /// </summary>
+    public static AuthHint? HintFor(HttpRequestMessage request, ServiceOptions options, string credentialSetting, string freeModeSetting)
+    {
+        var sent = request.Headers.Authorization is not null
+            || request.Headers.Contains("x-api-key")
+            || request.Headers.Contains("X-Subscription-Token");
+        if (sent)
+        {
+            return new AuthHint(AuthState.Authenticated, credentialSetting, freeModeSetting);
+        }
+
+        return new AuthHint(
+            options.Keyless && !string.IsNullOrWhiteSpace(options.ApiKey) ? AuthState.KeylessDroppedKey : AuthState.Unauthenticated,
+            credentialSetting,
+            freeModeSetting);
     }
 
     /// <summary>

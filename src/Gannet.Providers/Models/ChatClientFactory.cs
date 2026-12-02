@@ -103,7 +103,7 @@ internal sealed class ChatClientFactory(IOptions<GannetOptions> options, IHttpCl
                         : null;
 
                     // A probe that got no answer gives fallback values that must not stick, so the next call asks again.
-                    return (Handle(name, model, client, served), model.ContextWindow is not null || served is not null);
+                    return (Handle(name, model, client, served, toolsFromConfigurationOnly: true), model.ContextWindow is not null || served is not null);
                 }
 
             case "azureopenai":
@@ -176,15 +176,16 @@ internal sealed class ChatClientFactory(IOptions<GannetOptions> options, IHttpCl
         return client;
     }
 
-    /// <summary>The window is, in order: configuration, what a local server reported, the table of documented windows, then 8,192 with no tools (fixed mode). Tools: configuration, then the table unless a server answered.</summary>
-    private static ModelHandle Handle(string name, ModelOptions model, IChatClient client, int? served = null)
+    /// <summary>The window is, in order: configuration, what a local server reported, the table of documented windows, then 8,192 with no tools (fixed mode). Tools: configuration, then the table, except for a local OpenAICompatible server, where configuration alone decides.</summary>
+    private static ModelHandle Handle(string name, ModelOptions model, IChatClient client, int? served = null, bool toolsFromConfigurationOnly = false)
     {
         var known = ModelCapabilityTable.Lookup(model.Model);
 
-        // A server that answered reports a context but not tools: those come from configuration alone (vLLM and llama.cpp need flags for them).
+        // A local server (OpenAICompatible) reports a context at most, never tools, and a table entry for a model of the same name says nothing about how the server was started
+        // (vLLM and llama.cpp need flags for tools): its tools come from configuration alone, whatever the window source.
         var capabilities = new ModelCapabilities(
             model.ContextWindow ?? served ?? known?.ContextWindow ?? UnknownModelContext,
-            model.SupportsTools ?? (served is null ? known?.SupportsTools : null) ?? false);
+            model.SupportsTools ?? (toolsFromConfigurationOnly ? null : known?.SupportsTools) ?? false);
         return new ModelHandle(name, client, capabilities);
     }
 

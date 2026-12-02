@@ -23,7 +23,7 @@ public class HeadersFirstTests
     }
 
     [Fact]
-    public async Task The_response_is_disposed_after_a_good_read()
+    public async Task The_response_is_disposed_after_an_unreadable_body()
     {
         var body = new CountingStream(0);
         var handler = new StubHttpHandler(_ => new HttpResponseMessage(HttpStatusCode.OK) { Content = new StreamContent(body) });

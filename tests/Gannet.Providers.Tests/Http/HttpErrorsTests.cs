@@ -129,4 +129,36 @@ public class HttpErrorsTests
         var task = HttpErrors.EnsureSuccessAsync(Response(HttpStatusCode.OK), "Brave", false, source.Token);
         Assert.True(task.IsCanceled);
     }
+
+    [Fact]
+    public async Task An_authenticated_refusal_keeps_the_key_advice_and_no_body()
+    {
+        var response = Response(HttpStatusCode.Unauthorized);
+        response.Content = new StringContent("secret-key-echo sk-12345");
+        var hint = new AuthHint(AuthState.Authenticated, "Gannet:Search:exa:ApiKey", "Gannet:Search:exa:Keyless");
+        var error = await Assert.ThrowsAsync<AuthRequiredException>(() => HttpErrors.EnsureSuccessAsync(response, "Exa", false, CancellationToken.None, hint));
+
+        Assert.Equal("Exa refused the request (401). Check its API key.", error.Message);
+        Assert.DoesNotContain("sk-12345", error.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task An_unauthenticated_refusal_names_the_key_setting_and_no_body()
+    {
+        var response = Response(HttpStatusCode.Forbidden);
+        response.Content = new StringContent("secret-key-echo sk-12345");
+        var hint = new AuthHint(AuthState.Unauthenticated, "Gannet:Search:exa:ApiKey", "Gannet:Search:exa:Keyless");
+        var error = await Assert.ThrowsAsync<AuthRequiredException>(() => HttpErrors.EnsureSuccessAsync(response, "Exa", false, CancellationToken.None, hint));
+
+        Assert.Equal("Exa refused the request (403). It may need an API key: set Gannet:Search:exa:ApiKey.", error.Message);
+        Assert.DoesNotContain("sk-12345", error.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task A_refusal_with_no_hint_keeps_the_old_text()
+    {
+        var error = await Assert.ThrowsAsync<AuthRequiredException>(() => HttpErrors.EnsureSuccessAsync(Response(HttpStatusCode.Unauthorized), "Exa", false, CancellationToken.None));
+
+        Assert.Equal("Exa refused the request (401). Check its API key.", error.Message);
+    }
 }

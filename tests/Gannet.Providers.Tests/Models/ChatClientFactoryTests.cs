@@ -439,4 +439,19 @@ public class ChatClientFactoryTests
         Assert.Equal(new ModelCapabilities(65536, false), (await factory.GetAsync("unset", CancellationToken.None)).Capabilities);
         Assert.Equal(new ModelCapabilities(65536, true), (await factory.GetAsync("set", CancellationToken.None)).Capabilities);
     }
+
+    [Fact]
+    public async Task A_pinned_window_does_not_let_the_table_decide_tool_support_for_a_local_server()
+    {
+        // gpt-4o is in the capability table with tools. Here it is only a name on a local server, so configuration alone decides.
+        var handler = new StubHttpHandler(_ => StubHttpHandler.Json("{}", HttpStatusCode.NotFound));
+        var factory = Factory(new()
+        {
+            ["unset"] = new ModelOptions { Provider = "OpenAICompatible", Endpoint = "http://spark:8000/v1", Model = "gpt-4o", ContextWindow = 65536 },
+            ["set"] = new ModelOptions { Provider = "OpenAICompatible", Endpoint = "http://spark:8000/v1", Model = "gpt-4o", ContextWindow = 65536, SupportsTools = true },
+        }, handler);
+
+        Assert.Equal(new ModelCapabilities(65536, false), (await factory.GetAsync("unset", CancellationToken.None)).Capabilities);
+        Assert.Equal(new ModelCapabilities(65536, true), (await factory.GetAsync("set", CancellationToken.None)).Capabilities);
+    }
 }
