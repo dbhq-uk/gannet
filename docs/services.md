@@ -126,7 +126,8 @@ paid reader is tried for it.
   needs gannet's own build (`deploy/docker/byparr/`); stock Byparr does not
   pass the page's status on. Run Byparr on a network that cannot reach
   private addresses: gannet checks the address it sends, but the browser
-  follows redirects and runs page script itself.
+  follows redirects and runs page script itself. The service check starts a
+  real browser and reads `https://example.com/`.
 - `parallel-extract` - output may go into this report only, never into a
   cache for later queries (Customer Terms s.2(b), s.2(c)(xi) and s.4(b)).
 - `exa-contents` - terms s.4.2(a) restrict copying or displaying output

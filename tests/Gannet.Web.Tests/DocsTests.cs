@@ -189,4 +189,14 @@ public class DocsTests
         Assert.Contains("THIRD-PARTY-NOTICES.md", dockerfile);
         Assert.Matches(new Regex(@"COPY\s+--from=build\s+/src/LICENSE\s+/src/THIRD-PARTY-NOTICES\.md\s+/app/"), dockerfile);
     }
+
+    [Theory]
+    [InlineData("docs/getting-started.md", "a run interrupted by the client closing is not resumed")]
+    [InlineData("docs/architecture.md", "a source that was never read has no snippet")]
+    [InlineData("docs/services.md", "starts a real browser")]
+    public void The_docs_state_the_behaviour_a_reader_would_not_guess(string file, string phrase)
+    {
+        var text = Regex.Replace(RepoFile(file), @"\s+", " ");
+        Assert.Contains(phrase, text, StringComparison.Ordinal);
+    }
 }
