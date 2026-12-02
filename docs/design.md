@@ -341,9 +341,10 @@ of a control uses `--c-ctl`.
   animate.
 - **Targets.** Controls are at least 35px high (44px at 390px). Citations are
   at least 24 by 24px. **Exception: the kind chips are 24px high**
-  (`--chip-height`) on desktop, which meets the WCAG 2.2 AA target size (2.5.8,
-  24 by 24px). The narrow layout raises them to 32px (`--chip-height-narrow`).
-  `StylesheetTests` fails if the token and this line stop agreeing.
+  (`--chip-height`) on desktop, which meets the WCAG 2.2 AA target size
+  (2.5.8, 24 by 24px). The narrow layout raises them to 32px
+  (`--chip-height-narrow`). `StylesheetTests` fails if the token and this line
+  stop agreeing.
 - **Scroll regions** are focusable and labelled, so a keyboard user can scroll
   a column.
 - **Colour is never the only signal.** States have words, and notices have an
