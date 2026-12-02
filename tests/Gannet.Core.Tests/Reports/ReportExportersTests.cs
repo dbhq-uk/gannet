@@ -8,6 +8,30 @@ public partial class ReportExportersTests
     private const string Markdown = "# Title\n\nSome **bold** text [1].\n\n<script>alert('x')</script>\n\n[bad](javascript:alert(1)) [good](https://example.com)\n";
 
     [Fact]
+    public void A_two_paragraph_quote_keeps_its_marker_on_the_blank_line()
+    {
+        Assert.Equal("> a\n>\n> b\n", ReportExporters.Get("txt").Export("> a\n>\n> b", "T"));
+    }
+
+    [Fact]
+    public void A_bare_www_link_prints_once_and_a_real_label_still_prints_its_address()
+    {
+        Assert.Equal("www.example.com\n", ReportExporters.Get("txt").Export("www.example.com", "T"));
+        Assert.Equal("label (https://example.com)\n", ReportExporters.Get("txt").Export("[label](https://example.com)", "T"));
+    }
+
+    [Fact]
+    public void An_image_inside_a_link_does_not_nest_links()
+    {
+        var html = ReportExporters.Get("html").Export("[![alt text](https://img.example/a.png)](https://x.example)", "T");
+        Assert.Single(Regex.Matches(html, "<a "));
+        Assert.Contains("href=\"https://x.example\"", html, StringComparison.Ordinal);
+        Assert.Contains("rel=\"noopener noreferrer\"", html, StringComparison.Ordinal);
+        Assert.Contains("alt text", html, StringComparison.Ordinal);
+        Assert.DoesNotContain("img.example", html, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public void Markdown_export_is_unchanged()
     {
         Assert.Equal(Markdown, ReportExporters.Get("md").Export(Markdown, "Title"));

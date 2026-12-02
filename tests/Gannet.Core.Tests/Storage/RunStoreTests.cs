@@ -3,6 +3,7 @@ using System.Text.Json;
 using Gannet.Core.Domain;
 using Gannet.Core.Events;
 using Gannet.Core.Json;
+using Gannet.Core.Services;
 using Gannet.Core.Storage;
 using Gannet.TestSupport;
 using Microsoft.Extensions.Configuration;
@@ -262,11 +263,15 @@ public class RunStoreTests
         Assert.Equal(1, counting.Scans);
         Assert.NotNull(await blobs.GetAsync("runs/index.json", CancellationToken.None));
 
-        // Every later load lists runs/ once to look for runs the index lost, and never rebuilds an index that is whole.
+        // Later loads in the same 30 seconds list nothing. After that, one load lists runs/ once to look for runs
+        // the index lost, and never rebuilds an index that is whole.
+        Assert.Empty(await store.ListAsync(null, CancellationToken.None));
+        Assert.Equal(1, counting.Scans);
+        time.Advance(TimeSpan.FromSeconds(31));
         Assert.Empty(await store.ListAsync(null, CancellationToken.None));
         Assert.Equal(2, counting.Scans);
         Assert.Empty(await store.ListAsync(null, CancellationToken.None));
-        Assert.Equal(3, counting.Scans);
+        Assert.Equal(2, counting.Scans);
     }
 
     [Fact]
@@ -456,10 +461,21 @@ public class RunStoreTests
     private sealed class CountingBlobStore(IBlobStore inner) : IBlobStore
     {
         private int scans;
+        private int indexWrites;
 
         public int Scans => Volatile.Read(ref scans);
 
-        public Task PutAsync(string key, ReadOnlyMemory<byte> content, CancellationToken ct) => inner.PutAsync(key, content, ct);
+        public int IndexWrites => Volatile.Read(ref indexWrites);
+
+        public Task PutAsync(string key, ReadOnlyMemory<byte> content, CancellationToken ct)
+        {
+            if (key == "runs/index.json")
+            {
+                Interlocked.Increment(ref indexWrites);
+            }
+
+            return inner.PutAsync(key, content, ct);
+        }
 
         public Task<byte[]?> GetAsync(string key, CancellationToken ct) => inner.GetAsync(key, ct);
 
@@ -516,6 +532,8 @@ public class RunStoreTests
         // The second store's save also races the first store's view: put the first store's index back.
         await blobs.PutAsync("runs/index.json", JsonSerializer.SerializeToUtf8Bytes(new[] { RunSummary.From(early) }, GannetJson.Options), CancellationToken.None);
 
+        // The lost-run check runs at most once every 30 seconds.
+        time.Advance(TimeSpan.FromSeconds(31));
         Assert.Equal([late.Id, early.Id], (await first.ListAsync("local", CancellationToken.None)).Select(s => s.Id));
     }
 
@@ -609,6 +627,79 @@ public class RunStoreTests
         await blobs.PutAsync($"runs/{RunIds.New()}/run.json", Encoding.UTF8.GetBytes("{ bad"), CancellationToken.None);
 
         Assert.Empty(await provider.GetRequiredService<IRunStore>().ListAsync("local", CancellationToken.None));
+    }
+
+    [Fact]
+    public async Task Ten_concurrent_lists_over_a_lost_run_list_the_folder_twice_and_write_the_index_once()
+    {
+        var counting = new CountingBlobStore(blobs);
+        var store = new RunStore(counting, time);
+        var kept = Run("local", "Kept?", RunStatus.Completed, time.GetUtcNow());
+        var lost = Run("local", "Lost?", RunStatus.Completed, time.GetUtcNow().AddMinutes(1));
+        await store.SaveAsync(kept, CancellationToken.None);
+        await store.SaveAsync(lost, CancellationToken.None);
+        await blobs.PutAsync("runs/index.json", JsonSerializer.SerializeToUtf8Bytes(new[] { RunSummary.From(kept) }, GannetJson.Options), CancellationToken.None);
+        var scansBefore = counting.Scans;
+        var writesBefore = counting.IndexWrites;
+
+        var lists = await Task.WhenAll(Enumerable.Range(0, 10).Select(_ => store.ListAsync("local", CancellationToken.None)));
+
+        Assert.All(lists, l => Assert.Equal([lost.Id, kept.Id], l.Select(s => s.Id)));
+        Assert.True(counting.Scans - scansBefore <= 2, $"listed the folder {counting.Scans - scansBefore} times");
+        Assert.Equal(1, counting.IndexWrites - writesBefore);
+    }
+
+    [Fact]
+    public async Task Ten_concurrent_lists_with_no_lost_run_list_the_folder_once_and_the_clock_allows_the_next_check()
+    {
+        var counting = new CountingBlobStore(blobs);
+        var store = new RunStore(counting, time);
+        await store.SaveAsync(Run("local", "Kept?", RunStatus.Completed, time.GetUtcNow()), CancellationToken.None);
+        var scansBefore = counting.Scans;
+
+        await Task.WhenAll(Enumerable.Range(0, 10).Select(_ => store.ListAsync("local", CancellationToken.None)));
+        Assert.Equal(1, counting.Scans - scansBefore);
+
+        await store.ListAsync("local", CancellationToken.None);
+        Assert.Equal(1, counting.Scans - scansBefore);
+
+        time.Advance(TimeSpan.FromSeconds(31));
+        await store.ListAsync("local", CancellationToken.None);
+        Assert.Equal(2, counting.Scans - scansBefore);
+    }
+
+    [Fact]
+    public async Task An_oversized_record_is_left_out_of_the_rebuild_and_the_rest_are_listed()
+    {
+        var kept = Run("local", "Kept?", RunStatus.Completed, time.GetUtcNow());
+        await Store().SaveAsync(kept, CancellationToken.None);
+        var big = RunIds.New();
+        await blobs.PutAsync($"runs/{big}/run.json", Encoding.UTF8.GetBytes("{}"), CancellationToken.None);
+        await blobs.DeleteAsync("runs/index.json", CancellationToken.None);
+        var store = new RunStore(new FailingGetBlobStore(blobs, $"runs/{big}/run.json", new BlobTooLargeException("S3", "too large")), time);
+
+        Assert.Equal([kept.Id], (await store.ListAsync("local", CancellationToken.None)).Select(s => s.Id));
+    }
+
+    [Fact]
+    public async Task Any_other_service_failure_still_aborts_the_rebuild()
+    {
+        var bad = RunIds.New();
+        await blobs.PutAsync($"runs/{bad}/run.json", Encoding.UTF8.GetBytes("{}"), CancellationToken.None);
+        var store = new RunStore(new FailingGetBlobStore(blobs, $"runs/{bad}/run.json", new ServiceFailedException("S3", "down")), time);
+
+        await Assert.ThrowsAsync<ServiceFailedException>(() => store.ListAsync("local", CancellationToken.None));
+    }
+
+    private sealed class FailingGetBlobStore(IBlobStore inner, string key, Exception error) : IBlobStore
+    {
+        public Task PutAsync(string k, ReadOnlyMemory<byte> content, CancellationToken ct) => inner.PutAsync(k, content, ct);
+
+        public Task<byte[]?> GetAsync(string k, CancellationToken ct) => k == key ? Task.FromException<byte[]?>(error) : inner.GetAsync(k, ct);
+
+        public Task<IReadOnlyList<string>> ListAsync(string prefix, CancellationToken ct) => inner.ListAsync(prefix, ct);
+
+        public Task DeleteAsync(string k, CancellationToken ct) => inner.DeleteAsync(k, ct);
     }
 
     private sealed class CapturingLogger : ILogger<RunStore>

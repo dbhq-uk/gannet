@@ -152,6 +152,30 @@ public class ReportAssemblerTests
     }
 
     [Fact]
+    public void Coverage_counts_a_wrapped_list_item_as_one_unit()
+    {
+        Assert.Equal(0.5, ReportAssembler.Coverage(["- item one [S1]\n  carries on here\n- item two"]));
+    }
+
+    [Fact]
+    public void Coverage_counts_a_paragraph_and_the_list_after_it_separately()
+    {
+        Assert.Equal(1.0 / 3, ReportAssembler.Coverage(["Intro [S1]\n- a\n- b"]), 6);
+    }
+
+    [Fact]
+    public void Coverage_counts_a_table_as_one_unit_per_body_row()
+    {
+        Assert.Equal(0.5, ReportAssembler.Coverage(["| h | h |\n|---|---|\n| a [S1] | b |\n| c | d |"]));
+    }
+
+    [Fact]
+    public void Coverage_counts_a_quote_as_its_inner_paragraphs()
+    {
+        Assert.Equal(0.5, ReportAssembler.Coverage(["> one [S1]\n>\n> two"]));
+    }
+
+    [Fact]
     public void Report_without_citations_says_so()
     {
         var report = ReportAssembler.Assemble("Q", Plan, [new("Background", "Text.")], Sources, CitationStyles.Get("apa"), new DateOnly(2026, 10, 21));

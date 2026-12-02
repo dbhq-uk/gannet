@@ -210,7 +210,7 @@ internal sealed class S3BlobStore(IAmazonS3 s3, string bucket, TimeSpan bodyDead
     /// <summary>The same 16 MB cap as JSON responses, counted as the bytes arrive, under a deadline for the whole body.</summary>
     private async Task<byte[]> ReadBodyAsync(GetObjectResponse response, CancellationToken ct)
     {
-        var tooLarge = new ServiceFailedException(Service, $"{Service} returned an object that is too large.");
+        var tooLarge = new BlobTooLargeException(Service, $"{Service} returned an object that is too large.");
         if (response.ContentLength > JsonRead.MaxBodyBytes)
         {
             throw tooLarge;

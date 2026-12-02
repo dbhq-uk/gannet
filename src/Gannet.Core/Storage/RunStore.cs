@@ -4,6 +4,7 @@ using System.Text.Json;
 using Gannet.Core.Domain;
 using Gannet.Core.Events;
 using Gannet.Core.Json;
+using Gannet.Core.Services;
 using Microsoft.Extensions.Logging;
 
 namespace Gannet.Core.Storage;
@@ -19,6 +20,8 @@ public sealed partial class RunStore(IBlobStore blobs, TimeProvider time, ILogge
     private readonly ConcurrentDictionary<string, byte> unindexable = new(StringComparer.Ordinal);
     private const string IndexKey = "runs/index.json";
     private readonly SemaphoreSlim indexLock = new(1, 1);
+    private static readonly TimeSpan LostRunCheckInterval = TimeSpan.FromSeconds(30);
+    private DateTimeOffset? lastLostRunCheck;
 
     public TimeProvider Time { get; } = time;
 
@@ -174,16 +177,31 @@ public sealed partial class RunStore(IBlobStore blobs, TimeProvider time, ILogge
     {
         if (await TryReadIndexAsync(ct) is { } index)
         {
-            if (!await LostARunAsync(index, ct))
+            if (!LostRunCheckDue())
             {
                 return index;
             }
 
-            // Another process saved a run this index never saw. The run files are the truth: rebuild under the lock.
+            // The check lists the whole runs/ folder, so it runs at most once per interval and one caller at a time.
             await indexLock.WaitAsync(ct);
             try
             {
-                return await RebuildLockedAsync(ct);
+                if (!LostRunCheckDue())
+                {
+                    // Another caller checked (and rebuilt if it had to) while this one waited: read what it left.
+                    return await TryReadIndexAsync(ct) ?? await RebuildLockedAsync(ct);
+                }
+
+                // Re-read inside the lock, as the missing-index path does, so a rebuild never works from a stale copy.
+                index = await TryReadIndexAsync(ct) ?? await RebuildLockedAsync(ct);
+                if (await LostARunAsync(index, ct))
+                {
+                    // Another process saved a run this index never saw. The run files are the truth: rebuild.
+                    index = await RebuildLockedAsync(ct);
+                }
+
+                lastLostRunCheck = Time.GetUtcNow();
+                return index;
             }
             finally
             {
@@ -195,13 +213,22 @@ public sealed partial class RunStore(IBlobStore blobs, TimeProvider time, ILogge
         await indexLock.WaitAsync(ct);
         try
         {
-            return await TryReadIndexAsync(ct) ?? await RebuildLockedAsync(ct);
+            if (await TryReadIndexAsync(ct) is { } read)
+            {
+                return read;
+            }
+
+            var rebuilt = await RebuildLockedAsync(ct);
+            lastLostRunCheck = Time.GetUtcNow(); // this rebuild has just looked at every run file
+            return rebuilt;
         }
         finally
         {
             indexLock.Release();
         }
     }
+
+    private bool LostRunCheckDue() => lastLostRunCheck is not { } last || Time.GetUtcNow() - last >= LostRunCheckInterval;
 
     /// <summary>Null when the stored index is missing or cannot be parsed. Call with the lock held to act on that.</summary>
     private async Task<List<RunSummary>?> TryReadIndexAsync(CancellationToken ct)
@@ -272,6 +299,11 @@ public sealed partial class RunStore(IBlobStore blobs, TimeProvider time, ILogge
                 {
                     NoteUnindexable(parts[1]);
                 }
+            }
+            catch (BlobTooLargeException)
+            {
+                // One record over the size cap must not fail every list.
+                NoteUnindexable(parts[1]);
             }
             catch (Exception ex) when (ex is JsonException or NotSupportedException or ArgumentException)
             {

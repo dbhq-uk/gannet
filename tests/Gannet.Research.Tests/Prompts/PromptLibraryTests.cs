@@ -178,6 +178,19 @@ public sealed class PromptLibraryTests : IDisposable
         Assert.Contains("{{bogus}}", error.Message, StringComparison.Ordinal);
     }
 
+    [Theory]
+    [InlineData("{{Question}}")]
+    [InlineData("{{max_queries2}}")]
+    public void An_override_placeholder_with_capitals_or_digits_is_refused(string placeholder)
+    {
+        Directory.CreateDirectory(dir);
+        File.WriteAllText(Path.Combine(dir, "planner.md"), $"You are gannet's planner.\n---user---\n{{{{question}}}} {placeholder}");
+
+        var error = Assert.Throws<InvalidOperationException>(() => new PromptLibrary(dir).Render("planner", AllValues()));
+
+        Assert.Contains(placeholder, error.Message, StringComparison.Ordinal);
+    }
+
     [Fact]
     public void An_unknown_placeholder_is_caught_even_when_the_values_would_have_covered_it()
     {

@@ -66,6 +66,12 @@ public sealed class WriteExecutor(RunContext run) : Executor<ResearchState, Rese
             {
                 // Another section's key or quota failure stopped this one.
             }
+            catch (Exception e) when (e is not OperationCanceledException)
+            {
+                // Anything gannet did not expect: stop the other sections now, so they spend no more tokens, and let ThrowIfFailed throw this.
+                step.Fail(e);
+                await stop.CancelAsync();
+            }
         }));
 
         step.ThrowIfFailed();
