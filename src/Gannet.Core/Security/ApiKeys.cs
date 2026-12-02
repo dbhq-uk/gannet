@@ -13,6 +13,7 @@ public static class ApiKeys
 
     public static string Hash(string key) => Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(key)));
 
-    public static bool Matches(string key, string sha256Hex) =>
-        CryptographicOperations.FixedTimeEquals(Encoding.ASCII.GetBytes(Hash(key)), Encoding.ASCII.GetBytes(sha256Hex.Trim().ToLowerInvariant()));
+    public static bool Matches(string key, string? sha256Hex) =>
+        !string.IsNullOrWhiteSpace(sha256Hex)
+        && CryptographicOperations.FixedTimeEquals(Encoding.ASCII.GetBytes(Hash(key)), Encoding.ASCII.GetBytes(sha256Hex.Trim().ToLowerInvariant()));
 }

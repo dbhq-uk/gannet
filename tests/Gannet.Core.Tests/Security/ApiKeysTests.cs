@@ -23,4 +23,13 @@ public class ApiKeysTests
         Assert.False(ApiKeys.Matches("gnt_other", hash));
         Assert.False(ApiKeys.Matches("gnt_example", "not-a-hash"));
     }
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData("")]
+    [InlineData("   ")]
+    public void A_null_or_blank_hash_does_not_match_and_does_not_throw(string? hash)
+    {
+        Assert.False(ApiKeys.Matches("gnt_example", hash!));
+    }
 }

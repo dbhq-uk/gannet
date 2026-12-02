@@ -3,6 +3,8 @@ using System.Text;
 using System.Text.RegularExpressions;
 using Gannet.Core.Citations;
 using Gannet.Core.Domain;
+using Markdig.Extensions.Tables;
+using Markdig.Syntax;
 
 namespace Gannet.Core.Reports;
 
@@ -104,28 +106,103 @@ public static partial class ReportAssembler
         int paragraphs = 0, covered = 0;
         foreach (var markdown in checkedMarkdown)
         {
-            foreach (var block in BlankLine().Split(MaskCode(markdown.ReplaceLineEndings("\n"))))
+            var units = new List<string>();
+            var masked = MaskCode(markdown.ReplaceLineEndings("\n"));
+            CollectUnits(ReportExporters.Parse(masked), masked, units);
+            foreach (var unit in units)
             {
-                var trimmed = block.Trim();
-                if (trimmed.Length == 0 || MarkdownHeading().IsMatch(trimmed) || ThematicBreak().IsMatch(trimmed))
+                paragraphs++;
+                if (SourceCitation().IsMatch(unit))
                 {
-                    continue;
-                }
-
-                var lines = trimmed.Split('\n');
-                var units = lines.All(l => ListItem().IsMatch(l)) ? lines : [trimmed];
-                foreach (var unit in units)
-                {
-                    paragraphs++;
-                    if (SourceCitation().IsMatch(unit))
-                    {
-                        covered++;
-                    }
+                    covered++;
                 }
             }
         }
 
         return paragraphs == 0 ? 0 : (double)covered / paragraphs;
+    }
+
+    /// <summary>
+    /// One unit per paragraph, per list item (its own text; a nested list adds its own items), per table body row,
+    /// and per paragraph inside a quote. Headings, thematic breaks and code are not units.
+    /// </summary>
+    private static void CollectUnits(ContainerBlock container, string source, List<string> units)
+    {
+        foreach (var block in container)
+        {
+            switch (block)
+            {
+                case HeadingBlock or ThematicBreakBlock or CodeBlock:
+                    break;
+                case Table table:
+                    foreach (var row in table.OfType<TableRow>().Where(r => !r.IsHeader))
+                    {
+                        units.Add(LeafText(row, source));
+                    }
+
+                    break;
+                case ListBlock list:
+                    CollectList(list, source, units);
+                    break;
+                case ContainerBlock inner:
+                    CollectUnits(inner, source, units);
+                    break;
+                case LeafBlock leaf:
+                    var text = source.Substring(leaf.Span.Start, leaf.Span.Length);
+                    if (text.Trim().Length > 0)
+                    {
+                        units.Add(text);
+                    }
+
+                    break;
+            }
+        }
+    }
+
+    private static void CollectList(ListBlock list, string source, List<string> units)
+    {
+        foreach (var item in list.OfType<ListItemBlock>())
+        {
+            var own = LeafText(item, source, skipLists: true);
+            if (own.Trim().Length > 0)
+            {
+                units.Add(own);
+            }
+
+            foreach (var nested in item.OfType<ListBlock>())
+            {
+                CollectList(nested, source, units);
+            }
+        }
+    }
+
+    private static string LeafText(ContainerBlock container, string source, bool skipLists = false)
+    {
+        var text = new StringBuilder();
+        foreach (var block in container.Descendants().OfType<LeafBlock>())
+        {
+            if (skipLists && block.Parent is { } p && InNestedList(p, container))
+            {
+                continue;
+            }
+
+            text.Append(source, block.Span.Start, block.Span.Length).Append('\n');
+        }
+
+        return text.ToString();
+    }
+
+    private static bool InNestedList(ContainerBlock from, ContainerBlock stop)
+    {
+        for (var b = from; b is not null && b != stop; b = b.Parent)
+        {
+            if (b is ListBlock)
+            {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     /// <summary>
