@@ -1,4 +1,5 @@
 using System.Reflection;
+using System.Text.RegularExpressions;
 using Gannet.Core.Configuration;
 using Gannet.Web;
 using Gannet.Web.Auth;
@@ -7,7 +8,7 @@ namespace Gannet.Web.Tests;
 
 public class DocsTests
 {
-    private static string RepoFile(string relative)
+    private static string RepoRoot()
     {
         var dir = new DirectoryInfo(AppContext.BaseDirectory);
         while (dir is not null && !File.Exists(Path.Combine(dir.FullName, "Gannet.slnx")))
@@ -15,8 +16,10 @@ public class DocsTests
             dir = dir.Parent;
         }
 
-        return File.ReadAllText(Path.Combine(dir!.FullName, relative));
+        return dir!.FullName;
     }
+
+    private static string RepoFile(string relative) => File.ReadAllText(Path.Combine(RepoRoot(), relative));
 
     /// <summary>Every scalar setting as a configuration path, with &lt;name&gt; standing for a dictionary key and 0 for a list index.</summary>
     private static IEnumerable<string> Paths(Type type, string prefix)
@@ -95,6 +98,20 @@ public class DocsTests
             {
                 Assert.False(text.Contains(banned, StringComparison.OrdinalIgnoreCase), $"{file} contains \"{banned}\"");
             }
+        }
+    }
+
+    [Fact]
+    public void Vendor_script_pins_a_sha512_for_each_of_its_four_packages()
+    {
+        var calls = RepoFile("scripts/vendor-tabler.sh").Split('\n')
+            .Where(l => l.StartsWith("fetch @", StringComparison.Ordinal))
+            .ToList();
+
+        Assert.Equal(4, calls.Count);
+        foreach (var call in calls)
+        {
+            Assert.Matches(new Regex(@"^fetch @\S+ \S+ ""[^""]+"" sha512-[A-Za-z0-9+/]{86}==$"), call);
         }
     }
 }
