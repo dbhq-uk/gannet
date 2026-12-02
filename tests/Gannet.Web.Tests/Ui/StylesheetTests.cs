@@ -71,6 +71,51 @@ public partial class StylesheetTests
     }
 
     [Fact]
+    public void The_announcer_uses_the_visually_hidden_class_and_no_media_query_hides_it_or_its_ancestors()
+    {
+        var css = Css();
+        var sr = Regex.Match(css, @"(?m)^\.sr\s*\{[^}]*\}").Value;
+        Assert.NotEmpty(sr);
+        Assert.DoesNotMatch(@"display:\s*none|visibility:\s*hidden", sr);
+
+        // The announcer (class "sr live-announcer") sits in section.chat-columns, in the page content, in the shell.
+        var ancestors = new[] { "sr", "live-announcer", "chat-columns", "page", "shell", "main", "body", "html" };
+        foreach (var media in MediaBlocks(css))
+        {
+            foreach (Match rule in Regex.Matches(media, @"([^{}]+)\{([^{}]*)\}"))
+            {
+                if (!Regex.IsMatch(rule.Groups[2].Value, @"display:\s*none|visibility:\s*hidden"))
+                {
+                    continue;
+                }
+
+                foreach (var selector in rule.Groups[1].Value.Split(','))
+                {
+                    var last = selector.Trim().Split(' ', StringSplitOptions.RemoveEmptyEntries).Last();
+                    Assert.DoesNotContain(last.TrimStart('.', '#'), ancestors);
+                }
+            }
+        }
+    }
+
+    private static IEnumerable<string> MediaBlocks(string css)
+    {
+        for (var at = css.IndexOf("@media", StringComparison.Ordinal); at >= 0; at = css.IndexOf("@media", at + 1, StringComparison.Ordinal))
+        {
+            var open = css.IndexOf('{', at);
+            var depth = 0;
+            var i = open;
+            do
+            {
+                depth += css[i] == '{' ? 1 : css[i] == '}' ? -1 : 0;
+                i++;
+            }
+            while (depth > 0 && i < css.Length);
+            yield return css[(open + 1)..(i - 1)];
+        }
+    }
+
+    [Fact]
     public void The_runs_and_services_pages_use_the_full_content_width_like_the_run_page()
     {
         var rule = Regex.Match(Css(), @"\.history, \.services\s*\{[^}]*\}").Value;

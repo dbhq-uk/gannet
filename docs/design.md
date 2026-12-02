@@ -229,9 +229,9 @@ Kinds and states:
 - `instructions`: folded to one line with a chevron, opens on demand.
 - `note`: muted text (for example "Starts when the search finishes").
 - **live**: the entry that is streaming. A green dot beside its label and a
-  caret after its text. The text is an `aria-live="polite"`,
-  `aria-atomic="false"` region. When it finishes, its saved twin replaces it
-  and it stops being live.
+  caret after its text. The entry itself is not a live region (see
+  Accessibility). When it finishes, its saved twin replaces it and it stops
+  being live.
 - **folded**: long input and results fold to one line (Factory, R11).
 
 **Kind chips.** Toggle buttons with `aria-pressed`. On: 1px `--c-ctl` edge and a
@@ -247,7 +247,9 @@ reply text. One chat per source, titled `S1 Diving`, with the state `done`,
 `reading` (green dot) or `queued`.
 
 **Section.** A Write chat per report section, titled `1 Diving`, with the state
-`written, 412 chars` or `writing` (green dot, live reply, caret).
+`written, 412 chars`, `writing` (green dot, live reply, caret) or `dropped`
+(the writer gave the section up: the word only, no tick, no count, and none of
+the streamed text).
 
 **Notice.** A removed citation. An amber icon, a bold amber label and silver
 text, in a 1px amber edge with an 8px radius and a 4% amber tint. Text and an
@@ -314,9 +316,15 @@ of a control uses `--c-ctl`.
 
 - **Focus is always visible.** `:focus-visible` draws a 2px white outline with
   a 2px offset. Never remove it without a replacement.
-- **Streaming text is a live region.** A live entry has
-  `aria-live="polite"` and `aria-atomic="false"`. A finished entry is not
-  live. The run state line is a `role="status"`.
+- **Streaming text is announced from one hidden announcer.** While a run is
+  active, one visually hidden container (the `.sr` class, never `display: none`
+  or `visibility: hidden`) holds four regions, `live-plan`, `live-search`,
+  `live-read` and `live-write`, each `aria-live="polite"` and
+  `aria-atomic="false"`. It sits outside the lanes, which become tabs and are
+  hidden on a narrow screen. The four regions are there from the first render
+  of an active run and are never replaced. Each holds its lane's latest live
+  text; the saved copy of an entry does not clear it. A finished or replayed
+  run has no live region at all. The run state line is a `role="status"`.
 - **Reduced motion.** Under `prefers-reduced-motion: reduce` the caret is a
   static bar, the live dots do not blink, and chevrons and scrolling do not
   animate.

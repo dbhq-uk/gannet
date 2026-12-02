@@ -323,21 +323,6 @@ public class RunPageTests : UiTestContext
     }
 
     [Fact]
-    public async Task Streamed_section_text_sits_in_a_polite_live_region()
-    {
-        var feed = Runs.Feeds[Id] = new LiveFeed();
-        Runs.Runs[Id] = FakeRunService.Record(Id, RunStatus.Running);
-        var page = RenderRun();
-
-        await feed.PushAsync(new SectionStarted(0, 1, "Intro"));
-        await feed.PushAsync(new SectionDelta(0, "Gannets dive"));
-        Time.Advance(TimeSpan.FromMilliseconds(100));
-
-        page.WaitForAssertion(() => Assert.Contains("Gannets dive", page.Find(".lane-write [aria-live=polite]").TextContent, StringComparison.Ordinal), Patient);
-        feed.Complete();
-    }
-
-    [Fact]
     public async Task The_page_draws_at_most_every_100_milliseconds_and_never_leaves_the_last_event_unshown()
     {
         var feed = Runs.Feeds[Id] = new LiveFeed();
@@ -547,18 +532,146 @@ public class RunPageTests : UiTestContext
         Assert.Equal("true", tabs()[3].GetAttribute("aria-selected"));
     }
 
-    [Fact]
-    public async Task The_live_region_exists_before_the_streamed_text_arrives()
+    private async Task<(IRenderedComponent<RunPage> Page, LiveFeed Feed)> ActiveRunAsync()
     {
         var feed = Runs.Feeds[Id] = new LiveFeed();
         Runs.Runs[Id] = FakeRunService.Record(Id, RunStatus.Running);
         var page = RenderRun();
+        page.WaitForAssertion(() => Assert.NotEmpty(page.FindAll("#live-plan")), Patient);
+        await Task.CompletedTask;
+        return (page, feed);
+    }
+
+    /// <summary>
+    /// bUnit parses the markup again after each render, so a DOM node cannot be held across renders. "The same element" is
+    /// tested as: the region's id is in the page exactly once, still inside the one announcer, at every step.
+    /// </summary>
+    private static void AssertSameElement(IRenderedComponent<RunPage> page, string selector)
+    {
+        Assert.Single(page.FindAll(selector));
+        Assert.Single(page.FindAll(".live-announcer " + selector));
+        Assert.Single(page.FindAll(".live-announcer"));
+    }
+
+    private static string Announced(IRenderedComponent<RunPage> page, string lane) => page.Find($"#live-{lane}").TextContent;
+
+    [Theory]
+    [InlineData("plan", ChatLane.Plan, "plan", "Planner", ChatEntryKind.Reply)]
+    [InlineData("search", ChatLane.Search, "search-0", "Search", ChatEntryKind.ToolResult)]
+    [InlineData("read", ChatLane.Read, "read-S1", "S1 One", ChatEntryKind.Input)]
+    public async Task An_active_runs_announcer_region_exists_first_and_keeps_the_live_text_when_the_saved_copy_arrives(string slug, ChatLane lane, string chat, string title, ChatEntryKind kind)
+    {
+        var (page, feed) = await ActiveRunAsync();
+        var region = page.Find($"#live-{slug}");
+        Assert.Equal("polite", region.GetAttribute("aria-live"));
+        Assert.Equal("false", region.GetAttribute("aria-atomic"));
+        Assert.Equal(string.Empty, region.TextContent);
+
+        await feed.PushAsync(new ChatEntryLive($"{chat}#2", lane, chat, title, kind, "the full live text"));
+        Time.Advance(TimeSpan.FromMilliseconds(100));
+        page.WaitForAssertion(() => Assert.Equal("the full live text", Announced(page, slug)), Patient);
+        AssertSameElement(page, $"#live-{slug}");
+
+        await feed.PushAsync(new ChatEntry($"{chat}#2", lane, chat, title, kind, "the saved text; page text not kept"));
+        Time.Advance(TimeSpan.FromMilliseconds(100));
+        page.WaitForAssertion(() => Assert.Contains("the full live text", page.Find($".lane-{slug}").TextContent, StringComparison.Ordinal), Patient);
+        AssertSameElement(page, $"#live-{slug}");
+        Assert.Single(page.FindAll($"#live-{slug}"));
+        Assert.Equal("the full live text", Announced(page, slug));
+        feed.Complete();
+    }
+
+    [Fact]
+    public async Task An_active_runs_write_region_exists_first_and_grows_with_the_section_deltas()
+    {
+        var (page, feed) = await ActiveRunAsync();
+        var region = page.Find("#live-write");
+        Assert.Equal(string.Empty, region.TextContent);
 
         await feed.PushAsync(new SectionStarted(0, 1, "Intro"));
         Time.Advance(TimeSpan.FromMilliseconds(100));
+        page.WaitForAssertion(() => Assert.NotEmpty(page.FindAll(".lane-write .chat")), Patient);
+        AssertSameElement(page, "#live-write");
+        Assert.Equal(string.Empty, Announced(page, "write"));
 
-        page.WaitForAssertion(() => Assert.Equal("polite", page.Find(".lane-write .chat").GetAttribute("aria-live")), Patient);
-        Assert.Empty(page.FindAll(".lane-write pre"));
+        await feed.PushAsync(new SectionDelta(0, "Gannets dive"));
+        Time.Advance(TimeSpan.FromMilliseconds(100));
+        page.WaitForAssertion(() => Assert.Equal("Gannets dive", Announced(page, "write")), Patient);
+        AssertSameElement(page, "#live-write");
+
+        await feed.PushAsync(new SectionDelta(0, " from thirty metres"));
+        Time.Advance(TimeSpan.FromMilliseconds(100));
+        page.WaitForAssertion(() => Assert.Equal("Gannets dive from thirty metres", Announced(page, "write")), Patient);
+        AssertSameElement(page, "#live-write");
+        feed.Complete();
+    }
+
+    [Fact]
+    public async Task No_aria_live_element_sits_in_the_article_the_lanes_or_a_lane()
+    {
+        var (page, feed) = await ActiveRunAsync();
+        await feed.PushAsync(new SectionStarted(0, 1, "Intro"));
+        await feed.PushAsync(new SectionDelta(0, "Gannets dive"));
+        Time.Advance(TimeSpan.FromMilliseconds(100));
+        page.WaitForAssertion(() => Assert.Equal("Gannets dive", Announced(page, "write")), Patient);
+
+        Assert.Equal(4, page.FindAll("[aria-live]").Count);
+        Assert.Empty(page.FindAll(".lanes [aria-live], .lane [aria-live], article [aria-live], article[aria-live], article[aria-atomic]"));
+        var announcer = page.Find(".live-announcer");
+        Assert.Contains("sr", announcer.ClassList);
+        Assert.Equal(4, announcer.QuerySelectorAll("[aria-live]").Length);
+        Assert.Null(announcer.Closest(".lanes"));
+        Assert.Null(announcer.Closest(".lane"));
+        feed.Complete();
+    }
+
+    [Fact]
+    public void A_finished_run_has_no_aria_live_element_and_shows_the_saved_text_in_normal_markup()
+    {
+        Finished();
+        Runs.Events[Id] = [.. Runs.Events[Id], new ChatEntry("read-S1#2", ChatLane.Read, "read-S1", "S1 One", ChatEntryKind.Input, "S1 One: page text (14 characters); page text not kept")];
+        var page = RenderRun();
+
+        page.WaitForAssertion(() => Assert.Contains("page text", page.Find(".lane-read").TextContent, StringComparison.Ordinal), Patient);
+        Assert.Empty(page.FindAll("[aria-live]"));
+        Assert.Empty(page.FindAll("[aria-atomic]"));
+        Assert.NotEmpty(page.FindAll(".lane-read .entry"));
+    }
+
+    [Fact]
+    public async Task A_finished_run_loaded_again_after_it_was_live_has_no_aria_live_element()
+    {
+        var (page, feed) = await ActiveRunAsync();
+        await feed.PushAsync(new ChatEntryLive("read-S1#2", ChatLane.Read, "read-S1", "S1 One", ChatEntryKind.Input, "full page text"));
+        feed.Complete();
+
+        Runs.Feeds.Remove(Id);
+        Runs.Runs[Id] = FakeRunService.Record(Id, RunStatus.Completed);
+        Runs.Events[Id] = [new ChatEntry("read-S1#2", ChatLane.Read, "read-S1", "S1 One", ChatEntryKind.Input, "S1 One: page text (14 characters); page text not kept")];
+        var again = RenderRun();
+
+        again.WaitForAssertion(() => Assert.Contains("page text not kept", again.Find(".lane-read").TextContent, StringComparison.Ordinal), Patient);
+        Assert.Empty(again.FindAll("[aria-live]"));
+    }
+
+    [Fact]
+    public async Task A_dropped_section_reads_dropped_with_no_tick_no_count_and_none_of_its_streamed_text()
+    {
+        var (page, feed) = await ActiveRunAsync();
+        await feed.PushAsync(new SectionStarted(0, 1, "Intro"));
+        await feed.PushAsync(new SectionDelta(0, "half a draft"));
+        Time.Advance(TimeSpan.FromMilliseconds(100));
+        page.WaitForAssertion(() => Assert.Contains("half a draft", page.Find(".lane-write").TextContent, StringComparison.Ordinal), Patient);
+
+        await feed.PushAsync(new SectionWritten(0, "Intro", 0));
+        Time.Advance(TimeSpan.FromMilliseconds(100));
+        page.WaitForAssertion(() => Assert.Contains("dropped", page.Find(".lane-write .chat-t").TextContent, StringComparison.Ordinal), Patient);
+
+        var write = page.Find(".lane-write");
+        Assert.DoesNotContain("half a draft", write.TextContent, StringComparison.Ordinal);
+        Assert.DoesNotContain("chars", write.TextContent, StringComparison.Ordinal);
+        Assert.Empty(page.FindAll(".lane-write .chat-t .ti-check"));
+        Assert.Equal(string.Empty, Announced(page, "write"));
         feed.Complete();
     }
 }
