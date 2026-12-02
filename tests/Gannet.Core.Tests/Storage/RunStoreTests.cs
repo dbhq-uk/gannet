@@ -275,6 +275,22 @@ public class RunStoreTests
     }
 
     [Fact]
+    public async Task The_lost_run_check_uses_the_monotonic_clock_so_a_clock_set_backwards_does_not_stall_it()
+    {
+        var counting = new CountingBlobStore(blobs);
+        var shifted = new BackwardsClock(time);
+        var store = new RunStore(counting, shifted);
+        await store.SaveAsync(Run("local", "Kept?", RunStatus.Completed, time.GetUtcNow()), CancellationToken.None);
+        await store.ListAsync(null, CancellationToken.None);
+        var scansBefore = counting.Scans;
+
+        time.Advance(TimeSpan.FromSeconds(31));
+        shifted.Back = TimeSpan.FromHours(1); // wall time jumps back; the monotonic timestamp keeps its 31 s
+        await store.ListAsync(null, CancellationToken.None);
+        Assert.Equal(1, counting.Scans - scansBefore);
+    }
+
+    [Fact]
     public async Task An_explicit_rebuild_counts_as_the_lost_run_check()
     {
         var counting = new CountingBlobStore(blobs);
@@ -750,4 +766,17 @@ public class RunStoreTests
 
         public Task DeleteAsync(string key, CancellationToken ct) => inner.DeleteAsync(key, ct);
     }
+
+    /// <summary>A clock whose UTC can be set behind the inner one while its monotonic timestamp keeps advancing.</summary>
+    private sealed class BackwardsClock(FakeTimeProvider inner) : TimeProvider
+    {
+        public TimeSpan Back { get; set; }
+
+        public override DateTimeOffset GetUtcNow() => inner.GetUtcNow() - Back;
+
+        public override long GetTimestamp() => inner.GetTimestamp();
+
+        public override long TimestampFrequency => inner.TimestampFrequency;
+    }
 }
+

@@ -21,7 +21,9 @@ public sealed partial class RunStore(IBlobStore blobs, TimeProvider time, ILogge
     private const string IndexKey = "runs/index.json";
     private readonly SemaphoreSlim indexLock = new(1, 1);
     private static readonly TimeSpan LostRunCheckInterval = TimeSpan.FromSeconds(30);
-    private DateTimeOffset? lastLostRunCheck;
+    // Monotonic timestamp of the last lost-run check, long.MinValue for never. The fast path reads it outside the lock,
+    // so it is published with Volatile; wall time is not used because a clock set backwards would stall the check.
+    private long lastLostRunCheck = long.MinValue;
 
     public TimeProvider Time { get; } = time;
 
@@ -166,7 +168,7 @@ public sealed partial class RunStore(IBlobStore blobs, TimeProvider time, ILogge
         try
         {
             await WriteIndexAsync(await ScanRunsAsync(ct), ct);
-            lastLostRunCheck = Time.GetUtcNow(); // this rebuild has just looked at every run file
+            Volatile.Write(ref lastLostRunCheck, Time.GetTimestamp()); // this rebuild has just looked at every run file
         }
         finally
         {
@@ -201,7 +203,7 @@ public sealed partial class RunStore(IBlobStore blobs, TimeProvider time, ILogge
                     index = await RebuildLockedAsync(ct);
                 }
 
-                lastLostRunCheck = Time.GetUtcNow();
+                Volatile.Write(ref lastLostRunCheck, Time.GetTimestamp());
                 return index;
             }
             finally
@@ -220,7 +222,7 @@ public sealed partial class RunStore(IBlobStore blobs, TimeProvider time, ILogge
             }
 
             var rebuilt = await RebuildLockedAsync(ct);
-            lastLostRunCheck = Time.GetUtcNow(); // this rebuild has just looked at every run file
+            Volatile.Write(ref lastLostRunCheck, Time.GetTimestamp()); // this rebuild has just looked at every run file
             return rebuilt;
         }
         finally
@@ -229,7 +231,8 @@ public sealed partial class RunStore(IBlobStore blobs, TimeProvider time, ILogge
         }
     }
 
-    private bool LostRunCheckDue() => lastLostRunCheck is not { } last || Time.GetUtcNow() - last >= LostRunCheckInterval;
+    private bool LostRunCheckDue() =>
+        Volatile.Read(ref lastLostRunCheck) is var last && (last == long.MinValue || Time.GetElapsedTime(last) >= LostRunCheckInterval);
 
     /// <summary>Null when the stored index is missing or cannot be parsed. Call with the lock held to act on that.</summary>
     private async Task<List<RunSummary>?> TryReadIndexAsync(CancellationToken ct)
