@@ -62,6 +62,13 @@ public sealed class ExtractExecutor(RunContext run) : Executor<ResearchState, Re
                 // Another source's key or quota failure stopped this one.
                 return [];
             }
+            catch (Exception e) when (e is not OperationCanceledException)
+            {
+                // Anything gannet did not expect: stop the other sources now, so they spend no more tokens, and let ThrowIfFailed throw this.
+                step.Fail(e);
+                await stop.CancelAsync();
+                return [];
+            }
         }));
 
         step.ThrowIfFailed();

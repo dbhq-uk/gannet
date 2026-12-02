@@ -371,6 +371,41 @@ public class WriteAndAssembleTests
     }
 
     [Fact]
+    public async Task An_unrecognised_exception_in_one_worker_cancels_its_siblings_and_starts_no_more()
+    {
+        using var h = new Harness();
+        var release = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var started = 0;
+        var cancelled = 0;
+        var client = new ScriptedChatClient(async (_, _, ct) =>
+        {
+            if (Interlocked.Increment(ref started) == 3)
+            {
+                throw new InvalidOperationException("a bug");
+            }
+
+            try
+            {
+                await release.Task.WaitAsync(ct);
+            }
+            catch (OperationCanceledException)
+            {
+                Interlocked.Increment(ref cancelled);
+                throw;
+            }
+
+            return ScriptedChatClient.Text(ScriptedResearch.SectionText);
+        });
+        var context = SearchSessionTests.Rebuild(h.Context, main: new ModelHandle("gated", client, new ModelCapabilities(32768, true)), concurrency: 3);
+
+        // The release is never set, so a sibling that is not cancelled would hang: the limit only ends a hung test.
+        await Assert.ThrowsAsync<InvalidOperationException>(() => h.RunStepAsync(new WriteExecutor(context), WithSections(Ready(h), 5)).WaitAsync(TimeSpan.FromSeconds(30)));
+
+        Assert.Equal(2, Volatile.Read(ref cancelled));
+        Assert.Equal(3, Volatile.Read(ref started));
+    }
+
+    [Fact]
     public async Task An_unrecognised_exception_from_the_model_fails_the_step()
     {
         using var h = new Harness();
