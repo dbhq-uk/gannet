@@ -255,6 +255,23 @@ public sealed class RunServiceTests : IAsyncDisposable
         var line = Assert.Single(log.Lines, l => l.Contains("final save", StringComparison.OrdinalIgnoreCase));
         Assert.Contains(started.Id, line, StringComparison.Ordinal);
         Assert.DoesNotContain("SECRET-STORE-DETAIL", line, StringComparison.Ordinal);
+        // The fault is not a research failure, so "Run ... failed" is not logged for it.
+        Assert.DoesNotContain(log.Lines, l => l.Contains($"Run {started.Id} failed", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public async Task A_research_failure_logs_run_failed_and_no_final_save_message()
+    {
+        var log = new CapturingLogger();
+        var (service, host, h) = Start(log: log);
+        h.Overrides["planner"] = _ => ScriptedChatClient.Text("""{"topic":"T","objectives":["o"],"queries":[],"outline":["A"]}""");
+        await host.StartAsync(CancellationToken.None);
+
+        var started = await service.StartAsync(Request(), CancellationToken.None);
+        await UntilAsync(service, started.Id, r => r.Status == RunStatus.Failed);
+
+        Assert.Contains(log.Lines, l => l.Contains($"Run {started.Id} failed", StringComparison.Ordinal));
+        Assert.DoesNotContain(log.Lines, l => l.Contains("final save", StringComparison.OrdinalIgnoreCase));
     }
 
     private sealed class CapturingLogger : ILogger<RunService>

@@ -275,11 +275,18 @@ public sealed partial class RunService(IRunStore store, ResearchRunner runner, I
         catch (Exception e)
         {
             var reason = Describe(e);
-            LogRunFailed(log, record.Id, e);
+            if (!e.Data.Contains(FinalSaveMark))
+            {
+                // A fault on the last save was already logged as such; it is not a research failure.
+                LogRunFailed(log, record.Id, e);
+            }
+
             var finished = new RunFinished(RunStatus.Failed, reason) { At = time.GetUtcNow() };
             await SaveFinishedAsync(running, finished, record with { Status = RunStatus.Failed, FinishedAt = time.GetUtcNow(), Mode = running.Mode ?? record.Mode, Plan = running.LastPlan, Error = reason }, deleteCheckpoints: false);
         }
     }
+
+    private const string FinalSaveMark = "gannet.final-save";
 
     /// <summary>
     /// Saves the log, then the checkpoint clean-up, then the record, then tells the watchers. The record goes before the
@@ -310,6 +317,7 @@ public sealed partial class RunService(IRunStore store, ResearchRunner runner, I
         {
             // Logged apart from "run failed", so a storage fault on the last save is not mistaken for a research failure.
             LogFinalSaveFailed(log, record.Id, e);
+            e.Data[FinalSaveMark] = true;
             throw;
         }
 
