@@ -450,4 +450,56 @@ public class ServiceCatalogTests
         using var provider = BuildProvider([]);
         await Assert.ThrowsAsync<ArgumentException>(() => provider.GetRequiredService<IServiceCatalog>().CheckAsync("nope", "x", CancellationToken.None));
     }
+
+    [Fact]
+    public async Task Check_reports_an_sdk_argument_exception_as_a_failed_check()
+    {
+        var handler = new CountingHandler((_, _, _) => throw new ArgumentException("SECRET-SDK-TEXT"));
+        using var provider = BuildProvider(new() { ["Gannet:Search:tavily:ApiKey"] = "k" }, Stub("gannet-search-tavily", handler));
+
+        var result = await provider.GetRequiredService<IServiceCatalog>().CheckAsync("search", "tavily", CancellationToken.None);
+
+        Assert.False(result.Ok);
+        Assert.Contains(nameof(ArgumentException), result.Message, StringComparison.Ordinal);
+        Assert.DoesNotContain("SECRET", result.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task Check_still_throws_for_an_unknown_service()
+    {
+        using var provider = BuildProvider([]);
+        await Assert.ThrowsAsync<UnknownServiceException>(() => provider.GetRequiredService<IServiceCatalog>().CheckAsync("search", "nope", CancellationToken.None));
+    }
+
+    [Theory]
+    [InlineData("gannet-ollama")]
+    [InlineData("gannet-anthropic")]
+    [InlineData("gannet-model-chat")]
+    [InlineData("gannet-model-server")]
+    public void Model_clients_recycle_pooled_connections_every_five_minutes(string clientName)
+    {
+        using var provider = BuildProvider([]);
+        var options = provider.GetRequiredService<IOptionsMonitor<Microsoft.Extensions.Http.HttpClientFactoryOptions>>().Get(clientName);
+        var builder = new TestHandlerBuilder(provider);
+        foreach (var action in options.HttpMessageHandlerBuilderActions)
+        {
+            action(builder);
+        }
+
+        var handler = Assert.IsType<System.Net.Http.SocketsHttpHandler>(builder.PrimaryHandler);
+        Assert.Equal(TimeSpan.FromMinutes(5), handler.PooledConnectionLifetime);
+    }
+
+    private sealed class TestHandlerBuilder(IServiceProvider services) : Microsoft.Extensions.Http.HttpMessageHandlerBuilder
+    {
+        public override string? Name { get; set; }
+
+        public override HttpMessageHandler PrimaryHandler { get; set; } = new HttpClientHandler();
+
+        public override IList<DelegatingHandler> AdditionalHandlers { get; } = [];
+
+        public override IServiceProvider Services { get; } = services;
+
+        public override HttpMessageHandler Build() => PrimaryHandler;
+    }
 }

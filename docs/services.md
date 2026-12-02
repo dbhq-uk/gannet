@@ -45,8 +45,9 @@ Set `Gannet:Models:<name>:Provider` to one of these.
 - `OpenAICompatible`: the window is what the server reports it is running
   with. If the server does not answer, gannet falls back to its table of
   documented windows for that model ID, then 8,192 tokens. Tool support is
-  `false` unless you set it, because these servers do not report it (a
-  server that answered never takes tool support from the table).
+  `false` unless you set it, because these servers do not report it. The
+  table never decides tool support here, even when the window is pinned or
+  the server did not answer.
 - `OpenRouter`: the window and tool support are what OpenRouter's catalogue
   reports; if it does not answer, 8,192 tokens and no tools.
 - `OpenAI`, `AzureOpenAI`, `Anthropic`, `Gemini` and `DeepSeek`: gannet's
