@@ -260,6 +260,33 @@ public sealed class RunServiceTests : IAsyncDisposable
     }
 
     [Fact]
+    public async Task A_store_timeout_on_the_final_save_is_logged_as_a_final_save_fault_and_not_as_a_failed_run()
+    {
+        // A store's own HTTP timeout surfaces as TaskCanceledException, an OperationCanceledException, though no caller token was cancelled.
+        var log = new CapturingLogger();
+        var (service, host, _) = Start(log: log);
+        var thrown = false;
+        blobs.BeforePut = (key, content) =>
+        {
+            if (!thrown && key.EndsWith("/run.json", StringComparison.Ordinal) && Encoding.UTF8.GetString(content.Span).Contains("\"completed\"", StringComparison.Ordinal))
+            {
+                thrown = true;
+                throw new TaskCanceledException("SECRET-STORE-TIMEOUT");
+            }
+
+            return Task.CompletedTask;
+        };
+        await host.StartAsync(CancellationToken.None);
+
+        var started = await service.StartAsync(Request(), CancellationToken.None);
+        await UntilAsync(service, started.Id, r => r.Status == RunStatus.Failed);
+
+        var line = Assert.Single(log.Lines, l => l.Contains("final save", StringComparison.OrdinalIgnoreCase));
+        Assert.Contains(started.Id, line, StringComparison.Ordinal);
+        Assert.DoesNotContain(log.Lines, l => l.Contains($"Run {started.Id} failed", StringComparison.Ordinal));
+    }
+
+    [Fact]
     public async Task A_research_failure_logs_run_failed_and_no_final_save_message()
     {
         var log = new CapturingLogger();

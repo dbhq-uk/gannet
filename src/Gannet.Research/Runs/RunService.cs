@@ -313,8 +313,9 @@ public sealed partial class RunService(IRunStore store, ResearchRunner runner, I
             // The run's usage is the sum of its model-usage events, which the log holds once for every call (Task 24 ruling).
             await store.SaveAsync(record with { Usage = UsageOf(events) }, CancellationToken.None);
         }
-        catch (Exception e) when (e is not OperationCanceledException)
+        catch (Exception e)
         {
+            // Every call above uses CancellationToken.None, so an OperationCanceledException here is the store's own (an HTTP timeout).
             // Logged apart from "run failed", so a storage fault on the last save is not mistaken for a research failure.
             LogFinalSaveFailed(log, record.Id, e);
             e.Data[FinalSaveMark] = true;
