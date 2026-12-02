@@ -91,9 +91,9 @@ away, and warns that Byparr and SearXNG are then unfiltered.
 After install and after a reboot, check `systemctl --failed` and
 `sudo iptables -S DOCKER-USER`. The unit does not stop Docker if it fails.
 
-If the address in `GANNET_BIND` is a Tailscale address, Docker can start before
-Tailscale after a reboot. gannet then fails to bind and Compose's restart
-policy retries until the address exists.
+If `GANNET_BIND` is a Tailscale address, add `After=tailscaled.service` to
+Docker through a drop-in (`systemctl edit docker.service`), or the bind fails
+after a reboot until Compose's restart policy retries.
 
 Then, from a machine with a clone and SSH access to the host:
 

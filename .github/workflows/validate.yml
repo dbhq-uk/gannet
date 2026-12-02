@@ -66,7 +66,10 @@ jobs:
           if grep -n 'PIN-A-DATED-TAG\|:latest\|<the ' compose.yaml deploy/docker/compose.yaml deploy/docker/byparr/Dockerfile; then echo "Pin every image" >&2; exit 1; fi
 
       - name: Shell scripts pass shellcheck
-        run: shellcheck deploy/docker/egress-firewall.sh deploy/docker/deploy.sh
+        run: shellcheck deploy/docker/*.sh deploy/docker/test/*.sh scripts/*.sh
+
+      - name: deploy.sh first-step messages
+        run: deploy/docker/test/deploy-preflight.sh
 
   site:
     # gannet.dbhq.uk lives in site/ (terraken's layout). This runs its suite on every pull request, so
