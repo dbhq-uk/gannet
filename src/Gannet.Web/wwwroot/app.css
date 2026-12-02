@@ -296,16 +296,16 @@ details.advanced .opts { border-top: 0; padding-top: 0; }
 @keyframes blink { 50% { opacity: 0; } }
 /* Where the browser can show a closed details' content (::details-content), a wide screen shows earlier searches and gutter
    notes always, and their summaries are not needed. Everywhere else the summary stays, so the content can always be opened. */
-.strip .earlier > summary, .gnote details > summary { display: flex; align-items: center; gap: var(--space-1); min-height: var(--target-height); padding: 0 var(--space-1-5); color: var(--c-silver); cursor: pointer; list-style: none; font-size: var(--text-note); }
+.strip .earlier > summary, .gnote > details > summary { display: flex; align-items: center; gap: var(--space-1); min-height: var(--target-height); padding: 0 var(--space-1-5); color: var(--c-silver); cursor: pointer; list-style: none; font-size: var(--text-note); }
 .strip .earlier > summary { border-top: 1px solid var(--c-rule); padding: 0 var(--space-2); color: var(--c-white); }
-.strip .earlier > summary::-webkit-details-marker, .gnote details > summary::-webkit-details-marker { display: none; }
-.strip .earlier > summary i, .gnote details > summary i { transition: transform 0.12s; color: var(--c-muted); }
-.strip .earlier[open] > summary i, .gnote details[open] > summary i { transform: rotate(90deg); }
-.gnote details > summary .ct { margin-left: auto; color: var(--c-muted); }
+.strip .earlier > summary::-webkit-details-marker, .gnote > details > summary::-webkit-details-marker { display: none; }
+.strip .earlier > summary i, .gnote > details > summary i { transition: transform 0.12s; color: var(--c-muted); }
+.strip .earlier[open] > summary i, .gnote > details[open] > summary i { transform: rotate(90deg); }
+.gnote > details > summary .ct { margin-left: auto; color: var(--c-muted); }
 @supports selector(::details-content) {
   @media (min-width: 1100px) {
-    .strip .earlier > summary, .gnote details > summary { display: none; }
-    .strip .earlier::details-content, .gnote details::details-content { content-visibility: visible; display: block; }
+    .strip .earlier > summary, .gnote > details > summary { display: none; }
+    .strip .earlier::details-content, .gnote > details::details-content { content-visibility: visible; display: block; }
   }
 }
 
@@ -377,13 +377,16 @@ details.advanced .opts { border-top: 0; padding-top: 0; }
 .cite:hover { text-decoration-color: var(--c-white); background: var(--c-cite-hover); }
 .gnote { font-family: var(--font-mono); font-size: var(--text-body); line-height: 1.4; letter-spacing: -0.014em; color: var(--c-muted); position: relative; padding-left: var(--space-2); margin-top: var(--space-3px); }
 .gnote::before { content: ""; position: absolute; left: -16px; top: 13px; width: 32px; height: 1px; background: var(--c-tree); }
-.gnote .ni { border-left: 2px solid transparent; padding: 0 0 var(--space-1-5) var(--space-10px); margin-left: calc(-1 * var(--space-1-5)); }
+.gnote .ni { border-left: 2px solid transparent; display: flex; align-items: baseline; gap: var(--space-1); padding: 0 0 var(--space-6px) var(--space-10px); margin-left: calc(-1 * var(--space-1-5)); min-width: 0; }
 .gnote .ni:last-child { padding-bottom: 0; }
-.gnote .ni .h { color: var(--c-white); font-weight: 500; display: block; }
-.gnote .ni .h a { text-decoration: none; }
-.gnote .ni .u { display: block; color: var(--c-muted); overflow-wrap: anywhere; }
-.gnote .ni .s { display: block; color: var(--c-silver); }
+.gnote .ni .h { color: var(--c-white); font-weight: 500; display: flex; gap: var(--space-6px); min-width: 0; flex: 1; text-decoration: none; }
+.gnote .ni .h .num { flex: none; }
+.gnote .ni .h .tt { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+.gnote .ni .s { flex: none; color: var(--c-silver); }
 .gnote .ni .s i { font-size: var(--text-note); color: var(--c-muted); vertical-align: -1px; }
+.gnote .more-notes { margin-top: var(--space-6px); }
+.gnote .more-notes > summary { cursor: pointer; color: var(--c-silver); min-height: var(--cite-size); display: flex; align-items: center; }
+.gnote .more-notes[open] > summary { margin-bottom: var(--space-6px); }
 .references { margin-top: var(--space-5); max-width: 944px; }
 .references h2 { margin-top: 0; }
 .references table, .runs-table, .services-table { width: 100%; border-collapse: collapse; font-family: var(--font-mono); font-size: var(--text-note); --tblr-table-bg: transparent; }

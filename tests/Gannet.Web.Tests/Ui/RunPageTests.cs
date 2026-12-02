@@ -153,10 +153,92 @@ public class RunPageTests : UiTestContext
         var page = RenderRun();
 
         var note = page.Find(".report .gnote").TextContent;
+        Assert.Contains("[1]", note, StringComparison.Ordinal);
         Assert.Contains("One", note, StringComparison.Ordinal);
-        Assert.Contains("78 high", note, StringComparison.Ordinal);
-        Assert.Contains("known publisher", note, StringComparison.Ordinal);
-        Assert.Contains("one.example", note, StringComparison.Ordinal);
+        Assert.Contains("78", note, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void A_gutter_note_entry_holds_no_url_and_no_rules_and_names_its_whole_title()
+    {
+        Finished();
+        var page = RenderRun();
+
+        var entry = page.Find(".report .gnote .ni");
+        Assert.DoesNotContain("one.example", entry.TextContent, StringComparison.Ordinal);
+        Assert.DoesNotContain("known publisher", entry.TextContent, StringComparison.Ordinal);
+        Assert.DoesNotContain("HTTPS", entry.TextContent, StringComparison.Ordinal);
+        Assert.Equal("Reference 1: One", entry.QuerySelector("a.h")!.GetAttribute("aria-label"));
+        Assert.Equal("#ref-1", entry.QuerySelector("a.h")!.GetAttribute("href"));
+    }
+
+    private void ManyCitations(int count)
+    {
+        Finished();
+        var run = Runs.Runs[Id];
+        var refs = Enumerable.Range(1, count).Select(n => new Reference(n, new SourceId(n), new Uri($"https://s{n}.example/"), $"Source {n}", $"Source {n}.")).ToList();
+        var sources = refs.Select(r => new Source(r.Source, r.Url, r.Title, "fake", "q", 0) { Score = new SourceScore(50 + r.Number, CredibilityLevel.Medium, ["HTTPS"]), Included = true }).ToList();
+        var cites = string.Concat(refs.Select(r => $"[{r.Number}]"));
+        var markdown = $"# T\n\n## Diving\n\nThey dive {cites}.\n\n## References\n\n1. x\n";
+        Runs.Runs[Id] = run with { References = refs, Sources = sources, ReportMarkdown = markdown, CitationOffsets = null };
+    }
+
+    [Fact]
+    public void A_paragraph_citing_no_more_than_the_fold_shows_every_source_and_no_disclosure()
+    {
+        ManyCitations(4);
+        var page = RenderRun();
+
+        Assert.Equal(4, page.FindAll(".report .gnote .ni").Count);
+        Assert.Empty(page.FindAll(".report .gnote .more-notes"));
+    }
+
+    [Fact]
+    public void A_paragraph_citing_more_than_the_fold_shows_the_first_four_and_folds_the_rest_in_a_details()
+    {
+        ManyCitations(9);
+        var page = RenderRun();
+
+        var more = page.Find(".report .gnote details.more-notes");
+        Assert.Equal("+5 more", more.QuerySelector("summary")!.TextContent.Trim());
+        Assert.Equal(5, more.QuerySelectorAll(".ni").Length);
+        Assert.Equal(4, page.FindAll(".report .gnote .nis > .ni").Count);
+        Assert.Equal(9, page.FindAll(".report .gnote .ni").Count);
+        Assert.Equal("5", more.QuerySelector(".ni")!.GetAttribute("data-ref"));
+        Assert.False(more.HasAttribute("open"));
+    }
+
+    [Fact]
+    public void Opening_the_disclosure_needs_no_script_it_is_a_details_element()
+    {
+        ManyCitations(6);
+        var page = RenderRun();
+
+        var more = page.Find(".report .gnote details.more-notes");
+        more.SetAttribute("open", string.Empty);
+
+        Assert.True(page.Find(".report .gnote details.more-notes").HasAttribute("open"));
+        Assert.Equal("+2 more", page.Find(".report .gnote details.more-notes > summary").TextContent.Trim());
+    }
+
+    [Fact]
+    public void A_cited_source_that_was_never_read_says_search_result_only_not_a_dash()
+    {
+        Finished();
+        var run = Runs.Runs[Id];
+        Runs.Runs[Id] = run with { Sources = [run.Sources[0] with { PageRead = false, Reader = null }] };
+        var page = RenderRun();
+
+        Assert.Equal("search result only", page.Find(".references tr.refrow .rdr").TextContent.Trim());
+    }
+
+    [Fact]
+    public void A_cited_source_that_was_read_names_its_reader()
+    {
+        Finished();
+        var page = RenderRun();
+
+        Assert.Equal("builtin", page.Find(".references tr.refrow .rdr").TextContent.Trim());
     }
 
     [Fact]

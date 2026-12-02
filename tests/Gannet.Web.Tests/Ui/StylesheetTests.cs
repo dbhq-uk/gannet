@@ -32,6 +32,15 @@ public partial class StylesheetTests
     }
 
     [Fact]
+    public void The_gutter_note_selectors_that_hide_a_summary_reach_only_the_notes_own_drawer_not_the_more_disclosure()
+    {
+        var css = Css();
+
+        Assert.DoesNotContain(".gnote details", css, StringComparison.Ordinal);
+        Assert.Contains(".gnote .ni .h .tt { overflow: hidden; text-overflow: ellipsis", css, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public void The_design_tokens_have_the_design_values()
     {
         var css = Css();

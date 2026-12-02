@@ -280,15 +280,20 @@ mockup never shows a raw `[S1]` in the report. On hover or focus, a 2px white
 left rule appears on its gutter note and reference row. The colour does not
 change.
 
-**Gutter note.** Beside the paragraph that cites it: `[1] Diving`, host in
-mono, score and level with a shield icon, then the rules (`HTTPS, known
-publisher`), joined to the paragraph by a 1px `--c-tree` rule 32px long. One
-note per cited source. At 390px each paragraph's notes move below it as a
-collapsed "Sources for this paragraph" row with a count (a Delphi-style drawer
-row, 44px high).
+**Gutter note.** Beside the paragraph that cites it, one compact entry per
+cited source: `[1]`, a short title and the score with a shield icon, joined to
+the paragraph by a 1px `--c-tree` rule 32px long. The title is cut with an
+ellipsis and its full text is the link's accessible name (`Reference 1:
+Diving`). The URL and the rules are not repeated here; the entry links to its
+`#ref-n` row. A paragraph that cites more than four sources shows the first
+four and a "+N more" disclosure (a `details`, so it opens in place by keyboard
+with no script). At 390px each paragraph's notes move below it as a collapsed
+"Sources for this paragraph" row with a count (a Delphi-style drawer row, 44px
+high), with the same compact entries.
 
 **Reference.** A table row: number, title as a link with the URL under it in
-mono, reader, score. At 390px a row stacks with the number at its left.
+mono, reader, score. The reader is "search result only" for a cited source
+whose page was never read. At 390px a row stacks with the number at its left.
 
 **Recent runs.** On the start page, a list with the question, a state
 (`running` with a green dot, `finished`, `stopped` with an icon) and a muted
