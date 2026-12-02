@@ -46,6 +46,16 @@ public sealed class RequestBuilder(IOptions<GannetOptions> options, IServiceCata
         var search = input.Search ?? defaults.Search ?? catalog.SearchServices[0].Name;
         catalog.GetSearch(search);
         var readers = (input.Readers is { Count: > 0 } ? input.Readers : defaults.EffectiveReaders).ToList();
+        if (readers.Count > catalog.Readers.Count)
+        {
+            throw new ArgumentException($"Name at most {catalog.Readers.Count} readers, one for each that is configured.", nameof(input));
+        }
+
+        if (readers.Distinct(StringComparer.OrdinalIgnoreCase).Count() != readers.Count)
+        {
+            throw new ArgumentException("Name each reader once.", nameof(input));
+        }
+
         foreach (var reader in readers)
         {
             catalog.GetReader(reader);
