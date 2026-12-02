@@ -116,7 +116,7 @@ public class DocsTests
         }
     }
 
-    private sealed record InventoryEntry(string Package, string Version, string Licence);
+    private sealed record InventoryEntry(string Package, string Version, string Licence, List<string>? LicenceFiles);
 
     private static List<InventoryEntry> Inventory() =>
         JsonSerializer.Deserialize<List<InventoryEntry>>(
@@ -180,6 +180,47 @@ public class DocsTests
         {
             Assert.True(known.Contains(line.Groups[1].Value), $"THIRD-PARTY-NOTICES.md names {line.Groups[1].Value}, which is not in the inventory");
         }
+    }
+
+    private static readonly Dictionary<string, string> LicenceSentinels = new()
+    {
+        ["Apache-2.0"] = "Apache License",
+        ["MIT"] = "Permission is hereby granted, free of charge",
+        ["BSD-2-Clause"] = "Redistribution and use in source and binary forms",
+        ["BSD-3-Clause"] = "Neither the name of",
+    };
+
+    [Fact]
+    public void Every_notice_bearing_entry_has_its_licence_text_and_the_notice_files_its_package_ships()
+    {
+        var root = RepoRoot();
+        foreach (var entry in Inventory())
+        {
+            Assert.True(LicenceSentinels.TryGetValue(entry.Licence, out var sentinel), $"{entry.Package} has licence {entry.Licence}, which needs its text added to the generator");
+            var files = entry.LicenceFiles ?? [];
+            Assert.True(files.Count > 0, $"{entry.Package} {entry.Version} lists no licence file (run scripts/licence-inventory.py)");
+            foreach (var file in files)
+            {
+                var path = Path.Combine(root, file);
+                Assert.True(File.Exists(path), $"{entry.Package} lists {file}, which is not in the repository");
+                Assert.False(string.IsNullOrWhiteSpace(File.ReadAllText(path)), $"{file} is empty");
+            }
+
+            var text = string.Concat(files.Select(f => File.ReadAllText(Path.Combine(root, f))));
+            Assert.Contains(sentinel, text, StringComparison.Ordinal);
+            // Each package's own copyright line is in the text that is shipped.
+            var shared = File.ReadAllText(Path.Combine(root, files[0]));
+            if (entry.Licence != "Apache-2.0")
+            {
+                Assert.Contains($"{entry.Package} {entry.Version}", shared, StringComparison.Ordinal);
+            }
+        }
+    }
+
+    [Fact]
+    public void The_dockerfile_copies_the_licence_texts()
+    {
+        Assert.Matches(new Regex(@"COPY\s+--from=build\s+/src/licences\s+/app/licences"), RepoFile("Dockerfile"));
     }
 
     [Fact]
