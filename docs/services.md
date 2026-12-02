@@ -128,7 +128,7 @@ paid reader is tried for it.
   private addresses: gannet checks the address it sends, but the browser
   follows redirects and runs page script itself.
 - `parallel-extract` - output may go into this report only, never into a
-  cache for later queries (Customer Terms s.2(c)(xi) and s.4(b)).
+  cache for later queries (Customer Terms s.2(b), s.2(c)(xi) and s.4(b)).
 - `exa-contents` - terms s.4.2(a) restrict copying or displaying output
   without written permission; kept in memory for this report only.
 
@@ -140,7 +140,7 @@ built-in reader's requests through an HTTP proxy.
 ## Why results are never stored
 
 Some providers' terms limit keeping their results. Parallel's Customer
-Terms s.2(c)(xi) bars reusing outputs from earlier queries for later ones,
-and s.4(b) bars copying, caching or storing them in connection with AI and
+Terms s.2(c)(xi) bars making outputs from previous queries available for
+future uses, and s.4(b) bars copying, caching or storing them in connection with AI and
 data-selling services. So gannet holds page text in memory for one run and
 writes only metadata and findings to disk.
