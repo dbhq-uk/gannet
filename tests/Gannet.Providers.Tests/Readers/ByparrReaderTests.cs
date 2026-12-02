@@ -60,6 +60,18 @@ public class ByparrReaderTests
         private readonly List<(int Count, TaskCompletionSource Signal)> waiters = [];
         private int starts;
 
+        /// <summary>The number of requests that have reached the handler.</summary>
+        public int Starts
+        {
+            get
+            {
+                lock (sync)
+                {
+                    return starts;
+                }
+            }
+        }
+
         /// <summary>Completes once at least this many requests have reached the handler.</summary>
         public Task WhenStarted(int count)
         {
@@ -283,7 +295,7 @@ public class ByparrReaderTests
     [Fact]
     public async Task Cancelling_while_waiting_for_a_browser_is_a_cancellation()
     {
-        var clock = new FakeTimeProvider();
+        var clock = new TimerWatchingClock();
         var handler = new HeldHandler(Ok());
         var options = Options(max: 1, timeout: 30);
         var first = Create(handler, options, clock).ReadAsync(Page, 8000, CancellationToken.None);
@@ -291,11 +303,20 @@ public class ByparrReaderTests
 
         using var cts = new CancellationTokenSource();
         var second = Create(handler, options, clock).ReadAsync(Page, 8000, cts.Token);
+
+        // Both reads have asked for their thirty-second wait for a browser (the first one's was made and dropped when it got the slot).
+        // The second is therefore blocked behind the first, so the cancellation lands while it waits and not before.
+        await clock.WhenTimersCreated(2, TimeSpan.FromSeconds(30)).WaitAsync(Limit);
+        Assert.False(second.IsCompleted);
+        Assert.Equal(1, handler.Starts);
+
         await cts.CancelAsync();
         await Assert.ThrowsAnyAsync<OperationCanceledException>(() => second.WaitAsync(Limit));
+        Assert.False(first.IsCompleted);
+        Assert.Equal(1, handler.Starts);
 
         handler.Release.SetResult();
-        await first.WaitAsync(Limit);
+        Assert.Contains("Air sacs", (await first.WaitAsync(Limit)).Markdown);
     }
 
     [Fact]
