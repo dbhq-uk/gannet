@@ -218,6 +218,25 @@ public class DocsTests
     }
 
     [Fact]
+    public void Every_inventory_licence_file_is_tracked_by_git()
+    {
+        var root = RepoRoot();
+        if (!Directory.Exists(Path.Combine(root, ".git")) && !File.Exists(Path.Combine(root, ".git")))
+        {
+            return;   // an exported source tree has no index to ask
+        }
+
+        var psi = new System.Diagnostics.ProcessStartInfo("git", ["-C", root, "ls-files", "-z"]) { RedirectStandardOutput = true };
+        using var git = System.Diagnostics.Process.Start(psi)!;
+        var tracked = git.StandardOutput.ReadToEnd().Split('\0', StringSplitOptions.RemoveEmptyEntries).ToHashSet(StringComparer.Ordinal);
+        git.WaitForExit();
+        Assert.Equal(0, git.ExitCode);
+
+        var untracked = Inventory().SelectMany(e => e.LicenceFiles ?? []).Distinct().Where(f => !tracked.Contains(f)).ToList();
+        Assert.True(untracked.Count == 0, "Licence files in the inventory that git does not track (check .gitignore):\n" + string.Join("\n", untracked));
+    }
+
+    [Fact]
     public void The_dockerfile_copies_the_licence_texts()
     {
         Assert.Matches(new Regex(@"COPY\s+--from=build\s+/src/licences\s+/app/licences"), RepoFile("Dockerfile"));
@@ -294,7 +313,7 @@ public class DocsTests
     public void Prose_lines_are_wrapped_at_78_columns()
     {
         var root = RepoRoot();
-        var excluded = new[] { Path.Combine(root, "docs", "design"), Path.Combine(root, "docs", "acceptance") };
+        var excluded = new[] { Path.Combine(root, "docs", "design") };
         var markdown = Directory.EnumerateFiles(Path.Combine(root, "docs"), "*.md", SearchOption.AllDirectories)
             .Where(f => !excluded.Any(e => f.StartsWith(e + Path.DirectorySeparatorChar, StringComparison.Ordinal)))
             .Select(f => Path.GetRelativePath(root, f).Replace('\\', '/'))
