@@ -73,6 +73,10 @@ public class OidcOwnerTests
     [InlineData("//evil.example", "/")]
     [InlineData("https://evil.example", "/")]
     [InlineData("javascript:alert(1)", "/")]
+    [InlineData("%2F%2Fevil.example", "/")]
+    [InlineData("%5Cevil.example", "/")]
+    [InlineData("%2F%5Cevil.example", "/")]
+    [InlineData("%252F%252Fevil.example", "/")]
     [InlineData("", "/")]
     [InlineData(null, "/")]
     public void Return_urls_are_local_paths_only(string? url, string expected)

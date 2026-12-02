@@ -2,6 +2,18 @@
 @using Microsoft.AspNetCore.Components.Web
 
 <section class="chat-columns" aria-label="What each stage said">
+    @if (Active)
+    {
+        @* One hidden announcer for the active run. It sits outside the lanes, which become tabs (and are hidden) on a narrow screen, and
+           its four regions exist before any text arrives so the first text is announced. A finished run has none: nothing is announced. *@
+        <div class="sr live-announcer">
+            @foreach (var lane in Lanes)
+            {
+                <div id="live-@Slug(lane)" aria-live="polite" aria-atomic="false">@Model.LiveText[lane]</div>
+            }
+        </div>
+    }
+
     <div class="nav nav-tabs lane-tabs" role="tablist" aria-label="Stage">
         @foreach (var lane in Lanes)
         {
@@ -41,7 +53,7 @@
                     <div class="scroll" tabindex="0" role="region" aria-label="@Label(lane) conversations">
                         @foreach (var chat in chats)
                         {
-                            <article class="chat" aria-live="@(Active ? "polite" : null)" aria-atomic="@(Active ? "false" : null)">
+                            <article class="chat">
                                 <div class="chat-t"><h3>@chat.Title</h3>@ChatState(chat)</div>
                                 @foreach (var entry in chat.Entries.Where(e => e.Kind == ChatEntryKind.Instructions || !hidden.Contains((lane, e.Kind))))
                                 {
@@ -182,7 +194,11 @@
         if (chat.Lane == ChatLane.Write && chat.Chat.StartsWith("write-", StringComparison.Ordinal)
             && int.TryParse(chat.Chat["write-".Length..], out var index) && Model.Sections.TryGetValue(index, out var section))
         {
-            if (section.Done)
+            if (section.Dropped)
+            {
+                <span class="st">dropped</span>
+            }
+            else if (section.Done)
             {
                 <span class="st"><i class="ti ti-check" aria-hidden="true"></i> @section.Characters.ToString("N0") chars</span>
             }

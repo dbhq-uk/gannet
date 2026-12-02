@@ -120,6 +120,21 @@ public sealed partial class ApiKeyModeTests : IDisposable
         Assert.Equal(new Uri("http://localhost" + expected).AbsoluteUri, response.Headers.Location!.AbsoluteUri);
     }
 
+    /// <summary>The value is put in the query as it is, so the server decodes it once (and twice for the double-encoded form).</summary>
+    [Theory]
+    [InlineData("%2F%2Fevil.example")]
+    [InlineData("%5Cevil.example")]
+    [InlineData("%2F%5Cevil.example")]
+    [InlineData("%252F%252Fevil.example")]
+    [InlineData("%252F%255Cevil.example")]
+    public async Task Sign_in_refuses_an_encoded_return_url_that_is_not_a_local_path(string encoded)
+    {
+        var client = factory.CreateClient(new WebApplicationFactoryClientOptions { AllowAutoRedirect = false });
+        var response = await PostSignInAsync(client, DanKey, encoded, alreadyEncoded: true);
+        Assert.Equal(HttpStatusCode.Redirect, response.StatusCode);
+        Assert.Equal("http://localhost/", response.Headers.Location!.AbsoluteUri);
+    }
+
     [Fact]
     public async Task The_cookie_is_http_only_and_same_site_lax_and_not_secure_on_plain_http()
     {
@@ -262,9 +277,9 @@ public sealed partial class ApiKeyModeTests : IDisposable
         Keys(("dan", GoodHash), ("other", ApiKeys.Hash(OtherKey).ToUpperInvariant())).Validate();
     }
 
-    internal static async Task<HttpResponseMessage> PostSignInAsync(HttpClient client, string key, string? returnUrl = null)
+    internal static async Task<HttpResponseMessage> PostSignInAsync(HttpClient client, string key, string? returnUrl = null, bool alreadyEncoded = false)
     {
-        var url = returnUrl is null ? "/signin" : "/signin?ReturnUrl=" + Uri.EscapeDataString(returnUrl);
+        var url = returnUrl is null ? "/signin" : "/signin?ReturnUrl=" + (alreadyEncoded ? returnUrl : Uri.EscapeDataString(returnUrl));
         var page = await client.GetAsync(url);
         var html = await page.Content.ReadAsStringAsync();
         var cookies = page.Headers.TryGetValues("Set-Cookie", out var set) ? set.Select(s => s.Split(';')[0]) : [];

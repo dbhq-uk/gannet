@@ -117,9 +117,9 @@ shown.
 | `--c-ctl` | `#7388ab` | Control borders: inputs, selects, checkboxes, outline buttons, chips |
 | `--c-white` | `#ffffff` | Headings, links, citations, the primary pill |
 | `--c-silver` | `#d6e0f0` | Body text, report text |
-| `--c-muted` | `#92a5c6` | Secondary text, kind labels, URLs |
+| `--c-muted` | `#92a5c6` | Secondary text, kind labels, URLs. Measured at 6.2:1 or better on every background it sits on (canvas, panel, media, hover), above the 4.5:1 minimum |
 | `--c-subtle` | `#7d90b2` | Rail group labels, screen tags |
-| `--c-green` | `#48bb78` | The 6px status dot and the word "live" or "running" beside it. Never a fill |
+| `--c-green` | `#48bb78` | The 6px status dot and the word "live" or "running" beside it. Never a fill, and never the word "Copied" (that is silver, with a check icon) |
 | `--c-amber` | `#e0a43a` | Notices only: text and a 1px edge |
 | `--c-red` | `#f08a8a` | Errors and failures only: text and a 1px edge |
 | `--c-tree` | `#5f759c` | Tree guides in the search strip. Decoration only |
@@ -229,14 +229,15 @@ Kinds and states:
 - `instructions`: folded to one line with a chevron, opens on demand.
 - `note`: muted text (for example "Starts when the search finishes").
 - **live**: the entry that is streaming. A green dot beside its label and a
-  caret after its text. The text is an `aria-live="polite"`,
-  `aria-atomic="false"` region. When it finishes, its saved twin replaces it
-  and it stops being live.
+  caret after its text. The entry itself is not a live region (see
+  Accessibility). When it finishes, its saved twin replaces it and it stops
+  being live.
 - **folded**: long input and results fold to one line (Factory, R11).
 
 **Kind chips.** Toggle buttons with `aria-pressed`. On: 1px `--c-ctl` edge and a
 5px dot. Off: dashed edge, muted text, struck through. Hiding a kind hides its
-entries in that column only. 24px high at 1440px, 32px at 390px.
+entries in that column only. 24px high at 1440px, 32px at 390px (the one control
+under 35px; see Accessibility, Targets).
 
 **Plan summary and gap check.** A well (`--c-media`) in the Plan column. Plan:
 topic, objectives (numbered), searches, outline. Gap check: a row with the
@@ -247,7 +248,9 @@ reply text. One chat per source, titled `S1 Diving`, with the state `done`,
 `reading` (green dot) or `queued`.
 
 **Section.** A Write chat per report section, titled `1 Diving`, with the state
-`written, 412 chars` or `writing` (green dot, live reply, caret).
+`written, 412 chars`, `writing` (green dot, live reply, caret) or `dropped`
+(the writer gave the section up: the word only, no tick, no count, and none of
+the streamed text).
 
 **Notice.** A removed citation. An amber icon, a bold amber label and silver
 text, in a 1px amber edge with an 8px radius and a 4% amber tint. Text and an
@@ -314,14 +317,23 @@ of a control uses `--c-ctl`.
 
 - **Focus is always visible.** `:focus-visible` draws a 2px white outline with
   a 2px offset. Never remove it without a replacement.
-- **Streaming text is a live region.** A live entry has
-  `aria-live="polite"` and `aria-atomic="false"`. A finished entry is not
-  live. The run state line is a `role="status"`.
+- **Streaming text is announced from one hidden announcer.** While a run is
+  active, one visually hidden container (the `.sr` class, never `display: none`
+  or `visibility: hidden`) holds four regions, `live-plan`, `live-search`,
+  `live-read` and `live-write`, each `aria-live="polite"` and
+  `aria-atomic="false"`. It sits outside the lanes, which become tabs and are
+  hidden on a narrow screen. The four regions are there from the first render
+  of an active run and are never replaced. Each holds its lane's latest live
+  text; the saved copy of an entry does not clear it. A finished or replayed
+  run has no live region at all. The run state line is a `role="status"`.
 - **Reduced motion.** Under `prefers-reduced-motion: reduce` the caret is a
   static bar, the live dots do not blink, and chevrons and scrolling do not
   animate.
 - **Targets.** Controls are at least 35px high (44px at 390px). Citations are
-  at least 24 by 24px.
+  at least 24 by 24px. **Exception: the kind chips are 24px high** (`--chip-height`)
+  on desktop, which meets the WCAG 2.2 AA target size (2.5.8, 24 by 24px). The
+  narrow layout raises them to 32px (`--chip-height-narrow`). `StylesheetTests`
+  fails if the token and this line stop agreeing.
 - **Scroll regions** are focusable and labelled, so a keyboard user can scroll
   a column.
 - **Colour is never the only signal.** States have words, and notices have an

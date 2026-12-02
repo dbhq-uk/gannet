@@ -64,6 +64,22 @@ public sealed class ExportEndpointTests : IDisposable
         Assert.Equal(HttpStatusCode.NotFound, (await Client(ApiKeyModeTests.DanKey).GetAsync("/api/runs")).StatusCode);
     }
 
+    [Theory]
+    [InlineData("md", false)]
+    [InlineData("txt", false)]
+    [InlineData("html", false)]
+    [InlineData("md", true)]
+    [InlineData("txt", true)]
+    [InlineData("html", true)]
+    public async Task Exports_forbid_content_sniffing(string format, bool download)
+    {
+        var id = await FinishedRunAsync();
+
+        var response = await Client(ApiKeyModeTests.DanKey).GetAsync($"/runs/{id}/export?format={format}&download={download.ToString().ToLowerInvariant()}");
+
+        Assert.Equal("nosniff", Assert.Single(response.Headers.GetValues("X-Content-Type-Options")));
+    }
+
     [Fact]
     public async Task Another_owners_run_is_a_404_exactly_like_a_missing_one()
     {

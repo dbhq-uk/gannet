@@ -145,4 +145,51 @@ public class TimelineModelTests
 
         Assert.Equal("[S9]", Assert.Single(model.RemovedCitations).Citation);
     }
+
+    [Fact]
+    public void A_dropped_section_loses_its_draft_and_its_stream_entry_and_is_marked_dropped()
+    {
+        var model = new TimelineModel();
+        model.Apply(new SectionStarted(0, 2, "Intro"));
+        model.Apply(new SectionDelta(0, "half a draft"));
+        Assert.Contains(model.Chats[ChatLane.Write].Single().Entries, e => e.Id == "write-0#stream");
+
+        model.Apply(new SectionWritten(0, "Intro", 0));
+
+        var section = model.Sections[0];
+        Assert.Equal(string.Empty, section.Text);
+        Assert.True(section.Dropped);
+        Assert.DoesNotContain(model.Chats[ChatLane.Write].SelectMany(c => c.Entries), e => e.Id == "write-0#stream");
+        Assert.Equal(string.Empty, model.LiveText[ChatLane.Write]);
+    }
+
+    [Fact]
+    public void A_written_section_keeps_its_stream_entry_until_the_saved_reply_arrives()
+    {
+        var model = new TimelineModel();
+        model.Apply(new SectionStarted(0, 1, "Intro"));
+        model.Apply(new SectionDelta(0, "a draft"));
+        model.Apply(new SectionWritten(0, "Intro", 7));
+
+        Assert.False(model.Sections[0].Dropped);
+        Assert.Equal("a draft", model.Sections[0].Text);
+        Assert.Contains(model.Chats[ChatLane.Write].Single().Entries, e => e.Id == "write-0#stream");
+
+        model.Apply(new ChatEntry("write-0#2", ChatLane.Write, "write-0", "Intro", ChatEntryKind.Reply, "the checked text"));
+
+        Assert.DoesNotContain(model.Chats[ChatLane.Write].Single().Entries, e => e.Id == "write-0#stream");
+    }
+
+    [Fact]
+    public void Live_text_is_kept_when_the_saved_copy_of_the_entry_arrives_and_a_saved_only_model_has_none()
+    {
+        var model = new TimelineModel();
+        model.Apply(new ChatEntryLive("plan#1", ChatLane.Plan, "plan", "Planner", ChatEntryKind.Reply, "live words"));
+        model.Apply(new ChatEntry("plan#1", ChatLane.Plan, "plan", "Planner", ChatEntryKind.Reply, "saved; page text not kept"));
+        Assert.Equal("live words", model.LiveText[ChatLane.Plan]);
+
+        var saved = new TimelineModel();
+        saved.Apply(new ChatEntry("plan#1", ChatLane.Plan, "plan", "Planner", ChatEntryKind.Reply, "saved; page text not kept"));
+        Assert.All(saved.LiveText.Values, v => Assert.Equal(string.Empty, v));
+    }
 }
