@@ -218,6 +218,43 @@ public class DocsTests
     }
 
     [Fact]
+    public void Every_mit_and_bsd_package_has_a_copyright_line_taken_verbatim_from_its_shipped_or_saved_upstream_licence()
+    {
+        var root = RepoRoot();
+        var header = new Regex(@"^(\S+ \S+) - \S+$");
+        var statement = new Regex(@"^(Copyright\s+\S|\(c\)\s+\d|\u00a9)");
+        var generated = new[] { "licences/MIT.txt", "licences/BSD-2-Clause.txt", "licences/BSD-3-Clause.txt" }
+            .SelectMany(f => RepoFile(f).Split('\n').Select(l => l.TrimEnd('\r')))
+            .ToList();
+
+        foreach (var entry in Inventory().Where(e => e.Licence is "MIT" or "BSD-2-Clause" or "BSD-3-Clause"))
+        {
+            var at = generated.FindIndex(l => header.Match(l) is { Success: true } m && m.Groups[1].Value == $"{entry.Package} {entry.Version}");
+            Assert.True(at >= 0, $"{entry.Package} {entry.Version} has no block in the generated licence files");
+            var lines = generated.Skip(at + 1).TakeWhile(l => l.Length > 0).ToList();
+            Assert.True(lines.Count > 0 && lines.All(statement.IsMatch), $"{entry.Package} {entry.Version}: its notice block has no copyright line, or holds a line that is not one");
+
+            var sources = (entry.LicenceFiles ?? [])
+                .Where(f => f.StartsWith("licences/packages/", StringComparison.Ordinal))
+                .Select(f => File.ReadAllText(Path.Combine(root, f)).Split('\n').Select(l => l.Trim()).ToHashSet())
+                .ToList();
+            foreach (var line in lines)
+            {
+                Assert.True(sources.Any(set => set.Contains(line)), $"{entry.Package} {entry.Version}: \"{line}\" is not verbatim in its shipped or saved upstream licence");
+            }
+        }
+    }
+
+    [Fact]
+    public void The_notices_never_present_an_apache_clause_or_a_template_as_a_copyright()
+    {
+        var notices = RepoFile("THIRD-PARTY-NOTICES.md");
+        Assert.DoesNotContain("(c) You must", notices, StringComparison.Ordinal);
+        Assert.DoesNotContain("[yyyy]", notices, StringComparison.Ordinal);
+        Assert.DoesNotContain("copyright license to", notices, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public void Every_copyright_line_in_a_generated_licence_file_is_verbatim_in_that_packages_shipped_licence()
     {
         var root = RepoRoot();

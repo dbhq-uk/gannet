@@ -2,11 +2,16 @@
 """Writes docs/licence-inventory.json, THIRD-PARTY-NOTICES.md and licences/ from the restored NuGet graph.
 
 Run `dotnet restore Gannet.slnx` first, then `python3 -I scripts/licence-inventory.py` from the repository root.
+Add `--fetch` to download a missing upstream licence (see below); without it the script never touches the network.
 It reads obj/project.assets.json of every project under src/ (production code, transitive packages included) and each
 package's .nuspec in the NuGet cache. Framework packages (Microsoft.NETCore.App, Microsoft.AspNetCore.App) are left out.
 licences/ holds the licence text for every licence that asks for a notice (Apache-2.0 once, MIT once, each BSD package
-with its own text). Attribution is taken only from the LICENSE or NOTICE file a package ships, verbatim; a package that
-ships none is listed with its licence identifier and source URL and no copyright line (never a synthesised year or holder).
+with its own text). Attribution is taken only from a genuine copyright statement (a line that starts with "Copyright",
+"(c)" or the copyright sign and carries a year or a holder; never an Apache clause label or a template), verbatim,
+from the LICENSE or NOTICE file a package ships. Where an MIT or BSD package ships no copyright line, it comes from the
+LICENSE of the package's own repository at the commit (or version tag) its nuspec names. That file is fetched once with
+`--fetch`, saved as licences/packages/upstream-<owner>-<repo>-<commit>.txt with its source URL on the first lines, and
+committed; later runs read the saved copy. Generation fails when an MIT or BSD package still has no copyright line.
 It also holds a copy of every LICENSE or NOTICE file the packages themselves ship.
 Each inventory entry lists its files under "licenceFiles".
 """
@@ -16,7 +21,9 @@ import glob
 import json
 import os
 import re
+import subprocess
 import sys
+import urllib.request
 import xml.etree.ElementTree as ET
 
 ROOT = os.getcwd()
@@ -26,7 +33,24 @@ NOTICE_LICENCES = ("Apache-2.0", "BSD-2-Clause", "BSD-3-Clause", "MIT")
 PACKAGE_FILE_PREFIXES = ("LICENSE", "LICENCE", "NOTICE", "COPYING", "THIRD-PARTY-NOTICES")
 # Attribution comes only from these files; THIRD-PARTY-NOTICES lists other projects' copyrights, not the package's own.
 ATTRIBUTION_PREFIXES = ("LICENSE", "LICENCE", "NOTICE", "COPYING")
-COPYRIGHT_LINE = re.compile(r"^(Copyright\s+\S|\(c\)\s|\u00a9)")
+UPSTREAM_PREFIX = "upstream-"
+UPSTREAM_NAMES = ("LICENSE", "LICENSE.txt", "LICENSE.md", "LICENSE.TXT", "LICENSE.rst", "license.txt", "License.txt", "COPYING")
+_MARK = re.compile(r"^(Copyright|\(c\)|\u00a9)")
+_YEAR = re.compile(r"\b(19|20)\d\d\b")
+
+
+def is_copyright_statement(line):
+    """True for a genuine copyright statement: it starts with Copyright, (c) or the copyright sign and carries a year
+    or a holder. Apache clause labels such as "(c) You must retain ..." and templates such as "Copyright [yyyy] [name
+    of copyright owner]" are not statements."""
+    line = line.strip()
+    if not _MARK.match(line) or "[" in line or "<" in line:
+        return False
+    if _YEAR.search(line):
+        return True
+    # No year: only a line that starts with the word Copyright may name a holder alone (".NET Foundation and Contributors").
+    rest = re.sub(r"^Copyright\b(\s*(\(c\)|\u00a9))?[\s:]*", "", line)
+    return line.startswith("Copyright") and len(rest) > 1 and not rest.lower().startswith(("notice", "holder"))
 # The standard texts (https://spdx.org/licenses/). The Apache-2.0 text is read from a package that ships it.
 MIT_TERMS = """Permission is hereby granted, free of charge, to any person obtaining a copy
 of this software and associated documentation files (the "Software"), to deal
@@ -97,15 +121,81 @@ def shipped_copyright_lines(pkg_path):
         if os.path.isfile(path) and name.upper().startswith(ATTRIBUTION_PREFIXES):
             for raw in open(path, encoding="utf-8-sig", errors="replace"):
                 line = raw.strip()
-                if COPYRIGHT_LINE.match(line) and line not in found:
+                if is_copyright_statement(line) and line not in found:
                     found.append(line)
     return found
 
 
-def write_licences(entries, copyrights, pkg_dir):
+def tag_commit(repo_url, version):
+    """The commit of a release tag for the version, for a package whose nuspec names no commit or one GitHub does not have."""
+    refs = subprocess.run(["git", "ls-remote", "--tags", repo_url], capture_output=True, text=True, check=True).stdout
+    tags = {}
+    for line in refs.splitlines():
+        sha, ref = line.split("\t")
+        tags[ref.removeprefix("refs/tags/")] = sha
+    for candidate in (f"v{version}", version, f"dotnet-{version}"):
+        # A peeled entry (name^{}) is the commit an annotated tag points at.
+        if candidate + "^{}" in tags:
+            return tags[candidate + "^{}"]
+        if candidate in tags:
+            return tags[candidate]
+    sys.exit(f"{repo_url}: no tag for {version}; add the licence by hand")
+
+
+def upstream_path(repo_url, commit):
+    m = re.match(r"https://(?:www\.)?github\.com/([^/]+)/([^/]+?)(?:\.git)?/?$", repo_url)
+    if not m:
+        sys.exit(f"{repo_url}: not a GitHub repository URL; add the licence by hand")
+    return f"licences/packages/{UPSTREAM_PREFIX}{m.group(1)}-{m.group(2)}-{commit[:12]}.txt".replace("..", "."), m.group(1), m.group(2)
+
+
+def read_upstream(repo_url, nuspec_commit, version, fetch, saved):
+    """The saved upstream licence for a repository at the package's commit (else its version tag), fetching and saving it
+    once when --fetch is given."""
+    if nuspec_commit:
+        rel = upstream_path(repo_url, nuspec_commit)[0]
+        if rel in saved:
+            return rel
+        # A commit GitHub does not have: the saved file for the release tag says so on its header.
+        for other, text in saved.items():
+            if f"Nuspec commit {nuspec_commit} is not on GitHub" in text.split("\n\n", 1)[0]:
+                return other
+        if not fetch:
+            sys.exit(f"{repo_url}@{nuspec_commit[:12]}: no saved licence {rel}; run with --fetch once and commit the file")
+        found = fetch_upstream(repo_url, nuspec_commit, saved)
+        if found:
+            return found
+    commit = tag_commit(repo_url, version)
+    rel = upstream_path(repo_url, commit)[0]
+    if rel in saved:
+        return rel
+    if not fetch:
+        sys.exit(f"{repo_url}@{commit[:12]}: no saved licence {rel}; run with --fetch once and commit the file")
+    note = f"Nuspec commit {nuspec_commit} is not on GitHub; the release tag for {version} is used\n" if nuspec_commit else ""
+    return fetch_upstream(repo_url, commit, saved, note) or sys.exit(f"{repo_url}@{commit[:12]}: no licence file found; add the licence by hand")
+
+
+def fetch_upstream(repo_url, commit, saved, note=""):
+    rel, owner, repo = upstream_path(repo_url, commit)
+    for name in UPSTREAM_NAMES:
+        url = f"https://raw.githubusercontent.com/{owner}/{repo}/{commit}/{name}"
+        try:
+            with urllib.request.urlopen(url, timeout=30) as r:
+                body = r.read().decode("utf-8")
+        except Exception:
+            continue
+        saved[rel] = f"Source: {url}\nRepository: {repo_url} at commit {commit}\n{note}\n" + body
+        return rel
+    return None
+
+
+def write_licences(entries, copyrights, pkg_dir, saved, upstream_rel):
     out_dir = os.path.join(ROOT, "licences")
     shutil.rmtree(out_dir, ignore_errors=True)
     os.makedirs(os.path.join(out_dir, "packages"))
+    for rel in sorted(set(upstream_rel.values())):
+        with open(os.path.join(ROOT, rel), "w", encoding="utf-8") as f:
+            f.write(saved[rel])
 
     def put(rel, body):
         with open(os.path.join(out_dir, rel), "w") as f:
@@ -155,10 +245,17 @@ def write_licences(entries, copyrights, pkg_dir):
                     seen[digest] = "licences/packages/" + f"{e['package']}-{stem}.txt"
                     shutil.copyfile(path, os.path.join(ROOT, seen[digest]))
                 files.append(seen[digest])
+        if key in upstream_rel:
+            files.append(upstream_rel[key])
         e["licenceFiles"] = files
 
 
 def main():
+    fetch = "--fetch" in sys.argv[1:]
+    saved = {}
+    for path in glob.glob(os.path.join(ROOT, "licences", "packages", UPSTREAM_PREFIX + "*.txt")):
+        saved["licences/packages/" + os.path.basename(path)] = open(path, encoding="utf-8").read()
+    upstream_rel = {}
     direct = direct_names()
     packages = {}
     assets = sorted(glob.glob(os.path.join(ROOT, "src", "*", "obj", "project.assets.json")))
@@ -197,8 +294,18 @@ def main():
                         "relationship": "direct" if name.lower() in direct else "transitive"})
         pkg_dir[key] = os.path.join(CACHE, packages[key])
         copyrights[key] = shipped_copyright_lines(pkg_dir[key])
+        if spdx.startswith(("MIT", "BSD")) and not copyrights[key]:
+            if repo is None or not repo.get("url"):
+                sys.exit(f"{key}: ships no copyright line and its nuspec names no repository; add the licence by hand")
+            repo_url = re.sub(r"\.git$", "", repo.get("url"))
+            rel = read_upstream(repo_url, repo.get("commit"), version, fetch, saved)
+            copyrights[key] = [l.strip() for l in saved[rel].splitlines() if is_copyright_statement(l)]
+            copyrights[key] = list(dict.fromkeys(copyrights[key]))
+            upstream_rel[key] = rel
+        if spdx.startswith(("MIT", "BSD")) and not copyrights[key]:
+            sys.exit(f"{key}: {spdx} asks for its copyright notice and no shipped or upstream licence has one")
 
-    write_licences(entries, copyrights, pkg_dir)
+    write_licences(entries, copyrights, pkg_dir, saved, upstream_rel)
     with open(os.path.join(ROOT, "docs", "licence-inventory.json"), "w") as out:
         json.dump(entries, out, indent=2)
         out.write("\n")

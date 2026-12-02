@@ -1,4 +1,5 @@
 Google.Protobuf 3.30.2 - https://github.com/protocolbuffers/protobuf
+Copyright 2008 Google Inc.  All rights reserved.
 
 Redistribution and use in source and binary forms, with or without
 modification, are permitted provided that the following conditions are met:
@@ -10,7 +11,7 @@ modification, are permitted provided that the following conditions are met:
    this list of conditions and the following disclaimer in the documentation
    and/or other materials provided with the distribution.
 
-3. Neither the name of the copyright holder nor the names of its contributors may be used
+3. Neither the name of Google Inc.  All rights reserved nor the names of its contributors may be used
    to endorse or promote products derived from this software without specific
    prior written permission.
 
@@ -28,6 +29,7 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 ------------------------------------------------------------------------------
 
 Polly.Core 8.4.2 - https://github.com/App-vNext/Polly
+Copyright (c) 2015-2023, App vNext
 
 Redistribution and use in source and binary forms, with or without
 modification, are permitted provided that the following conditions are met:
@@ -39,7 +41,7 @@ modification, are permitted provided that the following conditions are met:
    this list of conditions and the following disclaimer in the documentation
    and/or other materials provided with the distribution.
 
-3. Neither the name of the copyright holder nor the names of its contributors may be used
+3. Neither the name of App vNext nor the names of its contributors may be used
    to endorse or promote products derived from this software without specific
    prior written permission.
 
@@ -57,6 +59,7 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 ------------------------------------------------------------------------------
 
 Polly.Extensions 8.4.2 - https://github.com/App-vNext/Polly
+Copyright (c) 2015-2023, App vNext
 
 Redistribution and use in source and binary forms, with or without
 modification, are permitted provided that the following conditions are met:
@@ -68,7 +71,7 @@ modification, are permitted provided that the following conditions are met:
    this list of conditions and the following disclaimer in the documentation
    and/or other materials provided with the distribution.
 
-3. Neither the name of the copyright holder nor the names of its contributors may be used
+3. Neither the name of App vNext nor the names of its contributors may be used
    to endorse or promote products derived from this software without specific
    prior written permission.
 
@@ -86,6 +89,7 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 ------------------------------------------------------------------------------
 
 Polly.RateLimiting 8.4.2 - https://github.com/App-vNext/Polly
+Copyright (c) 2015-2023, App vNext
 
 Redistribution and use in source and binary forms, with or without
 modification, are permitted provided that the following conditions are met:
@@ -97,7 +101,7 @@ modification, are permitted provided that the following conditions are met:
    this list of conditions and the following disclaimer in the documentation
    and/or other materials provided with the distribution.
 
-3. Neither the name of the copyright holder nor the names of its contributors may be used
+3. Neither the name of App vNext nor the names of its contributors may be used
    to endorse or promote products derived from this software without specific
    prior written permission.
 
