@@ -24,6 +24,7 @@ internal sealed class HtmlExtractor
     private readonly string displayName;
     private readonly SemaphoreSlim gate;
     private readonly TimeSpan parseTimeout;
+    private readonly TimeProvider time;
     private readonly bool skipPrefilter;
     private readonly Func<Uri, IHtmlDocument, (bool Readable, string Title, string Content)> readArticle;
     private readonly Func<Uri, string, (string Title, string Markdown)> parse;
@@ -34,8 +35,10 @@ internal sealed class HtmlExtractor
         TimeSpan? parseTimeout = null,
         bool skipPrefilter = false,
         Func<Uri, IHtmlDocument, (bool Readable, string Title, string Content)>? readArticle = null,
-        Func<Uri, string, (string Title, string Markdown)>? parse = null)
+        Func<Uri, string, (string Title, string Markdown)>? parse = null,
+        TimeProvider? time = null)
     {
+        this.time = time ?? TimeProvider.System;
         this.displayName = displayName;
         this.gate = gate ?? SharedGate;
         this.parseTimeout = parseTimeout ?? DefaultParseTimeout;
@@ -62,9 +65,17 @@ internal sealed class HtmlExtractor
         }
 
         // Wait for a slot, for as long as a parse may take. Cancellation here is a cancellation, not a "busy".
-        if (!await gate.WaitAsync(parseTimeout, ct))
+        using (var limit = new CancellationTokenSource(parseTimeout, time))
+        using (var either = CancellationTokenSource.CreateLinkedTokenSource(limit.Token, ct))
         {
-            throw new ServiceFailedException(displayName, "the reader is busy; try the next reader");
+            try
+            {
+                await gate.WaitAsync(either.Token);
+            }
+            catch (OperationCanceledException) when (limit.IsCancellationRequested && !ct.IsCancellationRequested)
+            {
+                throw new ServiceFailedException(displayName, "the reader is busy; try the next reader");
+            }
         }
 
         // Parsing cannot be cancelled. The slot is released when the worker really ends, not when the caller gives up: on a timeout the worker
@@ -83,7 +94,7 @@ internal sealed class HtmlExtractor
 
         try
         {
-            return await done.Task.WaitAsync(parseTimeout, ct);
+            return await done.Task.WaitAsync(parseTimeout, time, ct);
         }
         catch (TimeoutException)
         {

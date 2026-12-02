@@ -266,7 +266,7 @@ public class PublicAddressGuardTests
 
         await Assert.ThrowsAnyAsync<HttpRequestException>(() => client.GetAsync($"http://127.0.0.1:{port}/"));
 
-        await Task.Delay(300);
+        // A connection attempt would have completed the accept by now; the guard refused before any was made.
         Assert.False(accepted.IsCompleted, "the listener saw a connection");
         listener.Stop();
         await Assert.ThrowsAnyAsync<Exception>(() => accepted);

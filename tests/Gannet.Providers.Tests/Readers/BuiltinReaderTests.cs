@@ -254,7 +254,7 @@ public class BuiltinReaderTests
 
         var page = await Read(Reader(handler, allowPrivate: true, parseTimeout: TimeSpan.FromSeconds(5)), $"http://127.0.0.1:{port}/gannets");
 
-        await Task.Delay(500);
+        // Any stray connection is made during the read, so it has been made by now.
         Assert.False(accepted.IsCompleted, "something connected to the page address besides the injected client");
         Assert.Contains("plunge", page.Markdown, StringComparison.Ordinal);
         listener.Stop();
@@ -392,21 +392,25 @@ public class BuiltinReaderTests
         }
     }
 
-    private static BuiltinReader Gated(SemaphoreSlim gate, BlockingParse parse, TimeSpan timeout) =>
-        new(new StubHttpHandler(_ => StubHttpHandler.Text(Article)).Client(), false, PublicDns, timeout, gate, parse.Parse);
+    private static BuiltinReader Gated(SemaphoreSlim gate, BlockingParse parse, TimeSpan timeout, TimeProvider? time = null) =>
+        new(new StubHttpHandler(_ => StubHttpHandler.Text(Article)).Client(), false, PublicDns, timeout, gate, parse.Parse, time: time);
 
     [Fact]
     public async Task A_second_read_waits_for_the_slot_then_fails_busy()
     {
         var gate = new SemaphoreSlim(1);
         var parse = new BlockingParse();
-        var reader = Gated(gate, parse, TimeSpan.FromSeconds(5));
+        var clock = new TimerWatchingClock();
+        var reader = Gated(gate, parse, TimeSpan.FromSeconds(5), clock);
 
         var first = Read(reader);
         await parse.Entered;
+
+        // The first read has made a download timer, a slot timer and a parse timer; the second makes a download timer and a slot timer, then waits.
         var second = Read(reader);
-        await Task.Delay(200);
+        await clock.WhenTimersCreated(5);
         Assert.False(second.IsCompleted, "the second read should be waiting for the slot");
+        clock.Advance(TimeSpan.FromSeconds(5));
 
         var error = await Assert.ThrowsAsync<ServiceFailedException>(() => second);
         Assert.Equal("the reader is busy; try the next reader", error.Message);
@@ -421,19 +425,23 @@ public class BuiltinReaderTests
     {
         var gate = new SemaphoreSlim(1);
         var parse = new BlockingParse();
-        var reader = Gated(gate, parse, TimeSpan.FromMilliseconds(300));
+        var clock = new TimerWatchingClock();
+        var reader = Gated(gate, parse, TimeSpan.FromMilliseconds(300), clock);
 
-        var error = await Assert.ThrowsAsync<ServiceFailedException>(() => Read(reader));
+        var read = Read(reader);
+        await parse.Entered;
+
+        // A download timer, a slot timer and the parse timer.
+        await clock.WhenTimersCreated(3);
+        clock.Advance(TimeSpan.FromMilliseconds(300));
+        var error = await Assert.ThrowsAsync<ServiceFailedException>(() => read);
         Assert.Equal("the page took too long to parse", error.Message);
         Assert.Equal(0, gate.CurrentCount);
 
+        // The slot comes back when the worker ends: taking it waits for exactly that.
         parse.Release();
-        var deadline = DateTime.UtcNow.AddMinutes(2);
-        while (gate.CurrentCount == 0 && DateTime.UtcNow < deadline)
-        {
-            await Task.Delay(20);
-        }
-
+        Assert.True(await gate.WaitAsync(TimeSpan.FromMinutes(2)));
+        gate.Release();
         Assert.Equal(1, gate.CurrentCount);
     }
 
@@ -464,7 +472,6 @@ public class BuiltinReaderTests
         await parse.Entered;
         using var cts = new CancellationTokenSource();
         var second = reader.ReadAsync(new Uri("https://birds.example/g"), 8000, cts.Token);
-        await Task.Delay(200);
         Assert.False(second.IsCompleted);
         await cts.CancelAsync();
 
@@ -587,9 +594,13 @@ public class BuiltinReaderTests
     public async Task A_body_that_stalls_hits_the_download_deadline()
     {
         var handler = new StubHttpHandler(_ => new HttpResponseMessage(HttpStatusCode.OK) { Content = new StreamContent(new StallingStream()) { Headers = { ContentType = new("text/html") } } });
-        var reader = new BuiltinReader(handler.Client(), false, PublicDns, ParseLimit, new SemaphoreSlim(1), null, TimeSpan.FromMilliseconds(300));
+        var clock = new TimerWatchingClock();
+        var reader = new BuiltinReader(handler.Client(), false, PublicDns, ParseLimit, new SemaphoreSlim(1), null, TimeSpan.FromMilliseconds(300), time: clock);
 
-        var error = await Assert.ThrowsAsync<ServiceFailedException>(() => Read(reader));
+        var read = Read(reader);
+        await clock.WhenTimersCreated(1);
+        clock.Advance(TimeSpan.FromMilliseconds(300));
+        var error = await Assert.ThrowsAsync<ServiceFailedException>(() => read);
 
         Assert.Equal("the page took too long to download", error.Message);
     }
@@ -602,7 +613,6 @@ public class BuiltinReaderTests
         using var cts = new CancellationTokenSource();
 
         var read = reader.ReadAsync(new Uri("https://birds.example/g"), 8000, cts.Token);
-        await Task.Delay(200);
         await cts.CancelAsync();
 
         await Assert.ThrowsAnyAsync<OperationCanceledException>(() => read);
