@@ -37,6 +37,15 @@ public sealed class ServiceFailedException(string service, string message) : Ser
 }
 
 /// <summary>
+/// A stored object is over the size cap. It reports the same kind as <see cref="ServiceFailedException"/> (which is sealed), so callers
+/// that switch on <see cref="ServiceException.ErrorKind"/> see no change; the run store catches this type to skip one record.
+/// </summary>
+public sealed class BlobTooLargeException(string service, string message) : ServiceException(service, message)
+{
+    public override string ErrorKind => "failed";
+}
+
+/// <summary>
 /// The site says the page does not exist (404 or 410). The reader chain stops here: no other reader can bring the page back, a browser reader would
 /// return the "not found" page as if it were the page, and a paid reader would charge for it (spec s.5, 30 Nov 2026).
 /// </summary>

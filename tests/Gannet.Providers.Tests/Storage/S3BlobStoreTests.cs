@@ -353,8 +353,9 @@ public class S3BlobStoreTests
             return response;
         });
 
-        var error = await Assert.ThrowsAsync<ServiceFailedException>(() => Store(stub).GetAsync("runs/big.json", CancellationToken.None));
+        var error = await Assert.ThrowsAsync<BlobTooLargeException>(() => Store(stub).GetAsync("runs/big.json", CancellationToken.None));
 
+        Assert.Equal("failed", error.ErrorKind);
         Assert.Contains("too large", error.Message, StringComparison.Ordinal);
     }
 
@@ -363,8 +364,9 @@ public class S3BlobStoreTests
     {
         var stub = new StubHttpHandler(_ => new HttpResponseMessage(HttpStatusCode.OK) { Content = new EndlessContent() });
 
-        var error = await Assert.ThrowsAsync<ServiceFailedException>(() => Store(stub).GetAsync("runs/big.json", CancellationToken.None));
+        var error = await Assert.ThrowsAsync<BlobTooLargeException>(() => Store(stub).GetAsync("runs/big.json", CancellationToken.None));
 
+        Assert.Equal("failed", error.ErrorKind);
         Assert.Contains("too large", error.Message, StringComparison.Ordinal);
     }
 
