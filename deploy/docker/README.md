@@ -66,7 +66,9 @@ to (`~/services/gannet` unless you choose another):
   `openssl rand -hex 32`.
 
 The data folder, `GANNET_DATA` in `.env`, must be owned by the container's
-user, uid 1654:
+user. Set `GANNET_UID` and `GANNET_GID` in `.env` to the folder's owner
+(`id -u`, `id -g`) and no chown is needed. If you leave them blank, the user is
+the image's own, uid 1654:
 
 ```bash
 sudo mkdir -p <folder>/data && sudo chown 1654:1654 <folder>/data
