@@ -608,6 +608,29 @@ public class RunPageTests : UiTestContext
     }
 
     [Fact]
+    public async Task Two_sections_streaming_at_once_keep_the_write_region_on_one_until_it_drops()
+    {
+        var (page, feed) = await ActiveRunAsync();
+        await feed.PushAsync(new SectionStarted(0, 2, "Intro"));
+        await feed.PushAsync(new SectionStarted(1, 2, "Body"));
+        await feed.PushAsync(new SectionDelta(0, "zero text"));
+        await feed.PushAsync(new SectionDelta(1, "one text"));
+        Time.Advance(TimeSpan.FromMilliseconds(100));
+        page.WaitForAssertion(() => Assert.Equal("zero text", Announced(page, "write")), Patient);
+        AssertSameElement(page, "#live-write");
+
+        await feed.PushAsync(new SectionWritten(0, "Intro", 0));
+        Time.Advance(TimeSpan.FromMilliseconds(100));
+        page.WaitForAssertion(() => Assert.Equal("one text", Announced(page, "write")), Patient);
+        AssertSameElement(page, "#live-write");
+
+        await feed.PushAsync(new SectionDelta(1, " and more"));
+        Time.Advance(TimeSpan.FromMilliseconds(100));
+        page.WaitForAssertion(() => Assert.Equal("one text and more", Announced(page, "write")), Patient);
+        feed.Complete();
+    }
+
+    [Fact]
     public async Task No_aria_live_element_sits_in_the_article_the_lanes_or_a_lane()
     {
         var (page, feed) = await ActiveRunAsync();

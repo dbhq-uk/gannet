@@ -164,6 +164,78 @@ public class TimelineModelTests
     }
 
     [Fact]
+    public void Another_sections_start_or_finish_does_not_clear_the_announced_sections_text()
+    {
+        var model = new TimelineModel();
+        model.Apply(new SectionStarted(0, 2, "Intro"));
+        model.Apply(new SectionDelta(0, "first words"));
+        model.Apply(new SectionStarted(1, 2, "Body"));
+        Assert.Equal("first words", model.LiveText[ChatLane.Write]);
+
+        model.Apply(new SectionDelta(1, "second words"));
+        Assert.Equal("first words", model.LiveText[ChatLane.Write]);
+
+        model.Apply(new SectionDelta(0, " more"));
+        Assert.Equal("first words more", model.LiveText[ChatLane.Write]);
+    }
+
+    [Fact]
+    public void A_dropped_announced_section_hands_the_region_to_the_other_streaming_section()
+    {
+        var model = new TimelineModel();
+        model.Apply(new SectionStarted(0, 2, "Intro"));
+        model.Apply(new SectionStarted(1, 2, "Body"));
+        model.Apply(new SectionDelta(0, "zero"));
+        model.Apply(new SectionDelta(1, "one"));
+
+        model.Apply(new SectionWritten(0, "Intro", 0));
+        Assert.Equal("one", model.LiveText[ChatLane.Write]);
+
+        model.Apply(new SectionDelta(1, " goes on"));
+        Assert.Equal("one goes on", model.LiveText[ChatLane.Write]);
+
+        model.Apply(new SectionWritten(1, "Body", 8));
+        Assert.Equal(string.Empty, model.LiveText[ChatLane.Write]);
+    }
+
+    [Fact]
+    public void A_finished_other_section_leaves_the_announced_text_alone()
+    {
+        var model = new TimelineModel();
+        model.Apply(new SectionStarted(0, 2, "Intro"));
+        model.Apply(new SectionStarted(1, 2, "Body"));
+        model.Apply(new SectionDelta(0, "zero"));
+        model.Apply(new SectionDelta(1, "one"));
+
+        model.Apply(new SectionWritten(1, "Body", 3));
+        Assert.Equal("zero", model.LiveText[ChatLane.Write]);
+    }
+
+    [Fact]
+    public void Three_interleaved_sections_hand_the_region_to_the_lowest_index_still_streaming()
+    {
+        var model = new TimelineModel();
+        for (var i = 0; i < 3; i++)
+        {
+            model.Apply(new SectionStarted(i, 3, $"S{i}"));
+        }
+
+        model.Apply(new SectionDelta(1, "b"));
+        model.Apply(new SectionDelta(2, "c"));
+        model.Apply(new SectionDelta(0, "a"));
+        Assert.Equal("b", model.LiveText[ChatLane.Write]);
+
+        model.Apply(new SectionWritten(1, "S1", 1));
+        Assert.Equal("a", model.LiveText[ChatLane.Write]);
+
+        model.Apply(new SectionWritten(0, "S0", 0));
+        Assert.Equal("c", model.LiveText[ChatLane.Write]);
+
+        model.Apply(new SectionWritten(2, "S2", 1));
+        Assert.Equal(string.Empty, model.LiveText[ChatLane.Write]);
+    }
+
+    [Fact]
     public void A_written_section_keeps_its_stream_entry_until_the_saved_reply_arrives()
     {
         var model = new TimelineModel();
