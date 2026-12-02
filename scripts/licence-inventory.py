@@ -243,7 +243,10 @@ def write_licences(entries, copyrights, pkg_dir, saved, upstream_rel):
                 if digest not in seen:
                     stem = os.path.splitext(name)[0].lower()
                     seen[digest] = "licences/packages/" + f"{e['package']}-{stem}.txt"
-                    shutil.copyfile(path, os.path.join(ROOT, seen[digest]))
+                    # Stored with LF line endings, as .gitattributes does for every text file, so a regenerated copy matches the committed one.
+                    with open(path, encoding="utf-8-sig", errors="replace", newline=None) as src, \
+                            open(os.path.join(ROOT, seen[digest]), "w", encoding="utf-8", newline="\n") as dst:
+                        dst.write(src.read())
                 files.append(seen[digest])
         if key in upstream_rel:
             files.append(upstream_rel[key])
