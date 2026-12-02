@@ -19,7 +19,11 @@ public class BodyDeadlineTests
     /// <summary>A body that sends one byte of a JSON document and then stalls until it is cancelled.</summary>
     private sealed class StallingStream : Stream
     {
+        private readonly TaskCompletionSource stalled = new(TaskCreationOptions.RunContinuationsAsynchronously);
         private bool sentFirst;
+
+        /// <summary>Completes when the stream has sent its byte and is waiting for more.</summary>
+        public Task Stalled => stalled.Task;
 
         public override bool CanRead => true;
 
@@ -44,6 +48,7 @@ public class BodyDeadlineTests
                 return 1;
             }
 
+            stalled.TrySetResult();
             await Task.Delay(Timeout.Infinite, cancellationToken);
             return 0;
         }
@@ -98,10 +103,15 @@ public class BodyDeadlineTests
     [Fact]
     public async Task The_callers_cancellation_during_a_body_read_is_not_mapped()
     {
-        using var cts = new CancellationTokenSource(Short);
-        using var response = Stalled();
+        using var cts = new CancellationTokenSource();
+        var stream = new StallingStream();
+        using var response = new HttpResponseMessage(HttpStatusCode.OK) { Content = new StreamContent(stream) };
 
-        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => JsonRead.ParseAsync(response, "Tavily", cts.Token, TimeSpan.FromSeconds(30)));
+        var read = JsonRead.ParseAsync(response, "Tavily", cts.Token, TimeSpan.FromSeconds(30));
+        await stream.Stalled;
+        await cts.CancelAsync();
+
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => read);
     }
 
     [Fact]
