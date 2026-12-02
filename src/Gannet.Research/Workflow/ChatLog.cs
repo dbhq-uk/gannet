@@ -41,7 +41,7 @@ public sealed class ChatLog(Func<RunEvent, ValueTask> emit, ChatLane lane, strin
     /// <summary>A tool result holding page text or snippets: the full text live, the redacted copy saved. The redacted copy is required and must differ from the full text.</summary>
     public ValueTask ToolResultWithResultTextAsync(string full, string redacted) => TwinAsync(ChatEntryKind.ToolResult, full, redacted);
 
-    /// <summary>A reply that may quote page text: the full text live, the redacted copy saved. The redacted copy is required and must differ from the full text.</summary>
+    /// <summary>A reply that may quote page text: the full text live, the redacted copy saved. The redacted copy is required and must differ from the full text. The redacted copy is the saved version of the model's own reply, so it keeps <see cref="ChatEntryKind.Reply"/>; only gannet's own lines are <see cref="ChatEntryKind.Note"/>.</summary>
     public ValueTask ReplyWithResultTextAsync(string full, string redacted) => TwinAsync(ChatEntryKind.Reply, full, redacted);
 
     private ValueTask SavedAsync(ChatEntryKind kind, string text) => emit(new ChatEntry(NextId(), lane, chat, title, kind, text));

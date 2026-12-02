@@ -26,7 +26,7 @@ public sealed partial class PromptLibrary(string? overrideDirectory)
 
     private readonly ConcurrentDictionary<string, (string System, string User)> cache = new(StringComparer.Ordinal);
 
-    [GeneratedRegex(@"\{\{[a-z_]+\}\}")]
+    [GeneratedRegex(@"\{\{[A-Za-z0-9_]+\}\}")]
     private static partial Regex Placeholder();
 
     public Prompt Render(string name, IReadOnlyDictionary<string, object?> values)
