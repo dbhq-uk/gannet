@@ -1,4 +1,5 @@
 using System.Reflection;
+using System.Text.Json;
 using System.Text.RegularExpressions;
 using Gannet.Core.Configuration;
 using Gannet.Web;
@@ -113,5 +114,79 @@ public class DocsTests
         {
             Assert.Matches(new Regex(@"^fetch @\S+ \S+ ""[^""]+"" sha512-[A-Za-z0-9+/]{86}==$"), call);
         }
+    }
+
+    private sealed record InventoryEntry(string Package, string Version, string Licence);
+
+    private static List<InventoryEntry> Inventory() =>
+        JsonSerializer.Deserialize<List<InventoryEntry>>(
+            RepoFile("docs/licence-inventory.json"),
+            new JsonSerializerOptions { PropertyNameCaseInsensitive = true })!;
+
+    private static readonly string[] FrameworkPrefixes = ["Microsoft.NETCore.App", "Microsoft.AspNetCore.App"];
+
+    [Fact]
+    public void Every_production_package_reference_is_in_the_licence_inventory()
+    {
+        var inventory = Inventory().Select(e => e.Package).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        var references = Directory.EnumerateFiles(Path.Combine(RepoRoot(), "src"), "*.csproj", SearchOption.AllDirectories)
+            .SelectMany(f => Regex.Matches(File.ReadAllText(f), "<PackageReference\\s+Include=\"([^\"]+)\"").Select(m => m.Groups[1].Value))
+            .Distinct()
+            .ToList();
+
+        Assert.NotEmpty(references);
+        var missing = references.Where(r => !inventory.Contains(r)).ToList();
+        Assert.True(missing.Count == 0, "Not in docs/licence-inventory.json: " + string.Join(", ", missing));
+    }
+
+    [Fact]
+    public void Every_resolved_package_is_in_the_licence_inventory()
+    {
+        var inventory = Inventory().Select(e => $"{e.Package}/{e.Version}").ToHashSet(StringComparer.OrdinalIgnoreCase);
+        var assets = Directory.EnumerateFiles(Path.Combine(RepoRoot(), "src"), "project.assets.json", SearchOption.AllDirectories).ToList();
+        Assert.NotEmpty(assets);
+
+        var resolved = new SortedSet<string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var file in assets)
+        {
+            using var doc = JsonDocument.Parse(File.ReadAllText(file));
+            foreach (var library in doc.RootElement.GetProperty("libraries").EnumerateObject())
+            {
+                if (library.Value.GetProperty("type").GetString() == "package"
+                    && !FrameworkPrefixes.Any(p => library.Name.StartsWith(p, StringComparison.Ordinal)))
+                {
+                    resolved.Add(library.Name);
+                }
+            }
+        }
+
+        var missing = resolved.Where(r => !inventory.Contains(r)).ToList();
+        Assert.True(missing.Count == 0, "Not in docs/licence-inventory.json (run scripts/licence-inventory.py): " + string.Join(", ", missing));
+    }
+
+    [Fact]
+    public void The_notice_names_every_apache_package_and_nothing_outside_the_inventory()
+    {
+        var notice = RepoFile("THIRD-PARTY-NOTICES.md");
+        var inventory = Inventory();
+
+        foreach (var entry in inventory.Where(e => e.Licence == "Apache-2.0"))
+        {
+            Assert.Contains($"- {entry.Package} {entry.Version} (", notice);
+        }
+
+        var known = inventory.Select(e => $"{e.Package} {e.Version}").ToHashSet(StringComparer.Ordinal);
+        foreach (Match line in Regex.Matches(notice, @"^- (\S+ \S+) \(", RegexOptions.Multiline))
+        {
+            Assert.True(known.Contains(line.Groups[1].Value), $"THIRD-PARTY-NOTICES.md names {line.Groups[1].Value}, which is not in the inventory");
+        }
+    }
+
+    [Fact]
+    public void The_dockerfile_copies_the_notice_next_to_the_licence()
+    {
+        var dockerfile = RepoFile("Dockerfile");
+        Assert.Contains("THIRD-PARTY-NOTICES.md", dockerfile);
+        Assert.Matches(new Regex(@"COPY\s+--from=build\s+/src/LICENSE\s+/src/THIRD-PARTY-NOTICES\.md\s+/app/"), dockerfile);
     }
 }
