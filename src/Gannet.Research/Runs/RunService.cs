@@ -294,15 +294,25 @@ public sealed partial class RunService(IRunStore store, ResearchRunner runner, I
             await saver.CloseAsync();
         }
 
-        IReadOnlyList<RunEvent> events = [.. running.Snapshot(), finished];
-        await store.SaveEventsAsync(record.Id, events, CancellationToken.None);
-        if (deleteCheckpoints)
+        try
         {
-            await DeleteCheckpointsAsync(record.Id);
+            IReadOnlyList<RunEvent> events = [.. running.Snapshot(), finished];
+            await store.SaveEventsAsync(record.Id, events, CancellationToken.None);
+            if (deleteCheckpoints)
+            {
+                await DeleteCheckpointsAsync(record.Id);
+            }
+
+            // The run's usage is the sum of its model-usage events, which the log holds once for every call (Task 24 ruling).
+            await store.SaveAsync(record with { Usage = UsageOf(events) }, CancellationToken.None);
+        }
+        catch (Exception e) when (e is not OperationCanceledException)
+        {
+            // Logged apart from "run failed", so a storage fault on the last save is not mistaken for a research failure.
+            LogFinalSaveFailed(log, record.Id, e);
+            throw;
         }
 
-        // The run's usage is the sum of its model-usage events, which the log holds once for every call (Task 24 ruling).
-        await store.SaveAsync(record with { Usage = UsageOf(events) }, CancellationToken.None);
         running.Publish(finished);
     }
 
@@ -360,6 +370,9 @@ public sealed partial class RunService(IRunStore store, ResearchRunner runner, I
 
     [LoggerMessage(Level = LogLevel.Warning, Message = "Saving the event log of run {RunId} failed; the next save will try again")]
     private static partial void LogEventSaveFailed(ILogger logger, string runId, Exception exception);
+
+    [LoggerMessage(Level = LogLevel.Error, Message = "The final save of run {RunId} failed")]
+    private static partial void LogFinalSaveFailed(ILogger logger, string runId, Exception exception);
 
     [LoggerMessage(Level = LogLevel.Warning, Message = "Run {RunId} failed")]
     private static partial void LogRunFailed(ILogger logger, string runId, Exception exception);
