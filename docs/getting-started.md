@@ -26,7 +26,14 @@ openssl rand -hex 32
 Start gannet, SearXNG and Ollama:
 
 ```
-docker compose --profile ollama up -d --build
+docker compose --profile ollama up -d
+```
+
+This pulls the published image, `ghcr.io/dbhq-uk/gannet:1.0.0`. To build it
+from the code you cloned instead, add `compose.build.yaml`:
+
+```
+docker compose -f compose.yaml -f compose.build.yaml --profile ollama up -d --build
 ```
 
 Pull the two models gannet uses by default, a main model and a fast one:
