@@ -15,6 +15,7 @@ FROM mcr.microsoft.com/dotnet/aspnet:10.0 AS runtime
 WORKDIR /app
 COPY --from=build /app/web .
 COPY --from=build /app/cli /app/cli
+COPY --from=build /src/LICENSE /src/THIRD-PARTY-NOTICES.md /app/
 ENV ASPNETCORE_URLS=http://+:8080 \
     DOTNET_gcServer=0 \
     Gannet__Storage__Path=/data

@@ -13,9 +13,21 @@ REPO="$(git -C "$(dirname "$0")" rev-parse --show-toplevel)"
 SHA="$(git -C "$REPO" rev-parse --short=12 HEAD)"
 
 git -C "$REPO" diff --quiet HEAD -- || { echo "Commit first: deploy.sh ships the committed HEAD, not the working tree." >&2; exit 1; }
-# shellcheck disable=SC2029 # the folder and commit are meant to expand here, on this machine
-ssh "$HOST" "cd ~ && test -f '$DIR/.env' && test -f '$DIR/secret.env' && test -f '$DIR/searxng.env' && mkdir -p '$DIR/releases/$SHA'" \
-  || { echo "Could not reach $HOST, or $HOST:~/$DIR lacks .env, secret.env or searxng.env (deploy/docker/README.md)." >&2; exit 1; }
+# Each check is its own ssh call, so a failure says which step failed. The folder and commit are meant to expand
+# here, on this machine.
+remote() { # remote <failure message> <command on the host>
+  # shellcheck disable=SC2029
+  ssh "$HOST" "cd ~ && $2" >/dev/null 2>&1 || { echo "$1" >&2; exit 1; }
+}
+remote "Could not connect to $HOST over ssh." "true"
+remote "$HOST has no folder ~/$DIR (deploy/docker/README.md says what goes in it)." "test -d '$DIR'"
+for f in .env secret.env searxng.env; do
+  remote "$HOST:~/$DIR/$f is missing (deploy/docker/README.md)." "test -f '$DIR/$f'"
+done
+for f in .env secret.env searxng.env; do
+  remote "$HOST:~/$DIR/$f is not mode 600; run chmod 600 on it (deploy/docker/README.md)." "test \"\$(stat -c %a '$DIR/$f')\" = 600"
+done
+remote "Could not create ~/$DIR/releases/$SHA on $HOST." "mkdir -p '$DIR/releases/$SHA'"
 # shellcheck disable=SC2029
 git -C "$REPO" archive --format=tar HEAD | ssh "$HOST" "tar -x -C ~/'$DIR/releases/$SHA'"
 

@@ -1,4 +1,6 @@
 using System.Reflection;
+using System.Text.Json;
+using System.Text.RegularExpressions;
 using Gannet.Core.Configuration;
 using Gannet.Web;
 using Gannet.Web.Auth;
@@ -7,7 +9,7 @@ namespace Gannet.Web.Tests;
 
 public class DocsTests
 {
-    private static string RepoFile(string relative)
+    private static string RepoRoot()
     {
         var dir = new DirectoryInfo(AppContext.BaseDirectory);
         while (dir is not null && !File.Exists(Path.Combine(dir.FullName, "Gannet.slnx")))
@@ -15,8 +17,10 @@ public class DocsTests
             dir = dir.Parent;
         }
 
-        return File.ReadAllText(Path.Combine(dir!.FullName, relative));
+        return dir!.FullName;
     }
+
+    private static string RepoFile(string relative) => File.ReadAllText(Path.Combine(RepoRoot(), relative));
 
     /// <summary>Every scalar setting as a configuration path, with &lt;name&gt; standing for a dictionary key and 0 for a list index.</summary>
     private static IEnumerable<string> Paths(Type type, string prefix)
@@ -96,5 +100,170 @@ public class DocsTests
                 Assert.False(text.Contains(banned, StringComparison.OrdinalIgnoreCase), $"{file} contains \"{banned}\"");
             }
         }
+    }
+
+    [Fact]
+    public void Vendor_script_pins_a_sha512_for_each_of_its_four_packages()
+    {
+        var calls = RepoFile("scripts/vendor-tabler.sh").Split('\n')
+            .Where(l => l.StartsWith("fetch @", StringComparison.Ordinal))
+            .ToList();
+
+        Assert.Equal(4, calls.Count);
+        foreach (var call in calls)
+        {
+            Assert.Matches(new Regex(@"^fetch @\S+ \S+ ""[^""]+"" sha512-[A-Za-z0-9+/]{86}==$"), call);
+        }
+    }
+
+    private sealed record InventoryEntry(string Package, string Version, string Licence);
+
+    private static List<InventoryEntry> Inventory() =>
+        JsonSerializer.Deserialize<List<InventoryEntry>>(
+            RepoFile("docs/licence-inventory.json"),
+            new JsonSerializerOptions { PropertyNameCaseInsensitive = true })!;
+
+    private static readonly string[] FrameworkPrefixes = ["Microsoft.NETCore.App", "Microsoft.AspNetCore.App"];
+
+    [Fact]
+    public void Every_production_package_reference_is_in_the_licence_inventory()
+    {
+        var inventory = Inventory().Select(e => e.Package).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        var references = Directory.EnumerateFiles(Path.Combine(RepoRoot(), "src"), "*.csproj", SearchOption.AllDirectories)
+            .SelectMany(f => Regex.Matches(File.ReadAllText(f), "<PackageReference\\s+Include=\"([^\"]+)\"").Select(m => m.Groups[1].Value))
+            .Distinct()
+            .ToList();
+
+        Assert.NotEmpty(references);
+        var missing = references.Where(r => !inventory.Contains(r)).ToList();
+        Assert.True(missing.Count == 0, "Not in docs/licence-inventory.json: " + string.Join(", ", missing));
+    }
+
+    [Fact]
+    public void Every_resolved_package_is_in_the_licence_inventory()
+    {
+        var inventory = Inventory().Select(e => $"{e.Package}/{e.Version}").ToHashSet(StringComparer.OrdinalIgnoreCase);
+        var assets = Directory.EnumerateFiles(Path.Combine(RepoRoot(), "src"), "project.assets.json", SearchOption.AllDirectories).ToList();
+        Assert.NotEmpty(assets);
+
+        var resolved = new SortedSet<string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var file in assets)
+        {
+            using var doc = JsonDocument.Parse(File.ReadAllText(file));
+            foreach (var library in doc.RootElement.GetProperty("libraries").EnumerateObject())
+            {
+                if (library.Value.GetProperty("type").GetString() == "package"
+                    && !FrameworkPrefixes.Any(p => library.Name.StartsWith(p, StringComparison.Ordinal)))
+                {
+                    resolved.Add(library.Name);
+                }
+            }
+        }
+
+        var missing = resolved.Where(r => !inventory.Contains(r)).ToList();
+        Assert.True(missing.Count == 0, "Not in docs/licence-inventory.json (run scripts/licence-inventory.py): " + string.Join(", ", missing));
+    }
+
+    [Fact]
+    public void The_notice_names_every_apache_package_and_nothing_outside_the_inventory()
+    {
+        var notice = RepoFile("THIRD-PARTY-NOTICES.md");
+        var inventory = Inventory();
+
+        foreach (var entry in inventory.Where(e => e.Licence == "Apache-2.0"))
+        {
+            Assert.Contains($"- {entry.Package} {entry.Version} (", notice);
+        }
+
+        var known = inventory.Select(e => $"{e.Package} {e.Version}").ToHashSet(StringComparer.Ordinal);
+        foreach (Match line in Regex.Matches(notice, @"^- (\S+ \S+) \(", RegexOptions.Multiline))
+        {
+            Assert.True(known.Contains(line.Groups[1].Value), $"THIRD-PARTY-NOTICES.md names {line.Groups[1].Value}, which is not in the inventory");
+        }
+    }
+
+    [Fact]
+    public void The_dockerfile_copies_the_notice_next_to_the_licence()
+    {
+        var dockerfile = RepoFile("Dockerfile");
+        Assert.Contains("THIRD-PARTY-NOTICES.md", dockerfile);
+        Assert.Matches(new Regex(@"COPY\s+--from=build\s+/src/LICENSE\s+/src/THIRD-PARTY-NOTICES\.md\s+/app/"), dockerfile);
+    }
+
+    [Theory]
+    [InlineData("docs/getting-started.md", "a run interrupted by the client closing is not resumed")]
+    [InlineData("docs/architecture.md", "a source that was never read has no snippet")]
+    [InlineData("docs/services.md", "starts a real browser")]
+    public void The_docs_state_the_behaviour_a_reader_would_not_guess(string file, string phrase)
+    {
+        var text = Regex.Replace(RepoFile(file), @"\s+", " ");
+        Assert.Contains(phrase, text, StringComparison.Ordinal);
+    }
+
+    private const int WrapColumns = 78;
+
+    private static bool IsLinkOrUrl(string line) =>
+        line.Contains("http://", StringComparison.Ordinal) || line.Contains("https://", StringComparison.Ordinal) || line.Contains("](", StringComparison.Ordinal);
+
+    /// <summary>The prose lines of a markdown file past the wrap: fenced code, tables, HTML, images and links are left alone.</summary>
+    private static IEnumerable<string> LongMarkdownLines(string relative)
+    {
+        var fenced = false;
+        var number = 0;
+        foreach (var line in RepoFile(relative).Split('\n'))
+        {
+            number++;
+            var trimmed = line.TrimStart();
+            if (trimmed.StartsWith("```", StringComparison.Ordinal))
+            {
+                fenced = !fenced;
+                continue;
+            }
+
+            if (fenced || line.Length <= WrapColumns || trimmed.StartsWith('|') || trimmed.StartsWith('<') || trimmed.StartsWith("!["))
+            {
+                continue;
+            }
+
+            if (!IsLinkOrUrl(line))
+            {
+                yield return $"{relative}:{number} ({line.Length} columns)";
+            }
+        }
+    }
+
+    /// <summary>The comment prose of a YAML file past the wrap: indented comment text (commands) and links are left alone.</summary>
+    private static IEnumerable<string> LongYamlComments(string relative)
+    {
+        var number = 0;
+        foreach (var line in RepoFile(relative).Split('\n'))
+        {
+            number++;
+            var trimmed = line.TrimStart();
+            if (line.Length <= WrapColumns || !trimmed.StartsWith("# ", StringComparison.Ordinal) || trimmed.StartsWith("#  ", StringComparison.Ordinal) || IsLinkOrUrl(line))
+            {
+                continue;
+            }
+
+            yield return $"{relative}:{number} ({line.Length} columns)";
+        }
+    }
+
+    [Fact]
+    public void Prose_lines_are_wrapped_at_78_columns()
+    {
+        var root = RepoRoot();
+        var excluded = new[] { Path.Combine(root, "docs", "design"), Path.Combine(root, "docs", "acceptance") };
+        var markdown = Directory.EnumerateFiles(Path.Combine(root, "docs"), "*.md", SearchOption.AllDirectories)
+            .Where(f => !excluded.Any(e => f.StartsWith(e + Path.DirectorySeparatorChar, StringComparison.Ordinal)))
+            .Select(f => Path.GetRelativePath(root, f).Replace('\\', '/'))
+            .Append("README.md")
+            .Append("deploy/docker/README.md");
+
+        var long_ = markdown.SelectMany(LongMarkdownLines)
+            .Concat(new[] { "compose.yaml", "deploy/docker/compose.yaml" }.SelectMany(LongYamlComments))
+            .ToList();
+
+        Assert.True(long_.Count == 0, "Prose past 78 columns:\n" + string.Join("\n", long_));
     }
 }

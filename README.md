@@ -64,9 +64,9 @@ configuration and services reference, and how it works.
 It is built and it works, but it is not released yet. The web UI, the command
 line, the REST API and the MCP server all run, with nine search services,
 eight readers (including a self-hosted Byparr browser for pages that block
-plain fetching) and eight kinds of model. You can try it with no keys at all on
-Ollama and SearXNG (see docs/getting-started.md), or on a server of your own
-with deploy/docker. There is no release and no install line yet.
+plain fetching) and eight kinds of model. You can try it with no keys at all
+on Ollama and SearXNG (see docs/getting-started.md), or on a server of your
+own with deploy/docker. There is no release and no install line yet.
 
 ## Inspired by
 

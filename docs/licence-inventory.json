@@ -1,0 +1,646 @@
+[
+  {
+    "package": "AngleSharp",
+    "version": "1.8.5",
+    "licence": "MIT",
+    "source": "https://github.com/AngleSharp/AngleSharp",
+    "relationship": "direct"
+  },
+  {
+    "package": "Anthropic",
+    "version": "12.60.0",
+    "licence": "MIT",
+    "source": "https://www.github.com/anthropics/anthropic-sdk-csharp",
+    "relationship": "direct"
+  },
+  {
+    "package": "AWSSDK.Core",
+    "version": "4.0.102.12",
+    "licence": "Apache-2.0",
+    "source": "https://github.com/aws/aws-sdk-net/",
+    "relationship": "transitive"
+  },
+  {
+    "package": "AWSSDK.S3",
+    "version": "4.0.104.5",
+    "licence": "Apache-2.0",
+    "source": "https://github.com/aws/aws-sdk-net/",
+    "relationship": "direct"
+  },
+  {
+    "package": "Google.Apis.Auth",
+    "version": "1.69.0",
+    "licence": "Apache-2.0",
+    "source": "https://github.com/googleapis/google-api-dotnet-client",
+    "relationship": "transitive"
+  },
+  {
+    "package": "Google.Apis.Core",
+    "version": "1.69.0",
+    "licence": "Apache-2.0",
+    "source": "https://github.com/googleapis/google-api-dotnet-client",
+    "relationship": "transitive"
+  },
+  {
+    "package": "Google.Apis",
+    "version": "1.69.0",
+    "licence": "Apache-2.0",
+    "source": "https://github.com/googleapis/google-api-dotnet-client",
+    "relationship": "transitive"
+  },
+  {
+    "package": "Google.GenAI",
+    "version": "1.26.1",
+    "licence": "Apache-2.0",
+    "source": "https://github.com/googleapis/dotnet-genai",
+    "relationship": "direct"
+  },
+  {
+    "package": "Google.Protobuf",
+    "version": "3.30.2",
+    "licence": "BSD-3-Clause",
+    "source": "https://github.com/protocolbuffers/protobuf",
+    "relationship": "transitive"
+  },
+  {
+    "package": "Markdig",
+    "version": "1.4.2",
+    "licence": "BSD-2-Clause",
+    "source": "https://github.com/xoofx/markdig",
+    "relationship": "direct"
+  },
+  {
+    "package": "Microsoft.Agents.AI.Abstractions",
+    "version": "1.25.0",
+    "licence": "MIT",
+    "source": "https://github.com/microsoft/agent-framework",
+    "relationship": "transitive"
+  },
+  {
+    "package": "Microsoft.Agents.AI.Workflows",
+    "version": "1.25.0",
+    "licence": "MIT",
+    "source": "https://github.com/microsoft/agent-framework",
+    "relationship": "direct"
+  },
+  {
+    "package": "Microsoft.Agents.AI",
+    "version": "1.25.0",
+    "licence": "MIT",
+    "source": "https://github.com/microsoft/agent-framework",
+    "relationship": "direct"
+  },
+  {
+    "package": "Microsoft.AspNetCore.Authentication.OpenIdConnect",
+    "version": "10.0.13",
+    "licence": "MIT",
+    "source": "https://github.com/dotnet/dotnet",
+    "relationship": "direct"
+  },
+  {
+    "package": "Microsoft.AspNetCore.OpenApi",
+    "version": "10.0.13",
+    "licence": "MIT",
+    "source": "https://github.com/dotnet/dotnet",
+    "relationship": "direct"
+  },
+  {
+    "package": "Microsoft.Bcl.Cryptography",
+    "version": "10.0.2",
+    "licence": "MIT",
+    "source": "https://github.com/dotnet/dotnet",
+    "relationship": "transitive"
+  },
+  {
+    "package": "Microsoft.Extensions.AI.Abstractions",
+    "version": "10.11.0",
+    "licence": "MIT",
+    "source": "https://github.com/dotnet/extensions",
+    "relationship": "direct"
+  },
+  {
+    "package": "Microsoft.Extensions.AI.Evaluation",
+    "version": "10.10.0",
+    "licence": "MIT",
+    "source": "https://github.com/dotnet/extensions",
+    "relationship": "transitive"
+  },
+  {
+    "package": "Microsoft.Extensions.AI.OpenAI",
+    "version": "10.11.0",
+    "licence": "MIT",
+    "source": "https://github.com/dotnet/extensions",
+    "relationship": "direct"
+  },
+  {
+    "package": "Microsoft.Extensions.AI",
+    "version": "10.11.0",
+    "licence": "MIT",
+    "source": "https://github.com/dotnet/extensions",
+    "relationship": "direct"
+  },
+  {
+    "package": "Microsoft.Extensions.AmbientMetadata.Application",
+    "version": "10.11.0",
+    "licence": "MIT",
+    "source": "https://github.com/dotnet/extensions",
+    "relationship": "transitive"
+  },
+  {
+    "package": "Microsoft.Extensions.Caching.Abstractions",
+    "version": "10.0.13",
+    "licence": "MIT",
+    "source": "https://github.com/dotnet/dotnet",
+    "relationship": "transitive"
+  },
+  {
+    "package": "Microsoft.Extensions.Compliance.Abstractions",
+    "version": "10.10.0",
+    "licence": "MIT",
+    "source": "https://github.com/dotnet/extensions",
+    "relationship": "transitive"
+  },
+  {
+    "package": "Microsoft.Extensions.Compliance.Abstractions",
+    "version": "10.11.0",
+    "licence": "MIT",
+    "source": "https://github.com/dotnet/extensions",
+    "relationship": "transitive"
+  },
+  {
+    "package": "Microsoft.Extensions.Configuration.Abstractions",
+    "version": "10.0.13",
+    "licence": "MIT",
+    "source": "https://github.com/dotnet/dotnet",
+    "relationship": "transitive"
+  },
+  {
+    "package": "Microsoft.Extensions.Configuration.Binder",
+    "version": "10.0.13",
+    "licence": "MIT",
+    "source": "https://github.com/dotnet/dotnet",
+    "relationship": "transitive"
+  },
+  {
+    "package": "Microsoft.Extensions.Configuration.CommandLine",
+    "version": "10.0.13",
+    "licence": "MIT",
+    "source": "https://github.com/dotnet/dotnet",
+    "relationship": "transitive"
+  },
+  {
+    "package": "Microsoft.Extensions.Configuration.EnvironmentVariables",
+    "version": "10.0.13",
+    "licence": "MIT",
+    "source": "https://github.com/dotnet/dotnet",
+    "relationship": "transitive"
+  },
+  {
+    "package": "Microsoft.Extensions.Configuration.FileExtensions",
+    "version": "10.0.13",
+    "licence": "MIT",
+    "source": "https://github.com/dotnet/dotnet",
+    "relationship": "transitive"
+  },
+  {
+    "package": "Microsoft.Extensions.Configuration.Json",
+    "version": "10.0.13",
+    "licence": "MIT",
+    "source": "https://github.com/dotnet/dotnet",
+    "relationship": "transitive"
+  },
+  {
+    "package": "Microsoft.Extensions.Configuration.UserSecrets",
+    "version": "10.0.13",
+    "licence": "MIT",
+    "source": "https://github.com/dotnet/dotnet",
+    "relationship": "transitive"
+  },
+  {
+    "package": "Microsoft.Extensions.Configuration",
+    "version": "10.0.13",
+    "licence": "MIT",
+    "source": "https://github.com/dotnet/dotnet",
+    "relationship": "transitive"
+  },
+  {
+    "package": "Microsoft.Extensions.DependencyInjection.Abstractions",
+    "version": "10.0.13",
+    "licence": "MIT",
+    "source": "https://github.com/dotnet/dotnet",
+    "relationship": "transitive"
+  },
+  {
+    "package": "Microsoft.Extensions.DependencyInjection.AutoActivation",
+    "version": "10.11.0",
+    "licence": "MIT",
+    "source": "https://github.com/dotnet/extensions",
+    "relationship": "transitive"
+  },
+  {
+    "package": "Microsoft.Extensions.DependencyInjection",
+    "version": "10.0.13",
+    "licence": "MIT",
+    "source": "https://github.com/dotnet/dotnet",
+    "relationship": "transitive"
+  },
+  {
+    "package": "Microsoft.Extensions.Diagnostics.Abstractions",
+    "version": "10.0.13",
+    "licence": "MIT",
+    "source": "https://github.com/dotnet/dotnet",
+    "relationship": "transitive"
+  },
+  {
+    "package": "Microsoft.Extensions.Diagnostics.ExceptionSummarization",
+    "version": "10.11.0",
+    "licence": "MIT",
+    "source": "https://github.com/dotnet/extensions",
+    "relationship": "transitive"
+  },
+  {
+    "package": "Microsoft.Extensions.Diagnostics",
+    "version": "10.0.13",
+    "licence": "MIT",
+    "source": "https://github.com/dotnet/dotnet",
+    "relationship": "transitive"
+  },
+  {
+    "package": "Microsoft.Extensions.FileProviders.Abstractions",
+    "version": "10.0.13",
+    "licence": "MIT",
+    "source": "https://github.com/dotnet/dotnet",
+    "relationship": "transitive"
+  },
+  {
+    "package": "Microsoft.Extensions.FileProviders.Physical",
+    "version": "10.0.13",
+    "licence": "MIT",
+    "source": "https://github.com/dotnet/dotnet",
+    "relationship": "transitive"
+  },
+  {
+    "package": "Microsoft.Extensions.FileSystemGlobbing",
+    "version": "10.0.13",
+    "licence": "MIT",
+    "source": "https://github.com/dotnet/dotnet",
+    "relationship": "transitive"
+  },
+  {
+    "package": "Microsoft.Extensions.Hosting.Abstractions",
+    "version": "10.0.13",
+    "licence": "MIT",
+    "source": "https://github.com/dotnet/dotnet",
+    "relationship": "transitive"
+  },
+  {
+    "package": "Microsoft.Extensions.Hosting",
+    "version": "10.0.13",
+    "licence": "MIT",
+    "source": "https://github.com/dotnet/dotnet",
+    "relationship": "direct"
+  },
+  {
+    "package": "Microsoft.Extensions.Http.Diagnostics",
+    "version": "10.11.0",
+    "licence": "MIT",
+    "source": "https://github.com/dotnet/extensions",
+    "relationship": "transitive"
+  },
+  {
+    "package": "Microsoft.Extensions.Http.Resilience",
+    "version": "10.11.0",
+    "licence": "MIT",
+    "source": "https://github.com/dotnet/extensions",
+    "relationship": "direct"
+  },
+  {
+    "package": "Microsoft.Extensions.Http",
+    "version": "10.0.13",
+    "licence": "MIT",
+    "source": "https://github.com/dotnet/dotnet",
+    "relationship": "transitive"
+  },
+  {
+    "package": "Microsoft.Extensions.Logging.Abstractions",
+    "version": "10.0.13",
+    "licence": "MIT",
+    "source": "https://github.com/dotnet/dotnet",
+    "relationship": "direct"
+  },
+  {
+    "package": "Microsoft.Extensions.Logging.Configuration",
+    "version": "10.0.13",
+    "licence": "MIT",
+    "source": "https://github.com/dotnet/dotnet",
+    "relationship": "transitive"
+  },
+  {
+    "package": "Microsoft.Extensions.Logging.Console",
+    "version": "10.0.13",
+    "licence": "MIT",
+    "source": "https://github.com/dotnet/dotnet",
+    "relationship": "transitive"
+  },
+  {
+    "package": "Microsoft.Extensions.Logging.Debug",
+    "version": "10.0.13",
+    "licence": "MIT",
+    "source": "https://github.com/dotnet/dotnet",
+    "relationship": "transitive"
+  },
+  {
+    "package": "Microsoft.Extensions.Logging.EventLog",
+    "version": "10.0.13",
+    "licence": "MIT",
+    "source": "https://github.com/dotnet/dotnet",
+    "relationship": "transitive"
+  },
+  {
+    "package": "Microsoft.Extensions.Logging.EventSource",
+    "version": "10.0.13",
+    "licence": "MIT",
+    "source": "https://github.com/dotnet/dotnet",
+    "relationship": "transitive"
+  },
+  {
+    "package": "Microsoft.Extensions.Logging",
+    "version": "10.0.13",
+    "licence": "MIT",
+    "source": "https://github.com/dotnet/dotnet",
+    "relationship": "transitive"
+  },
+  {
+    "package": "Microsoft.Extensions.ObjectPool",
+    "version": "10.0.12",
+    "licence": "MIT",
+    "source": "https://github.com/dotnet/dotnet",
+    "relationship": "transitive"
+  },
+  {
+    "package": "Microsoft.Extensions.ObjectPool",
+    "version": "10.0.13",
+    "licence": "MIT",
+    "source": "https://github.com/dotnet/dotnet",
+    "relationship": "transitive"
+  },
+  {
+    "package": "Microsoft.Extensions.Options.ConfigurationExtensions",
+    "version": "10.0.13",
+    "licence": "MIT",
+    "source": "https://github.com/dotnet/dotnet",
+    "relationship": "direct"
+  },
+  {
+    "package": "Microsoft.Extensions.Options",
+    "version": "10.0.13",
+    "licence": "MIT",
+    "source": "https://github.com/dotnet/dotnet",
+    "relationship": "transitive"
+  },
+  {
+    "package": "Microsoft.Extensions.Primitives",
+    "version": "10.0.13",
+    "licence": "MIT",
+    "source": "https://github.com/dotnet/dotnet",
+    "relationship": "transitive"
+  },
+  {
+    "package": "Microsoft.Extensions.Resilience",
+    "version": "10.11.0",
+    "licence": "MIT",
+    "source": "https://github.com/dotnet/extensions",
+    "relationship": "transitive"
+  },
+  {
+    "package": "Microsoft.Extensions.Telemetry.Abstractions",
+    "version": "10.11.0",
+    "licence": "MIT",
+    "source": "https://github.com/dotnet/extensions",
+    "relationship": "transitive"
+  },
+  {
+    "package": "Microsoft.Extensions.Telemetry",
+    "version": "10.11.0",
+    "licence": "MIT",
+    "source": "https://github.com/dotnet/extensions",
+    "relationship": "transitive"
+  },
+  {
+    "package": "Microsoft.Extensions.VectorData.Abstractions",
+    "version": "10.10.0",
+    "licence": "MIT",
+    "source": "https://github.com/dotnet/extensions",
+    "relationship": "transitive"
+  },
+  {
+    "package": "Microsoft.IdentityModel.Abstractions",
+    "version": "8.23.0",
+    "licence": "MIT",
+    "source": "https://github.com/AzureAD/azure-activedirectory-identitymodel-extensions-for-dotnet",
+    "relationship": "transitive"
+  },
+  {
+    "package": "Microsoft.IdentityModel.JsonWebTokens",
+    "version": "8.23.0",
+    "licence": "MIT",
+    "source": "https://github.com/AzureAD/azure-activedirectory-identitymodel-extensions-for-dotnet",
+    "relationship": "direct"
+  },
+  {
+    "package": "Microsoft.IdentityModel.Logging",
+    "version": "8.23.0",
+    "licence": "MIT",
+    "source": "https://github.com/AzureAD/azure-activedirectory-identitymodel-extensions-for-dotnet",
+    "relationship": "transitive"
+  },
+  {
+    "package": "Microsoft.IdentityModel.Protocols.OpenIdConnect",
+    "version": "8.19.2",
+    "licence": "MIT",
+    "source": "https://github.com/AzureAD/azure-activedirectory-identitymodel-extensions-for-dotnet",
+    "relationship": "transitive"
+  },
+  {
+    "package": "Microsoft.IdentityModel.Protocols",
+    "version": "8.19.2",
+    "licence": "MIT",
+    "source": "https://github.com/AzureAD/azure-activedirectory-identitymodel-extensions-for-dotnet",
+    "relationship": "transitive"
+  },
+  {
+    "package": "Microsoft.IdentityModel.Tokens",
+    "version": "8.23.0",
+    "licence": "MIT",
+    "source": "https://github.com/AzureAD/azure-activedirectory-identitymodel-extensions-for-dotnet",
+    "relationship": "transitive"
+  },
+  {
+    "package": "Microsoft.ML.Tokenizers",
+    "version": "2.0.0",
+    "licence": "MIT",
+    "source": "https://github.com/dotnet/machinelearning",
+    "relationship": "transitive"
+  },
+  {
+    "package": "Microsoft.OpenApi",
+    "version": "2.12.2",
+    "licence": "MIT",
+    "source": "https://github.com/Microsoft/OpenAPI.NET",
+    "relationship": "transitive"
+  },
+  {
+    "package": "MimeTypes",
+    "version": "2.5.2",
+    "licence": "Apache-2.0",
+    "source": "https://github.com/khellang/MimeTypes",
+    "relationship": "transitive"
+  },
+  {
+    "package": "ModelContextProtocol.AspNetCore",
+    "version": "2.3.0",
+    "licence": "Apache-2.0",
+    "source": "https://github.com/modelcontextprotocol/csharp-sdk",
+    "relationship": "direct"
+  },
+  {
+    "package": "ModelContextProtocol.Core",
+    "version": "2.3.0",
+    "licence": "Apache-2.0",
+    "source": "https://github.com/modelcontextprotocol/csharp-sdk",
+    "relationship": "transitive"
+  },
+  {
+    "package": "ModelContextProtocol",
+    "version": "2.3.0",
+    "licence": "Apache-2.0",
+    "source": "https://github.com/modelcontextprotocol/csharp-sdk",
+    "relationship": "direct"
+  },
+  {
+    "package": "Newtonsoft.Json",
+    "version": "13.0.3",
+    "licence": "MIT",
+    "source": "https://github.com/JamesNK/Newtonsoft.Json",
+    "relationship": "transitive"
+  },
+  {
+    "package": "OllamaSharp",
+    "version": "5.5.0",
+    "licence": "MIT",
+    "source": "https://github.com/awaescher/OllamaSharp",
+    "relationship": "direct"
+  },
+  {
+    "package": "OpenAI",
+    "version": "2.14.0",
+    "licence": "MIT",
+    "source": "https://github.com/openai/openai-dotnet",
+    "relationship": "direct"
+  },
+  {
+    "package": "OpenTelemetry.Api",
+    "version": "1.18.0",
+    "licence": "Apache-2.0",
+    "source": "https://github.com/open-telemetry/opentelemetry-dotnet",
+    "relationship": "transitive"
+  },
+  {
+    "package": "Polly.Core",
+    "version": "8.4.2",
+    "licence": "BSD-3-Clause",
+    "source": "https://github.com/App-vNext/Polly",
+    "relationship": "transitive"
+  },
+  {
+    "package": "Polly.Extensions",
+    "version": "8.4.2",
+    "licence": "BSD-3-Clause",
+    "source": "https://github.com/App-vNext/Polly",
+    "relationship": "transitive"
+  },
+  {
+    "package": "Polly.RateLimiting",
+    "version": "8.4.2",
+    "licence": "BSD-3-Clause",
+    "source": "https://github.com/App-vNext/Polly",
+    "relationship": "transitive"
+  },
+  {
+    "package": "ReverseMarkdown",
+    "version": "6.2.1",
+    "licence": "MIT",
+    "source": "https://github.com/mysticmind/reversemarkdown-net",
+    "relationship": "direct"
+  },
+  {
+    "package": "SmartReader",
+    "version": "0.11.1",
+    "licence": "Apache-2.0",
+    "source": "https://github.com/strumenta/SmartReader",
+    "relationship": "direct"
+  },
+  {
+    "package": "System.ClientModel",
+    "version": "1.15.0",
+    "licence": "MIT",
+    "source": "https://github.com/Azure/azure-sdk-for-net",
+    "relationship": "transitive"
+  },
+  {
+    "package": "System.CodeDom",
+    "version": "7.0.0",
+    "licence": "MIT",
+    "source": "https://github.com/dotnet/runtime",
+    "relationship": "transitive"
+  },
+  {
+    "package": "System.CommandLine",
+    "version": "2.0.13",
+    "licence": "MIT",
+    "source": "https://github.com/dotnet/dotnet",
+    "relationship": "direct"
+  },
+  {
+    "package": "System.Diagnostics.EventLog",
+    "version": "10.0.13",
+    "licence": "MIT",
+    "source": "https://github.com/dotnet/dotnet",
+    "relationship": "transitive"
+  },
+  {
+    "package": "System.IdentityModel.Tokens.Jwt",
+    "version": "8.19.2",
+    "licence": "MIT",
+    "source": "https://github.com/AzureAD/azure-activedirectory-identitymodel-extensions-for-dotnet",
+    "relationship": "transitive"
+  },
+  {
+    "package": "System.Management",
+    "version": "7.0.2",
+    "licence": "MIT",
+    "source": "https://github.com/dotnet/runtime",
+    "relationship": "transitive"
+  },
+  {
+    "package": "System.Memory.Data",
+    "version": "10.0.9",
+    "licence": "MIT",
+    "source": "https://github.com/dotnet/dotnet",
+    "relationship": "transitive"
+  },
+  {
+    "package": "System.Numerics.Tensors",
+    "version": "10.0.13",
+    "licence": "MIT",
+    "source": "https://github.com/dotnet/dotnet",
+    "relationship": "transitive"
+  },
+  {
+    "package": "System.Threading.RateLimiting",
+    "version": "8.0.0",
+    "licence": "MIT",
+    "source": "https://github.com/dotnet/runtime",
+    "relationship": "transitive"
+  }
+]
