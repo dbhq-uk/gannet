@@ -69,12 +69,12 @@ configuration and services reference, and how it works.
 
 ## Where it stands
 
-Released as [v1.0.0](CHANGELOG.md). The web UI, the command line, the REST API
-and the MCP server all run, with nine search services, eight readers (including
-a self-hosted Byparr browser for pages that block plain fetching) and eight
-kinds of model. You can try it with no keys at all on Ollama and SearXNG (see
-docs/getting-started.md), or on a server of your own with deploy/docker. The
-image is multi-architecture (linux/amd64 and linux/arm64).
+Released as [v1.0.0](CHANGELOG.md). The web UI, the command line, the REST
+API and the MCP server all run, with nine search services, eight readers
+(including a self-hosted Byparr browser for pages that block plain fetching)
+and eight kinds of model. You can try it with no keys at all on Ollama and
+SearXNG (see docs/getting-started.md), or on a server of your own with
+deploy/docker. The image is multi-architecture (linux/amd64 and linux/arm64).
 
 ## Inspired by
 
