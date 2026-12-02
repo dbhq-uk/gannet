@@ -1,80 +1,161 @@
 The MIT License (MIT)
 
-Copyright 2013-2026, AngleSharp. (AngleSharp 1.8.5)
-Copyright 2026 Anthropic (Anthropic 12.60.0)
-© Microsoft Corporation. All rights reserved. (Microsoft.Agents.AI.Abstractions 1.25.0)
-© Microsoft Corporation. All rights reserved. (Microsoft.Agents.AI.Workflows 1.25.0)
-© Microsoft Corporation. All rights reserved. (Microsoft.Agents.AI 1.25.0)
-© Microsoft Corporation. All rights reserved. (Microsoft.AspNetCore.Authentication.OpenIdConnect 10.0.13)
-© Microsoft Corporation. All rights reserved. (Microsoft.AspNetCore.OpenApi 10.0.13)
-© Microsoft Corporation. All rights reserved. (Microsoft.Bcl.Cryptography 10.0.2)
-© Microsoft Corporation. All rights reserved. (Microsoft.Extensions.AI.Abstractions 10.11.0)
-© Microsoft Corporation. All rights reserved. (Microsoft.Extensions.AI.Evaluation 10.10.0)
-© Microsoft Corporation. All rights reserved. (Microsoft.Extensions.AI.OpenAI 10.11.0)
-© Microsoft Corporation. All rights reserved. (Microsoft.Extensions.AI 10.11.0)
-© Microsoft Corporation. All rights reserved. (Microsoft.Extensions.AmbientMetadata.Application 10.11.0)
-© Microsoft Corporation. All rights reserved. (Microsoft.Extensions.Caching.Abstractions 10.0.13)
-© Microsoft Corporation. All rights reserved. (Microsoft.Extensions.Compliance.Abstractions 10.10.0)
-© Microsoft Corporation. All rights reserved. (Microsoft.Extensions.Compliance.Abstractions 10.11.0)
-© Microsoft Corporation. All rights reserved. (Microsoft.Extensions.Configuration.Abstractions 10.0.13)
-© Microsoft Corporation. All rights reserved. (Microsoft.Extensions.Configuration.Binder 10.0.13)
-© Microsoft Corporation. All rights reserved. (Microsoft.Extensions.Configuration.CommandLine 10.0.13)
-© Microsoft Corporation. All rights reserved. (Microsoft.Extensions.Configuration.EnvironmentVariables 10.0.13)
-© Microsoft Corporation. All rights reserved. (Microsoft.Extensions.Configuration.FileExtensions 10.0.13)
-© Microsoft Corporation. All rights reserved. (Microsoft.Extensions.Configuration.Json 10.0.13)
-© Microsoft Corporation. All rights reserved. (Microsoft.Extensions.Configuration.UserSecrets 10.0.13)
-© Microsoft Corporation. All rights reserved. (Microsoft.Extensions.Configuration 10.0.13)
-© Microsoft Corporation. All rights reserved. (Microsoft.Extensions.DependencyInjection.Abstractions 10.0.13)
-© Microsoft Corporation. All rights reserved. (Microsoft.Extensions.DependencyInjection.AutoActivation 10.11.0)
-© Microsoft Corporation. All rights reserved. (Microsoft.Extensions.DependencyInjection 10.0.13)
-© Microsoft Corporation. All rights reserved. (Microsoft.Extensions.Diagnostics.Abstractions 10.0.13)
-© Microsoft Corporation. All rights reserved. (Microsoft.Extensions.Diagnostics.ExceptionSummarization 10.11.0)
-© Microsoft Corporation. All rights reserved. (Microsoft.Extensions.Diagnostics 10.0.13)
-© Microsoft Corporation. All rights reserved. (Microsoft.Extensions.FileProviders.Abstractions 10.0.13)
-© Microsoft Corporation. All rights reserved. (Microsoft.Extensions.FileProviders.Physical 10.0.13)
-© Microsoft Corporation. All rights reserved. (Microsoft.Extensions.FileSystemGlobbing 10.0.13)
-© Microsoft Corporation. All rights reserved. (Microsoft.Extensions.Hosting.Abstractions 10.0.13)
-© Microsoft Corporation. All rights reserved. (Microsoft.Extensions.Hosting 10.0.13)
-© Microsoft Corporation. All rights reserved. (Microsoft.Extensions.Http.Diagnostics 10.11.0)
-© Microsoft Corporation. All rights reserved. (Microsoft.Extensions.Http.Resilience 10.11.0)
-© Microsoft Corporation. All rights reserved. (Microsoft.Extensions.Http 10.0.13)
-© Microsoft Corporation. All rights reserved. (Microsoft.Extensions.Logging.Abstractions 10.0.13)
-© Microsoft Corporation. All rights reserved. (Microsoft.Extensions.Logging.Configuration 10.0.13)
-© Microsoft Corporation. All rights reserved. (Microsoft.Extensions.Logging.Console 10.0.13)
-© Microsoft Corporation. All rights reserved. (Microsoft.Extensions.Logging.Debug 10.0.13)
-© Microsoft Corporation. All rights reserved. (Microsoft.Extensions.Logging.EventLog 10.0.13)
-© Microsoft Corporation. All rights reserved. (Microsoft.Extensions.Logging.EventSource 10.0.13)
-© Microsoft Corporation. All rights reserved. (Microsoft.Extensions.Logging 10.0.13)
-© Microsoft Corporation. All rights reserved. (Microsoft.Extensions.ObjectPool 10.0.12)
-© Microsoft Corporation. All rights reserved. (Microsoft.Extensions.ObjectPool 10.0.13)
-© Microsoft Corporation. All rights reserved. (Microsoft.Extensions.Options.ConfigurationExtensions 10.0.13)
-© Microsoft Corporation. All rights reserved. (Microsoft.Extensions.Options 10.0.13)
-© Microsoft Corporation. All rights reserved. (Microsoft.Extensions.Primitives 10.0.13)
-© Microsoft Corporation. All rights reserved. (Microsoft.Extensions.Resilience 10.11.0)
-© Microsoft Corporation. All rights reserved. (Microsoft.Extensions.Telemetry.Abstractions 10.11.0)
-© Microsoft Corporation. All rights reserved. (Microsoft.Extensions.Telemetry 10.11.0)
-© Microsoft Corporation. All rights reserved. (Microsoft.Extensions.VectorData.Abstractions 10.10.0)
-© Microsoft Corporation. All rights reserved. (Microsoft.IdentityModel.Abstractions 8.23.0)
-© Microsoft Corporation. All rights reserved. (Microsoft.IdentityModel.JsonWebTokens 8.23.0)
-© Microsoft Corporation. All rights reserved. (Microsoft.IdentityModel.Logging 8.23.0)
-© Microsoft Corporation. All rights reserved. (Microsoft.IdentityModel.Protocols.OpenIdConnect 8.19.2)
-© Microsoft Corporation. All rights reserved. (Microsoft.IdentityModel.Protocols 8.19.2)
-© Microsoft Corporation. All rights reserved. (Microsoft.IdentityModel.Tokens 8.23.0)
-© Microsoft Corporation. All rights reserved. (Microsoft.ML.Tokenizers 2.0.0)
-© Microsoft Corporation. All rights reserved. (Microsoft.OpenApi 2.12.2)
-Copyright © James Newton-King 2008 (Newtonsoft.Json 13.0.3)
-Andreas Wäscher (OllamaSharp 5.5.0)
-Copyright (c) 2026 OpenAI (https://openai.com) (OpenAI 2.14.0)
-Copyright (c) Babu Annamalai (ReverseMarkdown 6.2.1)
-© Microsoft Corporation. All rights reserved. (System.ClientModel 1.15.0)
-© Microsoft Corporation. All rights reserved. (System.CodeDom 7.0.0)
-© Microsoft Corporation. All rights reserved. (System.CommandLine 2.0.13)
-© Microsoft Corporation. All rights reserved. (System.Diagnostics.EventLog 10.0.13)
-© Microsoft Corporation. All rights reserved. (System.IdentityModel.Tokens.Jwt 8.19.2)
-© Microsoft Corporation. All rights reserved. (System.Management 7.0.2)
-© Microsoft Corporation. All rights reserved. (System.Memory.Data 10.0.9)
-© Microsoft Corporation. All rights reserved. (System.Numerics.Tensors 10.0.13)
-© Microsoft Corporation. All rights reserved. (System.Threading.RateLimiting 8.0.0)
+AngleSharp 1.8.5 - https://github.com/AngleSharp/AngleSharp
+
+Anthropic 12.60.0 - https://www.github.com/anthropics/anthropic-sdk-csharp
+Copyright 2023 Anthropic, PBC.
+
+Microsoft.Agents.AI.Abstractions 1.25.0 - https://github.com/microsoft/agent-framework
+
+Microsoft.Agents.AI.Workflows 1.25.0 - https://github.com/microsoft/agent-framework
+
+Microsoft.Agents.AI 1.25.0 - https://github.com/microsoft/agent-framework
+
+Microsoft.AspNetCore.Authentication.OpenIdConnect 10.0.13 - https://github.com/dotnet/dotnet
+
+Microsoft.AspNetCore.OpenApi 10.0.13 - https://github.com/dotnet/dotnet
+
+Microsoft.Bcl.Cryptography 10.0.2 - https://github.com/dotnet/dotnet
+
+Microsoft.Extensions.AI.Abstractions 10.11.0 - https://github.com/dotnet/extensions
+
+Microsoft.Extensions.AI.Evaluation 10.10.0 - https://github.com/dotnet/extensions
+
+Microsoft.Extensions.AI.OpenAI 10.11.0 - https://github.com/dotnet/extensions
+
+Microsoft.Extensions.AI 10.11.0 - https://github.com/dotnet/extensions
+
+Microsoft.Extensions.AmbientMetadata.Application 10.11.0 - https://github.com/dotnet/extensions
+
+Microsoft.Extensions.Caching.Abstractions 10.0.13 - https://github.com/dotnet/dotnet
+
+Microsoft.Extensions.Compliance.Abstractions 10.10.0 - https://github.com/dotnet/extensions
+
+Microsoft.Extensions.Compliance.Abstractions 10.11.0 - https://github.com/dotnet/extensions
+
+Microsoft.Extensions.Configuration.Abstractions 10.0.13 - https://github.com/dotnet/dotnet
+
+Microsoft.Extensions.Configuration.Binder 10.0.13 - https://github.com/dotnet/dotnet
+
+Microsoft.Extensions.Configuration.CommandLine 10.0.13 - https://github.com/dotnet/dotnet
+
+Microsoft.Extensions.Configuration.EnvironmentVariables 10.0.13 - https://github.com/dotnet/dotnet
+
+Microsoft.Extensions.Configuration.FileExtensions 10.0.13 - https://github.com/dotnet/dotnet
+
+Microsoft.Extensions.Configuration.Json 10.0.13 - https://github.com/dotnet/dotnet
+
+Microsoft.Extensions.Configuration.UserSecrets 10.0.13 - https://github.com/dotnet/dotnet
+
+Microsoft.Extensions.Configuration 10.0.13 - https://github.com/dotnet/dotnet
+
+Microsoft.Extensions.DependencyInjection.Abstractions 10.0.13 - https://github.com/dotnet/dotnet
+
+Microsoft.Extensions.DependencyInjection.AutoActivation 10.11.0 - https://github.com/dotnet/extensions
+
+Microsoft.Extensions.DependencyInjection 10.0.13 - https://github.com/dotnet/dotnet
+
+Microsoft.Extensions.Diagnostics.Abstractions 10.0.13 - https://github.com/dotnet/dotnet
+
+Microsoft.Extensions.Diagnostics.ExceptionSummarization 10.11.0 - https://github.com/dotnet/extensions
+
+Microsoft.Extensions.Diagnostics 10.0.13 - https://github.com/dotnet/dotnet
+
+Microsoft.Extensions.FileProviders.Abstractions 10.0.13 - https://github.com/dotnet/dotnet
+
+Microsoft.Extensions.FileProviders.Physical 10.0.13 - https://github.com/dotnet/dotnet
+
+Microsoft.Extensions.FileSystemGlobbing 10.0.13 - https://github.com/dotnet/dotnet
+
+Microsoft.Extensions.Hosting.Abstractions 10.0.13 - https://github.com/dotnet/dotnet
+
+Microsoft.Extensions.Hosting 10.0.13 - https://github.com/dotnet/dotnet
+
+Microsoft.Extensions.Http.Diagnostics 10.11.0 - https://github.com/dotnet/extensions
+
+Microsoft.Extensions.Http.Resilience 10.11.0 - https://github.com/dotnet/extensions
+
+Microsoft.Extensions.Http 10.0.13 - https://github.com/dotnet/dotnet
+
+Microsoft.Extensions.Logging.Abstractions 10.0.13 - https://github.com/dotnet/dotnet
+
+Microsoft.Extensions.Logging.Configuration 10.0.13 - https://github.com/dotnet/dotnet
+
+Microsoft.Extensions.Logging.Console 10.0.13 - https://github.com/dotnet/dotnet
+
+Microsoft.Extensions.Logging.Debug 10.0.13 - https://github.com/dotnet/dotnet
+
+Microsoft.Extensions.Logging.EventLog 10.0.13 - https://github.com/dotnet/dotnet
+
+Microsoft.Extensions.Logging.EventSource 10.0.13 - https://github.com/dotnet/dotnet
+
+Microsoft.Extensions.Logging 10.0.13 - https://github.com/dotnet/dotnet
+
+Microsoft.Extensions.ObjectPool 10.0.12 - https://github.com/dotnet/dotnet
+
+Microsoft.Extensions.ObjectPool 10.0.13 - https://github.com/dotnet/dotnet
+
+Microsoft.Extensions.Options.ConfigurationExtensions 10.0.13 - https://github.com/dotnet/dotnet
+
+Microsoft.Extensions.Options 10.0.13 - https://github.com/dotnet/dotnet
+
+Microsoft.Extensions.Primitives 10.0.13 - https://github.com/dotnet/dotnet
+
+Microsoft.Extensions.Resilience 10.11.0 - https://github.com/dotnet/extensions
+
+Microsoft.Extensions.Telemetry.Abstractions 10.11.0 - https://github.com/dotnet/extensions
+
+Microsoft.Extensions.Telemetry 10.11.0 - https://github.com/dotnet/extensions
+
+Microsoft.Extensions.VectorData.Abstractions 10.10.0 - https://github.com/dotnet/extensions
+
+Microsoft.IdentityModel.Abstractions 8.23.0 - https://github.com/AzureAD/azure-activedirectory-identitymodel-extensions-for-dotnet
+
+Microsoft.IdentityModel.JsonWebTokens 8.23.0 - https://github.com/AzureAD/azure-activedirectory-identitymodel-extensions-for-dotnet
+
+Microsoft.IdentityModel.Logging 8.23.0 - https://github.com/AzureAD/azure-activedirectory-identitymodel-extensions-for-dotnet
+
+Microsoft.IdentityModel.Protocols.OpenIdConnect 8.19.2 - https://github.com/AzureAD/azure-activedirectory-identitymodel-extensions-for-dotnet
+
+Microsoft.IdentityModel.Protocols 8.19.2 - https://github.com/AzureAD/azure-activedirectory-identitymodel-extensions-for-dotnet
+
+Microsoft.IdentityModel.Tokens 8.23.0 - https://github.com/AzureAD/azure-activedirectory-identitymodel-extensions-for-dotnet
+
+Microsoft.ML.Tokenizers 2.0.0 - https://github.com/dotnet/machinelearning
+Copyright (c) .NET Foundation and Contributors
+
+Microsoft.OpenApi 2.12.2 - https://github.com/Microsoft/OpenAPI.NET
+
+Newtonsoft.Json 13.0.3 - https://github.com/JamesNK/Newtonsoft.Json
+Copyright (c) 2007 James Newton-King
+
+OllamaSharp 5.5.0 - https://github.com/awaescher/OllamaSharp
+Copyright (c) 2024 Andreas Wäscher
+
+OpenAI 2.14.0 - https://github.com/openai/openai-dotnet
+
+ReverseMarkdown 6.2.1 - https://github.com/mysticmind/reversemarkdown-net
+
+System.ClientModel 1.15.0 - https://github.com/Azure/azure-sdk-for-net
+
+System.CodeDom 7.0.0 - https://github.com/dotnet/runtime
+Copyright (c) .NET Foundation and Contributors
+
+System.CommandLine 2.0.13 - https://github.com/dotnet/dotnet
+
+System.Diagnostics.EventLog 10.0.13 - https://github.com/dotnet/dotnet
+
+System.IdentityModel.Tokens.Jwt 8.19.2 - https://github.com/AzureAD/azure-activedirectory-identitymodel-extensions-for-dotnet
+
+System.Management 7.0.2 - https://github.com/dotnet/runtime
+Copyright (c) .NET Foundation and Contributors
+
+System.Memory.Data 10.0.9 - https://github.com/dotnet/dotnet
+
+System.Numerics.Tensors 10.0.13 - https://github.com/dotnet/dotnet
+
+System.Threading.RateLimiting 8.0.0 - https://github.com/dotnet/runtime
+Copyright (c) .NET Foundation and Contributors
 
 Permission is hereby granted, free of charge, to any person obtaining a copy
 of this software and associated documentation files (the "Software"), to deal

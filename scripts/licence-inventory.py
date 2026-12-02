@@ -4,8 +4,10 @@
 Run `dotnet restore Gannet.slnx` first, then `python3 -I scripts/licence-inventory.py` from the repository root.
 It reads obj/project.assets.json of every project under src/ (production code, transitive packages included) and each
 package's .nuspec in the NuGet cache. Framework packages (Microsoft.NETCore.App, Microsoft.AspNetCore.App) are left out.
-licences/ holds the licence text for every licence that asks for a notice (Apache-2.0 once, MIT once with each copyright
-line, each BSD package with its own copyright) and a copy of every LICENSE or NOTICE file the packages themselves ship.
+licences/ holds the licence text for every licence that asks for a notice (Apache-2.0 once, MIT once, each BSD package
+with its own text). Attribution is taken only from the LICENSE or NOTICE file a package ships, verbatim; a package that
+ships none is listed with its licence identifier and source URL and no copyright line (never a synthesised year or holder).
+It also holds a copy of every LICENSE or NOTICE file the packages themselves ship.
 Each inventory entry lists its files under "licenceFiles".
 """
 import hashlib
@@ -22,6 +24,9 @@ CACHE = os.environ.get("NUGET_PACKAGES") or os.path.expanduser("~/.nuget/package
 FRAMEWORK = ("Microsoft.NETCore.App", "Microsoft.AspNetCore.App")
 NOTICE_LICENCES = ("Apache-2.0", "BSD-2-Clause", "BSD-3-Clause", "MIT")
 PACKAGE_FILE_PREFIXES = ("LICENSE", "LICENCE", "NOTICE", "COPYING", "THIRD-PARTY-NOTICES")
+# Attribution comes only from these files; THIRD-PARTY-NOTICES lists other projects' copyrights, not the package's own.
+ATTRIBUTION_PREFIXES = ("LICENSE", "LICENCE", "NOTICE", "COPYING")
+COPYRIGHT_LINE = re.compile(r"^(Copyright\s+\S|\(c\)\s|\u00a9)")
 # The standard texts (https://spdx.org/licenses/). The Apache-2.0 text is read from a package that ships it.
 MIT_TERMS = """Permission is hereby granted, free of charge, to any person obtaining a copy
 of this software and associated documentation files (the "Software"), to deal
@@ -77,11 +82,27 @@ def direct_names():
     return names
 
 
-def holder_of(line):
+def holder_of(lines):
+    if not lines:
+        return "the copyright holder"
+    line = lines[0]
     return re.sub(r"^(copyright|\(c\)|\u00a9|[\s,]|\d{4}(\s*-\s*\d{4})?)+", "", line, flags=re.I).strip(" .") or line
 
 
-def write_licences(entries, copyrights, authors, pkg_dir):
+def shipped_copyright_lines(pkg_path):
+    """The copyright lines a package's own LICENSE or NOTICE file carries, verbatim. Never built from metadata."""
+    found = []
+    for name in sorted(os.listdir(pkg_path)):
+        path = os.path.join(pkg_path, name)
+        if os.path.isfile(path) and name.upper().startswith(ATTRIBUTION_PREFIXES):
+            for raw in open(path, encoding="utf-8-sig", errors="replace"):
+                line = raw.strip()
+                if COPYRIGHT_LINE.match(line) and line not in found:
+                    found.append(line)
+    return found
+
+
+def write_licences(entries, copyrights, pkg_dir):
     out_dir = os.path.join(ROOT, "licences")
     shutil.rmtree(out_dir, ignore_errors=True)
     os.makedirs(os.path.join(out_dir, "packages"))
@@ -91,9 +112,9 @@ def write_licences(entries, copyrights, authors, pkg_dir):
             f.write(body)
         return "licences/" + rel
 
-    def line_for(e):
+    def block_for(e):
         key = f"{e['package']}/{e['version']}"
-        return copyrights[key] or f"Copyright (c) {authors[key]}"
+        return f"{e['package']} {e['version']} - {e['source']}\n" + "".join(l + "\n" for l in copyrights[key])
 
     apache = None
     for e in entries:
@@ -114,11 +135,11 @@ def write_licences(entries, copyrights, authors, pkg_dir):
         if not group:
             continue
         if lic == "MIT":
-            body = "The MIT License (MIT)\n\n" + "".join(f"{line_for(e)} ({e['package']} {e['version']})\n" for e in group) + "\n" + MIT_TERMS
+            body = "The MIT License (MIT)\n\n" + "\n".join(block_for(e) for e in group) + "\n" + MIT_TERMS
         else:
             body = ""
             for e in group:
-                body += f"{e['package']} {e['version']}\n{line_for(e)}\n\n" + template.format(holder=holder_of(line_for(e)) if "{holder}" in template else "") + BSD_END + "\n" + "-" * 78 + "\n\n"
+                body += block_for(e) + "\n" + template.format(holder=holder_of(copyrights[f"{e['package']}/{e['version']}"])) + BSD_END + "\n" + "-" * 78 + "\n\n"
         shared[lic] = put(f"{lic}.txt", body)
 
     seen = {}
@@ -148,7 +169,7 @@ def main():
             if lib["type"] == "package":
                 packages[key] = lib["path"]
 
-    entries, copyrights, authors, pkg_dir = [], {}, {}, {}
+    entries, copyrights, pkg_dir = [], {}, {}
     for key in sorted(packages, key=str.lower):
         name, version = key.split("/")
         if name.startswith(FRAMEWORK):
@@ -174,11 +195,10 @@ def main():
         source = re.sub(r"\.git$", "", source)
         entries.append({"package": name, "version": version, "licence": spdx, "source": source,
                         "relationship": "direct" if name.lower() in direct else "transitive"})
-        copyrights[key] = text("copyright")
-        authors[key] = text("authors") or name
         pkg_dir[key] = os.path.join(CACHE, packages[key])
+        copyrights[key] = shipped_copyright_lines(pkg_dir[key])
 
-    write_licences(entries, copyrights, authors, pkg_dir)
+    write_licences(entries, copyrights, pkg_dir)
     with open(os.path.join(ROOT, "docs", "licence-inventory.json"), "w") as out:
         json.dump(entries, out, indent=2)
         out.write("\n")
@@ -198,7 +218,7 @@ def main():
             continue
         lines += [f"## {lic}", ""]
         for e in group:
-            note = copyrights[f"{e['package']}/{e['version']}"]
+            note = "; ".join(copyrights[f"{e['package']}/{e['version']}"])
             lines.append(f"- {e['package']} {e['version']} ({e['source']})" + (f": {note}" if note else ""))
         lines.append("")
     with open(os.path.join(ROOT, "THIRD-PARTY-NOTICES.md"), "w") as out:

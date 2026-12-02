@@ -218,6 +218,46 @@ public class DocsTests
     }
 
     [Fact]
+    public void Every_copyright_line_in_a_generated_licence_file_is_verbatim_in_that_packages_shipped_licence()
+    {
+        var root = RepoRoot();
+        var inventory = Inventory().ToDictionary(e => $"{e.Package} {e.Version}", StringComparer.Ordinal);
+        var header = new Regex(@"^(\S+ \S+) - \S+$");
+        var copyright = new Regex(@"^(Copyright\s+\S|\(c\)\s|\u00a9)");
+        var checkedLines = 0;
+
+        foreach (var generated in new[] { "licences/MIT.txt", "licences/BSD-2-Clause.txt", "licences/BSD-3-Clause.txt" })
+        {
+            string? package = null;
+            foreach (var line in RepoFile(generated).Split('\n').Select(l => l.TrimEnd('\r')))
+            {
+                var h = header.Match(line);
+                if (h.Success && inventory.ContainsKey(h.Groups[1].Value))
+                {
+                    package = h.Groups[1].Value;
+                    continue;
+                }
+
+                if (package is null || !copyright.IsMatch(line))
+                {
+                    continue;
+                }
+
+                var shipped = (inventory[package].LicenceFiles ?? [])
+                    .Where(f => f.StartsWith("licences/packages/", StringComparison.Ordinal))
+                    .Select(f => File.ReadAllText(Path.Combine(root, f)))
+                    .ToList();
+                Assert.True(
+                    shipped.Any(text => text.Split('\n').Any(l => l.Trim() == line)),
+                    $"{generated}: \"{line}\" for {package} is not a line of any licence or notice file that package ships");
+                checkedLines++;
+            }
+        }
+
+        Assert.True(checkedLines > 0, "no copyright line was checked; the generated file layout changed");
+    }
+
+    [Fact]
     public void Every_inventory_licence_file_is_tracked_by_git()
     {
         var root = RepoRoot();
