@@ -61,12 +61,15 @@ jobs:
           tags: |
             type=semver,pattern={{version}}
             type=semver,pattern={{major}}.{{minor}}
+          # org.opencontainers.image.version is left to metadata-action, which
+          # sets it from the semver tag (1.0.0). A custom line here overrides
+          # it, and labels do not expand {{version}}, so v1.0.0 shipped with an
+          # empty version label.
           labels: |
             org.opencontainers.image.title=Gannet
             org.opencontainers.image.description=Deep research that cites every claim to a page it fetched
             org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}
             org.opencontainers.image.licenses=MIT
-            org.opencontainers.image.version={{version}}
             org.opencontainers.image.revision=${{ github.sha }}
 
       - name: Build and push for both architectures
