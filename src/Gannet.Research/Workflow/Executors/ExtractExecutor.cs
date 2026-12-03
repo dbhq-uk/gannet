@@ -7,9 +7,11 @@ using Microsoft.Agents.AI.Workflows;
 namespace Gannet.Research.Workflow.Executors;
 
 /// <summary>
-/// Model step (fast model): one call per included source not yet extracted, each finding tied to the source it came
-/// from. A source's own failure gives it no findings and the step carries on. A key or quota failure ends the step,
-/// because every other source would fail the same way.
+/// Model step (fast model): one call per included source whose page was read and that is not yet extracted, each
+/// finding tied to the source it came from. A source whose page was not read gives no findings, so every citation rests
+/// on a page the run read: its search result was a lead for the search step, not evidence. It stays unextracted, so a
+/// page read in a later round is still extracted. A source's own failure gives it no findings and the step carries
+/// on. A key or quota failure ends the step, because every other source would fail the same way.
 /// </summary>
 public sealed class ExtractExecutor(RunContext run) : Executor<ResearchState, ResearchState>(ExecutorIds.Extract)
 {
@@ -21,7 +23,8 @@ public sealed class ExtractExecutor(RunContext run) : Executor<ResearchState, Re
     {
         using var runLink = run.LinkCancellation(handlerToken);
         var cancellationToken = runLink.Token;
-        var targets = state.Sources.Where(s => s.Included && !s.Extracted).ToList();
+        // A source extracted by 1.0.0, perhaps from its snippet, is extracted again once its page is read.
+        var targets = state.Sources.Where(s => s.Included && s.PageRead && !(s.Extracted && s.ExtractedFromPage)).ToList();
         if (targets.Count == 0)
         {
             return state;
@@ -77,8 +80,9 @@ public sealed class ExtractExecutor(RunContext run) : Executor<ResearchState, Re
         var done = targets.Select(t => t.Id).ToHashSet();
         return applied with
         {
-            Sources = [.. applied.Sources.Select(s => done.Contains(s.Id) ? s with { Extracted = true } : s)],
-            Findings = [.. state.Findings, .. targets.Zip(results).OrderBy(x => x.First.Id.Number).SelectMany(x => x.Second.Select(text => new Finding(x.First.Id, text)))],
+            Sources = [.. applied.Sources.Select(s => done.Contains(s.Id) ? s with { Extracted = true, ExtractedFromPage = true } : s)],
+            // A source extracted again replaces its old findings rather than adding to them.
+            Findings = [.. state.Findings.Where(f => !done.Contains(f.Source)), .. targets.Zip(results).OrderBy(x => x.First.Id.Number).SelectMany(x => x.Second.Select(text => new Finding(x.First.Id, text)))],
             Usage = step.Usage,
         };
     }
@@ -107,10 +111,10 @@ public sealed class ExtractExecutor(RunContext run) : Executor<ResearchState, Re
     private async Task<(IReadOnlyList<string> Findings, bool Final)> ExtractFreshAsync(Source source, string question, SearchSession session, Func<RunEvent, ValueTask> emit, int maxCharacters, StepState step, CancellationToken ct)
     {
         var chat = new ChatLog(emit, ChatLane.Read, $"read-{source.Id}", $"{source.Id} {source.Title}");
-        var (text, isPage) = await TextForAsync(source, session, ct);
+        var text = await TextForAsync(source, session, ct);
         if (string.IsNullOrWhiteSpace(text))
         {
-            await chat.NoteAsync("This source has no text to read, so it has no findings.");
+            await chat.NoteAsync("This source's page could not be read again, so it has no findings.");
             await emit(new FindingsExtracted(source.Id, []));
             return ([], false);
         }
@@ -124,9 +128,7 @@ public sealed class ExtractExecutor(RunContext run) : Executor<ResearchState, Re
             ["text"] = kept,
         };
         var prompt = run.Prompts.Render("extractor", values);
-        var redacted = isPage
-            ? $"{source.Id} {source.Title}: page text ({kept.Length} characters); page text not kept"
-            : $"{source.Id} {source.Title}: search snippet; snippet not kept";
+        var redacted = $"{source.Id} {source.Title}: page text ({kept.Length} characters); page text not kept";
         await chat.InstructionsAsync(prompt.System);
         await chat.InputWithResultTextAsync(prompt.User, redacted);
 
@@ -169,24 +171,16 @@ public sealed class ExtractExecutor(RunContext run) : Executor<ResearchState, Re
             .Take(MaxFindingsPerSource),
     ];
 
-    /// <summary>The page text from memory; after a resume, read again through the session; otherwise the search snippet.</summary>
-    private async Task<(string? Text, bool IsPage)> TextForAsync(Source source, SearchSession session, CancellationToken ct)
+    /// <summary>The page text from memory, or after a resume, read again through the session. Never the search snippet.</summary>
+    private async Task<string?> TextForAsync(Source source, SearchSession session, CancellationToken ct)
     {
         if (run.TryGetPage(source.Id, out var page))
         {
-            return (page, true);
+            return page;
         }
 
-        if (source.PageRead)
-        {
-            var read = await session.ReadAsync(source.Id, ct);
-            if (read.Ok && read.Text is not null)
-            {
-                return (read.Text, true);
-            }
-        }
-
-        return run.TryGetSnippet(source.Id, out var snippet) ? (snippet, false) : (null, false);
+        var read = await session.ReadAsync(source.Id, ct);
+        return read.Ok ? read.Text : null;
     }
 
     /// <summary>What the parallel calls share: the running usage, and the first key or quota failure.</summary>

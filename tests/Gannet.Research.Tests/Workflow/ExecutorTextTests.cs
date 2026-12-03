@@ -13,6 +13,8 @@ public class ExecutorTextTests
         new(new SourceId(n), new Uri($"https://s{n}.example/"), title, "fake", "q", 0)
         {
             Included = included,
+            PageRead = true,
+            ExtractedFromPage = true,
             Score = new SourceScore(score, CredibilityLevel.Medium, []),
         };
 

@@ -19,8 +19,8 @@ public class WriteAndAssembleTests
         Plan = new ResearchPlan("Gannets", ["How gannets dive", "Where gannets nest"], [new PlannedQuery("q", "p")], ["Diving", "Colonies"]),
         Sources =
         [
-            new(new SourceId(1), new Uri("https://a.example/dive"), "Diving", "fake", "q", 0) { Included = true, Extracted = true, Score = new SourceScore(55, CredibilityLevel.Medium, []) },
-            new(new SourceId(2), new Uri("https://c.example/colony"), "Colonies", "fake", "q", 0) { Included = true, Extracted = true, Score = new SourceScore(55, CredibilityLevel.Medium, []) },
+            new(new SourceId(1), new Uri("https://a.example/dive"), "Diving", "fake", "q", 0) { Included = true, Extracted = true, PageRead = true, ExtractedFromPage = true, Score = new SourceScore(55, CredibilityLevel.Medium, []) },
+            new(new SourceId(2), new Uri("https://c.example/colony"), "Colonies", "fake", "q", 0) { Included = true, Extracted = true, PageRead = true, ExtractedFromPage = true, Score = new SourceScore(55, CredibilityLevel.Medium, []) },
         ],
         Findings = [new(new SourceId(1), "Gannets dive from 30 m."), new(new SourceId(2), "Gannets nest in colonies.")],
     };
@@ -101,6 +101,41 @@ public class WriteAndAssembleTests
 
         Assert.All(state.Sections, s => Assert.DoesNotContain("[S2]", s.Markdown, StringComparison.Ordinal));
         Assert.DoesNotContain(h.Model.Calls, c => ScriptedChatClient.UserText(c).Contains("[S2]", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public async Task Findings_of_a_source_whose_page_was_not_read_never_reach_the_writer()
+    {
+        // A run saved by 1.0.0 can hold findings that came from a search snippet. Resumed now, they are not given to the
+        // writer, and a citation of that source is removed.
+        using var h = new Harness();
+        var ready = Ready(h);
+        ready = ready with { Sources = [ready.Sources[0], ready.Sources[1] with { ExtractedFromPage = false }] };
+
+        var (state, events) = await h.RunStepAsync(new WriteExecutor(h.Context), ready);
+
+        Assert.DoesNotContain(h.Model.Calls, c => ScriptedChatClient.UserText(c).Contains("[S2]", StringComparison.Ordinal));
+        Assert.All(state.Sections, s => Assert.DoesNotContain("[S2]", s.Markdown, StringComparison.Ordinal));
+        Assert.Contains(events, e => e is CitationRemoved { Citation: "[S2]" });
+    }
+
+    [Fact]
+    public async Task Assemble_removes_a_saved_citation_of_a_source_whose_page_was_not_read()
+    {
+        // A run saved by 1.0.0 and resumed at assemble can carry a section that cites a search result only.
+        using var h = new Harness();
+        var ready = Ready(h);
+        var state = ready with
+        {
+            Sources = [ready.Sources[0], ready.Sources[1] with { ExtractedFromPage = false }],
+            Sections = [new ReportSection("Colonies", $"{Filler} They nest in colonies [S2].\n\n{Filler} They dive from height [S1].")],
+        };
+
+        var (done, events) = await h.RunStepAsync(new AssembleExecutor(h.Context), state);
+
+        Assert.Equal([new SourceId(1)], done.Report!.References.Select(r => r.Source));
+        Assert.Contains(events, e => e is CitationRemoved { Section: "Colonies", Citation: "[S2]" });
+        Assert.Equal(1, Assert.Single(events.OfType<ReportReady>()).References);
     }
 
     [Fact]

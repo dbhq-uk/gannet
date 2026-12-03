@@ -28,6 +28,41 @@ public class ResearchWorkflowTests
     }
 
     [Fact]
+    public async Task Every_reference_is_a_page_the_run_read_and_a_search_result_alone_is_never_cited()
+    {
+        // Two pages for the whole run: the search finds four sources and reads S1 and S2. The writer also cites S3,
+        // which was only a search result, so it gave no findings, was not given to the writer, and its citation is
+        // removed.
+        using var h = new Harness(ResearchMode.Fixed, rounds: 0, maxPages: 2);
+        h.Overrides["writer"] = _ => ScriptedChatClient.Text(ScriptedResearch.SectionText + " Gannets also appear in a search result that was never read [S3].");
+        var result = await WorkflowRunner.RunAsync(ResearchWorkflow.Build(h.Context), h.Initial);
+
+        Assert.Null(result.Error);
+        var output = result.Output!;
+        var read = output.Sources.Where(s => s.PageRead).Select(s => s.Id).ToHashSet();
+        Assert.Equal([1, 2], read.Select(id => id.Number).Order());
+        Assert.True(output.Sources.Count > 2);
+        Assert.All(output.Findings, f => Assert.Contains(f.Source, read));
+        Assert.All(output.Sources.Where(s => !s.PageRead), s => Assert.False(s.Extracted));
+        var references = output.Report!.References;
+        Assert.NotEmpty(references);
+        Assert.All(references, r => Assert.Contains(r.Source, read));
+        Assert.Contains(result.Events, e => e is CitationRemoved { Citation: "[S3]" });
+        Harness.AssertNoSentinelSaved(result.Events, output);
+    }
+
+    [Fact]
+    public async Task A_run_whose_page_budget_reads_one_source_says_the_page_budget_stopped_it()
+    {
+        using var h = new Harness(ResearchMode.Fixed, rounds: 0, maxPages: 1);
+        var result = await WorkflowRunner.RunAsync(ResearchWorkflow.Build(h.Context), h.Initial);
+
+        var guard = Assert.IsType<ResearchGuardException>(result.Error);
+        Assert.Contains("Only 1 usable source was found; at least 2 are needed.", guard.Message, StringComparison.Ordinal);
+        Assert.Contains("the page budget was spent", guard.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public async Task Usage_events_add_up_to_the_scripted_models_usage()
     {
         using var h = new Harness(ResearchMode.Fixed, rounds: 1);

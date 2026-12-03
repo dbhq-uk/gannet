@@ -7,6 +7,13 @@ image at `ghcr.io/dbhq-uk/gannet`.
 
 ### Changed
 
+- Findings come only from pages the run read, never from search snippets, so
+  every reference in a report is a page the run read. A source seen only as a
+  search result is a lead for the search step, and is cited only if a later
+  round reads its page. When the page budget is spent before two sources are
+  read, the run stops and says to raise the page budget. A run saved by 1.0.0
+  and resumed extracts its read pages again and cites none of its old
+  findings.
 - `deploy/docker` runs the published image instead of building gannet on the
   host. `deploy/docker/compose.build.yaml` builds it from the deployed code.
 

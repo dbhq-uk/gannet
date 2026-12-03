@@ -293,7 +293,8 @@ high), with the same compact entries.
 
 **Reference.** A table row: number, title as a link with the URL under it in
 mono, reader, score. The reader is "search result only" for a cited source
-whose page was never read. At 390px a row stacks with the number at its left.
+whose page was never read, which only runs saved by 1.0.0 have: since then
+only pages read are cited. At 390px a row stacks with the number at its left.
 
 **Recent runs.** On the start page, a list with the question, a state
 (`running` with a green dot, `finished`, `stopped` with an icon) and a muted

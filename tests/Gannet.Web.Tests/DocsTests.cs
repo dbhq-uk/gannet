@@ -329,7 +329,7 @@ public class DocsTests
 
     [Theory]
     [InlineData("docs/getting-started.md", "a run interrupted by the client closing is not resumed")]
-    [InlineData("docs/architecture.md", "a source that was never read has no snippet")]
+    [InlineData("docs/architecture.md", "only from pages the run read, never from search snippets")]
     [InlineData("docs/services.md", "starts a real browser")]
     public void The_docs_state_the_behaviour_a_reader_would_not_guess(string file, string phrase)
     {

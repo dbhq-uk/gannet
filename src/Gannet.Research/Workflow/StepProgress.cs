@@ -17,17 +17,21 @@ namespace Gannet.Research.Workflow;
 /// </summary>
 public sealed class StepProgress(IBlobStore blobs, string runId, ILogger? log = null)
 {
-    private sealed record SavedFindings(string Url, IReadOnlyList<string> Findings);
+    /// <summary><see cref="FromPage"/> is false in a piece saved by 1.0.0, which could come from a search snippet, so it is not reused.</summary>
+    private sealed record SavedFindings(string Url, IReadOnlyList<string> Findings)
+    {
+        public bool FromPage { get; init; }
+    }
 
     private sealed record SavedSection(string Fingerprint, string Title, string Markdown);
 
     public async Task SaveFindingsAsync(Source source, IReadOnlyList<string> findings) =>
-        await WriteAsync(FindingsKey(source), JsonSerializer.SerializeToUtf8Bytes(new SavedFindings(source.Url.ToString(), findings), GannetJson.Options));
+        await WriteAsync(FindingsKey(source), JsonSerializer.SerializeToUtf8Bytes(new SavedFindings(source.Url.ToString(), findings) { FromPage = true }, GannetJson.Options));
 
     public async Task<IReadOnlyList<string>?> GetFindingsAsync(Source source)
     {
         var saved = await ReadAsync<SavedFindings>(FindingsKey(source));
-        return saved is not null && saved.Url == source.Url.ToString() ? saved.Findings : null;
+        return saved is not null && saved.FromPage && saved.Url == source.Url.ToString() ? saved.Findings : null;
     }
 
     /// <summary>The fingerprint of what a section is written from, so a saved section is reused only for the same input.</summary>
