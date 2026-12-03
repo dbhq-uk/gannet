@@ -9,12 +9,15 @@
 # SearXNG share "egress", so two things stop Byparr calling SearXNG: the
 # firewall refuses the egress subnet, and the network turns off
 # container-to-container traffic (enable_icc false).
+#
+# gannet runs the published image, pinned to a version. To build it from the
+# deployed code instead, put COMPOSE_FILE=compose.yaml:compose.build.yaml in
+# .env (README.md beside this file).
 name: gannet
 
 services:
   gannet:
-    build:
-      context: ../..
+    image: ghcr.io/dbhq-uk/gannet:1.0.0
     ports:
       - "${GANNET_BIND:?Set GANNET_BIND in .env to the one address gannet listens on, such as a Tailscale address}:8080:8080"
     user: "${GANNET_UID:-1654}:${GANNET_GID:-1654}"
