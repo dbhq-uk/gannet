@@ -119,7 +119,7 @@ A separate page covers open-source agents that write long reports, such as open_
 | Farfalle | Apache-2.0 | 3,544 | 27 Sep 2024 | SearXNG, Tavily, Serper, Bing | Yes, Ollama | No commits for two years |
 | SearXNG | AGPL-3.0 | 38,708 | 19 Oct 2026 | It is the search layer | Not applicable | Maintained, but not an answer engine |
 | Khoj | AGPL-3.0 | 37,780 | 2 Aug 2026 | Web and your own documents | Yes | Maintained, broader scope |
-| Gannet | MIT | Not measured | Not measured | SearXNG, Tavily, Brave, Serper, Exa and others | Yes: Ollama, vLLM, llama.cpp and cloud APIs | Released as v1.0.0; a research agent, not a quick answer engine |
+| Gannet | MIT | 0 | 3 Dec 2026 | SearXNG, Tavily, Brave, Serper, Exa and others | Yes: Ollama, vLLM, llama.cpp and cloud APIs | Released as v1.0.0; a research agent, not a quick answer engine |
 
 ## How to choose
 

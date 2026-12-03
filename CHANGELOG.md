@@ -3,7 +3,7 @@
 Gannet's releases, newest first. Each release is a Git tag and a container
 image at `ghcr.io/dbhq-uk/gannet`.
 
-## [1.0.0] - 2nd December 2026
+## [1.0.0] - 3rd December 2026
 
 The first release. Gannet takes a question, plans the research, searches the
 web, weighs each source and writes a report in which every claim is cited to a
