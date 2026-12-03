@@ -19,9 +19,9 @@ public sealed class AssembleExecutor(RunContext run) : Executor<ResearchState>(E
         var emit = run.EmitterFor(context, cancellationToken);
         var plan = state.Plan ?? throw new InvalidOperationException("The report needs a plan.");
         var accessed = DateOnly.FromDateTime(run.Time.GetUtcNow().UtcDateTime);
-        // Only a page the run read is cited. The write step already holds to that, but a run saved by 1.0.0 and resumed
-        // here can carry sections that cite a source seen only as a search result, so each section is checked again.
-        var read = state.Sources.Where(s => s.PageRead).Select(s => s.Id).ToHashSet();
+        // Only findings taken from a page the run read are cited. The write step already holds to that, but a run saved
+        // by 1.0.0 and resumed here can carry sections written from search snippets, so each section is checked again.
+        var read = state.Sources.Where(s => s.ExtractedFromPage).Select(s => s.Id).ToHashSet();
         var sections = new List<ReportSection>();
         foreach (var section in state.Sections)
         {

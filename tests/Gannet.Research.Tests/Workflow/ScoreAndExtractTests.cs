@@ -154,7 +154,7 @@ public class ScoreAndExtractTests
         using var h = new Harness();
         var state = WithPages(h, h.Context, 3) with
         {
-            Sources = [Src(1, pageRead: true) with { Included = false }, Src(2, pageRead: true) with { Extracted = true }, Src(3, pageRead: true)],
+            Sources = [Src(1, pageRead: true) with { Included = false }, Src(2, pageRead: true) with { Extracted = true, ExtractedFromPage = true }, Src(3, pageRead: true)],
         };
 
         var (after, events) = await h.RunStepAsync(new ExtractExecutor(h.Context), state);
@@ -272,6 +272,49 @@ public class ScoreAndExtractTests
         Assert.Contains("Page body one.", ScriptedChatClient.UserText(Assert.Single(h.Model.Calls)), StringComparison.Ordinal);
         Assert.True(second.Sources.Single().Extracted);
         Assert.NotEmpty(second.Findings);
+    }
+
+    [Fact]
+    public async Task A_source_extracted_by_1_0_0_is_extracted_again_from_its_page_and_its_old_findings_are_replaced()
+    {
+        // 1.0.0 marked a source extracted even when its findings came from the snippet, and did not record which.
+        using var h = new Harness();
+        h.Overrides["extractor"] = _ => ScriptedChatClient.Text(Findings("From the page."));
+        h.Context.StorePage(new SourceId(1), "Page body one.");
+        var state = h.Initial with
+        {
+            Sources = [Src(1, pageRead: true) with { Extracted = true }],
+            Findings = [new Finding(new SourceId(1), "From the snippet.")],
+        };
+
+        var (after, _) = await h.RunStepAsync(new ExtractExecutor(h.Context), state);
+
+        Assert.Contains("Page body one.", ScriptedChatClient.UserText(Assert.Single(h.Model.Calls)), StringComparison.Ordinal);
+        Assert.Equal(["From the page."], after.Findings.Select(f => f.Text));
+        Assert.True(after.Sources.Single().ExtractedFromPage);
+    }
+
+    [Fact]
+    public async Task Findings_saved_by_1_0_0_for_an_interrupted_extract_are_not_reused()
+    {
+        // A 1.0.0 progress piece has no FromPage mark, because its findings may have come from a snippet.
+        var blobs = new InMemoryBlobStore();
+        await blobs.PutAsync("checkpoints/r_testtesttest/progress/findings-1.json", """{"url":"https://s1.example/p","findings":["From the snippet."]}"""u8.ToArray(), CancellationToken.None);
+        using var h = new Harness(progressStore: blobs);
+        h.Overrides["extractor"] = _ => ScriptedChatClient.Text(Findings("From the page."));
+        h.Context.StorePage(new SourceId(1), "Page body one.");
+        var state = h.Initial with { Sources = [Src(1, pageRead: true)] };
+
+        var (after, _) = await h.RunStepAsync(new ExtractExecutor(h.Context), state);
+
+        Assert.Single(h.Model.Calls);
+        Assert.Equal(["From the page."], after.Findings.Select(f => f.Text));
+
+        // The piece saved now carries the mark, so a second resume reuses it with no model call.
+        using var again = new Harness(progressStore: blobs);
+        var (resumed, _) = await again.RunStepAsync(new ExtractExecutor(again.Context), again.Initial with { Sources = [Src(1, pageRead: true)] });
+        Assert.Empty(again.Model.Calls);
+        Assert.Equal(["From the page."], resumed.Findings.Select(f => f.Text));
     }
 
     [Fact]

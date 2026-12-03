@@ -16,6 +16,7 @@ public class GapCheckExecutorTests
         {
             Included = true,
             PageRead = true,
+            ExtractedFromPage = true,
             Extracted = true,
             Score = new SourceScore(55, CredibilityLevel.Medium, []),
         }).ToList();
@@ -277,7 +278,7 @@ public class GapCheckExecutorTests
         // A run saved by 1.0.0 can hold findings that came from a search snippet; they do not count.
         using var h = new Harness(rounds: 0);
         var ready = Ready(h);
-        ready = ready with { Sources = [ready.Sources[0], ready.Sources[1] with { PageRead = false }, ready.Sources[2]] };
+        ready = ready with { Sources = [ready.Sources[0], ready.Sources[1] with { ExtractedFromPage = false }, ready.Sources[2]] };
 
         var error = await Assert.ThrowsAsync<ResearchGuardException>(() => h.RunStepAsync(new GapCheckExecutor(h.Context), ready));
 

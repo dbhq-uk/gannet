@@ -23,7 +23,8 @@ public sealed class ExtractExecutor(RunContext run) : Executor<ResearchState, Re
     {
         using var runLink = run.LinkCancellation(handlerToken);
         var cancellationToken = runLink.Token;
-        var targets = state.Sources.Where(s => s.Included && !s.Extracted && s.PageRead).ToList();
+        // A source extracted by 1.0.0, perhaps from its snippet, is extracted again once its page is read.
+        var targets = state.Sources.Where(s => s.Included && s.PageRead && !(s.Extracted && s.ExtractedFromPage)).ToList();
         if (targets.Count == 0)
         {
             return state;
@@ -79,8 +80,9 @@ public sealed class ExtractExecutor(RunContext run) : Executor<ResearchState, Re
         var done = targets.Select(t => t.Id).ToHashSet();
         return applied with
         {
-            Sources = [.. applied.Sources.Select(s => done.Contains(s.Id) ? s with { Extracted = true } : s)],
-            Findings = [.. state.Findings, .. targets.Zip(results).OrderBy(x => x.First.Id.Number).SelectMany(x => x.Second.Select(text => new Finding(x.First.Id, text)))],
+            Sources = [.. applied.Sources.Select(s => done.Contains(s.Id) ? s with { Extracted = true, ExtractedFromPage = true } : s)],
+            // A source extracted again replaces its old findings rather than adding to them.
+            Findings = [.. state.Findings.Where(f => !done.Contains(f.Source)), .. targets.Zip(results).OrderBy(x => x.First.Id.Number).SelectMany(x => x.Second.Select(text => new Finding(x.First.Id, text)))],
             Usage = step.Usage,
         };
     }

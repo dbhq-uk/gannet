@@ -14,6 +14,7 @@ public class ExecutorTextTests
         {
             Included = included,
             PageRead = true,
+            ExtractedFromPage = true,
             Score = new SourceScore(score, CredibilityLevel.Medium, []),
         };
 

@@ -68,7 +68,7 @@ public sealed class GapCheckExecutor(RunContext run) : Executor<ResearchState, R
         }
 
         var withFindings = state.Findings.Select(f => f.Source).ToHashSet();
-        var usable = state.Sources.Count(s => s.Included && s.PageRead && withFindings.Contains(s.Id));
+        var usable = state.Sources.Count(s => s.Included && s.ExtractedFromPage && withFindings.Contains(s.Id));
         if (usable < 2)
         {
             // Only a source whose page was read has findings, so a run that found more sources than it could read

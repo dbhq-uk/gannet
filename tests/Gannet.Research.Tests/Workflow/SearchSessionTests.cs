@@ -190,6 +190,32 @@ public class SearchSessionTests
     }
 
     [Fact]
+    public async Task A_source_found_again_with_page_text_counts_as_read_and_keeps_its_id()
+    {
+        const string url = "https://t.example/page";
+        using var h = new Harness(search: q => q == "first"
+            ? [ScriptedResearch.Hit(url, "Snippet only")]
+            : [new SearchHit("With text", new Uri(url), "s", $"{ScriptedResearch.PageSentinel} Full text from the search service.")]);
+        var (session, events) = Create(h);
+
+        await session.SearchAsync("first", null, CancellationToken.None);
+        Assert.False(session.Sources.Single().PageRead);
+        var again = await session.SearchAsync("second", null, CancellationToken.None);
+        var state = session.ApplyTo(h.Initial);
+
+        var source = Assert.Single(state.Sources);
+        Assert.Equal(new SourceId(1), source.Id);
+        Assert.True(source.PageRead);
+        Assert.Equal("fake", source.Reader);
+        Assert.True(Assert.Single(again).PageRead);
+        Assert.True(h.Context.TryGetPage(new SourceId(1), out var text));
+        Assert.Contains("Full text from the search service.", text, StringComparison.Ordinal);
+        Assert.Equal(0, state.PagesRead);
+        Assert.Equal(0, h.Reader.Calls);
+        Harness.AssertNoSentinelSaved(events, state);
+    }
+
+    [Fact]
     public async Task Results_with_page_text_count_as_read_without_using_the_page_budget()
     {
         using var h = new Harness(search: q => [new SearchHit("With text", new Uri("https://t.example/"), "s", $"{ScriptedResearch.PageSentinel} Full text from the search service.")]);

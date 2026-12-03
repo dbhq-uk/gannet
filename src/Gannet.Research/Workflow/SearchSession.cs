@@ -190,9 +190,17 @@ public sealed class SearchSession
                 if (byUrl.TryGetValue(key, out var existing))
                 {
                     // The same page found again keeps its first ID, and is listed once however often a search returns it.
+                    // If it was only a search result before and this search returns its page text, that counts as read.
+                    var index = sources.FindIndex(s => s.Id == existing);
+                    if (!sources[index].PageRead && !string.IsNullOrWhiteSpace(hit.Content))
+                    {
+                        run.StorePage(existing, hit.Content);
+                        sources[index] = sources[index] with { PageRead = true, Reader = run.Search.Name };
+                    }
+
                     if (found.All(f => f.Id != existing))
                     {
-                        found.Add(sources.Single(s => s.Id == existing));
+                        found.Add(sources[index]);
                     }
 
                     continue;

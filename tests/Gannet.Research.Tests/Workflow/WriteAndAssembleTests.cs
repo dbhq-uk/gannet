@@ -19,8 +19,8 @@ public class WriteAndAssembleTests
         Plan = new ResearchPlan("Gannets", ["How gannets dive", "Where gannets nest"], [new PlannedQuery("q", "p")], ["Diving", "Colonies"]),
         Sources =
         [
-            new(new SourceId(1), new Uri("https://a.example/dive"), "Diving", "fake", "q", 0) { Included = true, Extracted = true, PageRead = true, Score = new SourceScore(55, CredibilityLevel.Medium, []) },
-            new(new SourceId(2), new Uri("https://c.example/colony"), "Colonies", "fake", "q", 0) { Included = true, Extracted = true, PageRead = true, Score = new SourceScore(55, CredibilityLevel.Medium, []) },
+            new(new SourceId(1), new Uri("https://a.example/dive"), "Diving", "fake", "q", 0) { Included = true, Extracted = true, PageRead = true, ExtractedFromPage = true, Score = new SourceScore(55, CredibilityLevel.Medium, []) },
+            new(new SourceId(2), new Uri("https://c.example/colony"), "Colonies", "fake", "q", 0) { Included = true, Extracted = true, PageRead = true, ExtractedFromPage = true, Score = new SourceScore(55, CredibilityLevel.Medium, []) },
         ],
         Findings = [new(new SourceId(1), "Gannets dive from 30 m."), new(new SourceId(2), "Gannets nest in colonies.")],
     };
@@ -110,7 +110,7 @@ public class WriteAndAssembleTests
         // writer, and a citation of that source is removed.
         using var h = new Harness();
         var ready = Ready(h);
-        ready = ready with { Sources = [ready.Sources[0], ready.Sources[1] with { PageRead = false }] };
+        ready = ready with { Sources = [ready.Sources[0], ready.Sources[1] with { ExtractedFromPage = false }] };
 
         var (state, events) = await h.RunStepAsync(new WriteExecutor(h.Context), ready);
 
@@ -127,7 +127,7 @@ public class WriteAndAssembleTests
         var ready = Ready(h);
         var state = ready with
         {
-            Sources = [ready.Sources[0], ready.Sources[1] with { PageRead = false }],
+            Sources = [ready.Sources[0], ready.Sources[1] with { ExtractedFromPage = false }],
             Sections = [new ReportSection("Colonies", $"{Filler} They nest in colonies [S2].\n\n{Filler} They dive from height [S1].")],
         };
 

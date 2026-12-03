@@ -80,15 +80,15 @@ internal static partial class ExecutorText
 
     /// <summary>
     /// Findings grouped under their source ID and title, most credible sources first, cut to fit.
-    /// Only included sources whose page was read and that have findings appear. Extract gives findings only to read
-    /// pages, but a run saved by 1.0.0 can hold findings from a search snippet, and a resume must not cite them.
+    /// Only included sources whose findings came from their page appear (<see cref="Source.ExtractedFromPage"/>). A run
+    /// saved by 1.0.0 can hold findings from a search snippet, and a resume must not cite them.
     /// </summary>
     public static (string Text, IReadOnlySet<SourceId> Sources) FindingsBySource(ResearchState state, int maxCharacters)
     {
         var text = new StringBuilder();
         var used = new HashSet<SourceId>();
         var bySource = state.Findings.GroupBy(f => f.Source).ToDictionary(g => g.Key, g => g.ToList());
-        foreach (var source in state.Sources.Where(s => s.Included && s.PageRead && bySource.ContainsKey(s.Id)).OrderByDescending(s => s.Score?.Value ?? 0))
+        foreach (var source in state.Sources.Where(s => s.Included && s.ExtractedFromPage && bySource.ContainsKey(s.Id)).OrderByDescending(s => s.Score?.Value ?? 0))
         {
             var block = new StringBuilder().Append(CultureInfo.InvariantCulture, $"[{source.Id}] {source.Title}\n");
             foreach (var finding in bySource[source.Id])

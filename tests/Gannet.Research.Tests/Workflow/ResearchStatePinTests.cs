@@ -63,6 +63,7 @@ public class ResearchStatePinTests
                 "ResearchState.sources",
                 "ResearchState.usage",
                 "Source.extracted",
+                "Source.extractedFromPage",
                 "Source.id",
                 "Source.included",
                 "Source.pageRead",

@@ -17,8 +17,8 @@ public class ResumeSkipTests
         Plan = new ResearchPlan("Gannets", ["How gannets dive"], [new PlannedQuery("q", "p")], ["Diving", "Colonies"]),
         Sources =
         [
-            new(new SourceId(1), new Uri("https://a.example/dive"), "Diving", "fake", "q", 0) { Included = true, Extracted = true, PageRead = true, Score = new SourceScore(55, CredibilityLevel.Medium, []) },
-            new(new SourceId(2), new Uri("https://c.example/colony"), "Colonies", "fake", "q", 0) { Included = true, Extracted = true, PageRead = true, Score = new SourceScore(55, CredibilityLevel.Medium, []) },
+            new(new SourceId(1), new Uri("https://a.example/dive"), "Diving", "fake", "q", 0) { Included = true, Extracted = true, PageRead = true, ExtractedFromPage = true, Score = new SourceScore(55, CredibilityLevel.Medium, []) },
+            new(new SourceId(2), new Uri("https://c.example/colony"), "Colonies", "fake", "q", 0) { Included = true, Extracted = true, PageRead = true, ExtractedFromPage = true, Score = new SourceScore(55, CredibilityLevel.Medium, []) },
         ],
         Findings = [new(new SourceId(1), "Gannets dive from 30 m."), new(new SourceId(2), "Gannets nest in colonies.")],
     };
