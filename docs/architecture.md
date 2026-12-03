@@ -50,9 +50,12 @@ Every citation points at a source the run fetched.
 
 Findings come only from pages the run read, never from search snippets, so
 every reference is a page the run read. Snippets help the search step choose
-what to read. A run needs findings from at least two sources, so the page
-budget (`Gannet:Budget:MaxPages`) sets how many sources a report can cite. A
-search service that returns page text with its results counts as a read.
+what to read. A run needs findings from at least two sources. With a search
+service that returns only snippets, the page budget
+(`Gannet:Budget:MaxPages`) sets how many sources a report can cite; page text
+a search service returns with its results counts as read without using it.
+The writer and the final assembly hold to the same rule, so a run saved
+before this rule and resumed later cites no unread source either.
 
 Citation numbers are never read out of model text any other way.
 

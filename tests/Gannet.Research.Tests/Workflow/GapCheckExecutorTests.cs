@@ -15,6 +15,7 @@ public class GapCheckExecutorTests
         var sources = Enumerable.Range(1, 3).Select(n => new Source(new SourceId(n), new Uri($"https://s{n}.example/"), $"S{n}", "fake", "q", 0)
         {
             Included = true,
+            PageRead = true,
             Extracted = true,
             Score = new SourceScore(55, CredibilityLevel.Medium, []),
         }).ToList();
@@ -268,6 +269,19 @@ public class GapCheckExecutorTests
         var purpose = Assert.Single(state.PendingQueries).Purpose;
         Assert.Equal(200, purpose.Length);
         Assert.StartsWith("Why now ", purpose, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task Findings_of_a_source_whose_page_was_not_read_do_not_make_it_usable()
+    {
+        // A run saved by 1.0.0 can hold findings that came from a search snippet; they do not count.
+        using var h = new Harness(rounds: 0);
+        var ready = Ready(h);
+        ready = ready with { Sources = [ready.Sources[0], ready.Sources[1] with { PageRead = false }, ready.Sources[2]] };
+
+        var error = await Assert.ThrowsAsync<ResearchGuardException>(() => h.RunStepAsync(new GapCheckExecutor(h.Context), ready));
+
+        Assert.Contains("Only 1 usable source was found", error.Message, StringComparison.Ordinal);
     }
 
     [Theory]

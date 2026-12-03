@@ -45,8 +45,9 @@ bounds shown.
 - `Gannet:Budget:ResultsPerSearch` (number, 5) - results kept per search, 1
   to 10.
 - `Gannet:Budget:MaxPages` (number, 12) - pages read per run, 0 to 40.
-  Only pages read are cited, so this caps the sources a report can cite. At
-  0, only a search service that returns page text gives findings.
+  Only pages read are cited. Page text a search service returns with its
+  results counts as read and does not use this budget; otherwise this caps
+  the sources a report can cite.
 - `Gannet:Budget:MaxRounds` (number, 1) - follow-up search rounds, 0 to 3.
 - `Gannet:Budget:MaxSections` (number, 8) - sections in the report, 1 to 12.
 - `Gannet:Budget:MinCredibility` (number, 40) - sources scored below this,
