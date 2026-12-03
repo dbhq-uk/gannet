@@ -21,7 +21,9 @@ gap-check -> [done] -> write -> assemble -> output
 - **score** rates each source's credibility from its domain and type
   (`credibility-rules.json`). Sources below `Gannet:Budget:MinCredibility`
   are dropped.
-- **extract** reads each kept source and pulls out findings.
+- **extract** pulls findings out of each kept source whose page was read.
+  A source seen only as a search result gives no findings, so it is never
+  cited; if a later round reads its page, that round extracts it.
 - **gap-check** asks whether the findings answer the question. If not, and
   rounds remain, it searches again.
 - **write** writes each section from the findings.
@@ -46,6 +48,12 @@ Every citation points at a source the run fetched.
 4. `CitationNumberer` turns IDs into the numbers in the report, in the order
    they first appear, and builds the reference list in the chosen style.
 
+Findings come only from pages the run read, never from search snippets, so
+every reference is a page the run read. Snippets help the search step choose
+what to read. A run needs findings from at least two sources, so the page
+budget (`Gannet:Budget:MaxPages`) sets how many sources a report can cite. A
+search service that returns page text with its results counts as a read.
+
 Citation numbers are never read out of model text any other way.
 
 ## What is stored
@@ -68,9 +76,9 @@ queued, running or interrupted is picked up at start
 sources and sections it has finished. Executor IDs and the saved state's
 names are therefore fixed: renaming one breaks every interrupted run.
 
-Page text and snippets live in memory only. After a process restart a source
-that was never read has no snippet, so Extract gives it no findings and says
-so in a note.
+Page text and snippets live in memory only. After a process restart, a
+source whose page was read is read again once, free of the page budget. If
+that read fails, Extract gives it no findings and says so in a note.
 
 ## Four front ends, one service
 

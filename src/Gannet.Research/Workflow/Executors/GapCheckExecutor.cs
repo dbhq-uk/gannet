@@ -71,8 +71,14 @@ public sealed class GapCheckExecutor(RunContext run) : Executor<ResearchState, R
         var usable = state.Sources.Count(s => s.Included && withFindings.Contains(s.Id));
         if (usable < 2)
         {
+            // Only a source whose page was read has findings, so a run that found more sources than it could read
+            // was stopped by its page budget, and says so.
+            var unread = state.Sources.Any(s => s.Included && !s.PageRead);
+            var hint = unread && state.PagesRead >= run.Budget.MaxPages
+                ? " Only pages the run read are cited, and the page budget was spent: try more pages in total."
+                : " Try a broader question, another search service, or a lower minimum credibility.";
             throw new ResearchGuardException(ExecutorIds.GapCheck,
-                (usable == 0 ? "No usable sources were found;" : "Only 1 usable source was found;") + " at least 2 are needed. Try a broader question, another search service, or a lower minimum credibility.");
+                (usable == 0 ? "No usable sources were found;" : "Only 1 usable source was found;") + " at least 2 are needed." + hint);
         }
 
         return state with { SearchAgain = false, PendingQueries = [], Usage = usage };

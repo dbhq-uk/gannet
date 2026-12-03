@@ -32,10 +32,12 @@ internal sealed class Harness : IDisposable
     private readonly int rounds;
     private readonly CancellationToken runCancellation;
     private readonly IBlobStore? progressStore;
+    private readonly int maxPages;
 
-    public Harness(ResearchMode mode = ResearchMode.Fixed, int rounds = 1, Func<string, IReadOnlyList<SearchHit>>? search = null, ModelCapabilities? capabilities = null, CancellationToken runCancellation = default, IBlobStore? progressStore = null)
+    public Harness(ResearchMode mode = ResearchMode.Fixed, int rounds = 1, Func<string, IReadOnlyList<SearchHit>>? search = null, ModelCapabilities? capabilities = null, CancellationToken runCancellation = default, IBlobStore? progressStore = null, int maxPages = 6)
     {
         this.progressStore = progressStore;
+        this.maxPages = maxPages;
         this.rounds = rounds;
         this.runCancellation = runCancellation;
         World = new ScriptedResearch(search);
@@ -78,7 +80,7 @@ internal sealed class Harness : IDisposable
             Owner = "local",
             MainModel = "scripted",
             Search = "fake",
-            Budget = new ResearchBudget { MaxSearches = 3, ResultsPerSearch = 2, MaxPages = 6, MaxRounds = rounds, MaxSections = 4 },
+            Budget = new ResearchBudget { MaxSearches = 3, ResultsPerSearch = 2, MaxPages = maxPages, MaxRounds = rounds, MaxSections = 4 },
         },
         Main = Handle,
         Fast = Handle,

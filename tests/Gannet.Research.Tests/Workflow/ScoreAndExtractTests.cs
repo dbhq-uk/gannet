@@ -32,15 +32,15 @@ public class ScoreAndExtractTests
             Score = new SourceScore(55, CredibilityLevel.Medium, ["HTTPS"]),
         };
 
-    /// <summary>A state with sources S1..Sn, each holding a snippet in the context, so extraction needs no search.</summary>
-    private static ResearchState WithSnippets(Harness h, RunContext context, int count)
+    /// <summary>A state with sources S1..Sn, each with its page read and held in the context, so extraction needs no search.</summary>
+    private static ResearchState WithPages(Harness h, RunContext context, int count)
     {
         for (var i = 1; i <= count; i++)
         {
-            context.StoreSnippet(new SourceId(i), $"Snippet body {i}.");
+            context.StorePage(new SourceId(i), $"Page body {i}.");
         }
 
-        return h.Initial with { Sources = [.. Enumerable.Range(1, count).Select(i => Src(i))] };
+        return h.Initial with { Sources = [.. Enumerable.Range(1, count).Select(i => Src(i, pageRead: true))] };
     }
 
     private static string Findings(params string[] findings) => JsonSerializer.Serialize(new { findings });
@@ -51,7 +51,7 @@ public class ScoreAndExtractTests
     private static async Task<List<string>> FindingsOfAsync(Harness h, params string[] answer)
     {
         h.Overrides["extractor"] = _ => ScriptedChatClient.Text(Findings(answer));
-        var (state, _) = await h.RunStepAsync(new ExtractExecutor(h.Context), WithSnippets(h, h.Context, 1));
+        var (state, _) = await h.RunStepAsync(new ExtractExecutor(h.Context), WithPages(h, h.Context, 1));
         return [.. state.Findings.Select(f => f.Text)];
     }
 
@@ -152,9 +152,9 @@ public class ScoreAndExtractTests
     public async Task Extract_skips_excluded_and_already_extracted_sources()
     {
         using var h = new Harness();
-        var state = WithSnippets(h, h.Context, 3) with
+        var state = WithPages(h, h.Context, 3) with
         {
-            Sources = [Src(1) with { Included = false }, Src(2) with { Extracted = true }, Src(3)],
+            Sources = [Src(1, pageRead: true) with { Included = false }, Src(2, pageRead: true) with { Extracted = true }, Src(3, pageRead: true)],
         };
 
         var (after, events) = await h.RunStepAsync(new ExtractExecutor(h.Context), state);
@@ -171,7 +171,7 @@ public class ScoreAndExtractTests
     {
         using var h = new Harness();
         var old = new Finding(new SourceId(9), "Old finding.");
-        var state = WithSnippets(h, h.Context, 3) with { Findings = [old] };
+        var state = WithPages(h, h.Context, 3) with { Findings = [old] };
 
         var (after, _) = await h.RunStepAsync(new ExtractExecutor(h.Context), state);
 
@@ -231,7 +231,7 @@ public class ScoreAndExtractTests
     }
 
     [Fact]
-    public async Task The_model_reads_the_page_when_there_is_one_and_the_snippet_when_there_is_not()
+    public async Task The_model_gets_the_page_never_the_snippet_and_a_source_with_only_a_search_result_gets_no_call()
     {
         using var h = new Harness();
         h.Context.StorePage(new SourceId(1), "Page body one.");
@@ -239,27 +239,39 @@ public class ScoreAndExtractTests
         h.Context.StoreSnippet(new SourceId(2), "Snippet body two.");
         var state = h.Initial with { Sources = [Src(1, pageRead: true), Src(2)] };
 
-        await h.RunStepAsync(new ExtractExecutor(h.Context), state);
+        var (after, events) = await h.RunStepAsync(new ExtractExecutor(h.Context), state);
 
-        var users = h.Model.Calls.Select(c => ScriptedChatClient.UserText(c)).ToList();
-        Assert.Contains(users, u => u.Contains("Page body one.", StringComparison.Ordinal) && !u.Contains("Snippet body one.", StringComparison.Ordinal));
-        Assert.Contains(users, u => u.Contains("Snippet body two.", StringComparison.Ordinal));
-        Assert.Equal(2, users.Count);
+        var user = ScriptedChatClient.UserText(Assert.Single(h.Model.Calls));
+        Assert.Contains("Page body one.", user, StringComparison.Ordinal);
+        Assert.DoesNotContain("Snippet body", user, StringComparison.Ordinal);
+        Assert.All(after.Findings, f => Assert.Equal(new SourceId(1), f.Source));
+        Assert.Equal(new SourceId(1), Assert.Single(events.OfType<FindingsExtracted>()).Source);
+        Assert.Equal(0, h.Reader.Calls);   // the step does not read pages: what to read is the search step's choice
     }
 
     [Fact]
-    public async Task A_source_with_no_text_gets_no_model_call_and_is_marked_extracted()
+    public async Task A_source_whose_page_was_not_read_stays_unextracted_so_a_later_read_is_extracted()
     {
         using var h = new Harness();
-        var state = h.Initial with { Sources = [Src(1)] };   // no snippet, no page, not read
+        h.Context.StoreSnippet(new SourceId(1), "Snippet body one.");
+        var state = h.Initial with { Sources = [Src(1)] };
 
-        var (after, events) = await h.RunStepAsync(new ExtractExecutor(h.Context), state);
+        var (first, events) = await h.RunStepAsync(new ExtractExecutor(h.Context), state);
 
         Assert.Empty(h.Model.Calls);
-        Assert.Empty(after.Findings);
-        Assert.True(after.Sources.Single().Extracted);
-        Assert.Empty(Assert.Single(events.OfType<FindingsExtracted>()).Findings);
+        Assert.Empty(first.Findings);
+        Assert.False(first.Sources.Single().Extracted);
+        Assert.Empty(events.OfType<FindingsExtracted>());
         Assert.Empty(events.OfType<ModelUsage>());
+
+        // A later round reads the page: the next extract step takes it.
+        h.Context.StorePage(new SourceId(1), "Page body one.");
+        var read = first with { Sources = [first.Sources.Single() with { PageRead = true, Reader = "builtin" }], PagesRead = 1 };
+        var (second, _) = await h.RunStepAsync(new ExtractExecutor(h.Context), read);
+
+        Assert.Contains("Page body one.", ScriptedChatClient.UserText(Assert.Single(h.Model.Calls)), StringComparison.Ordinal);
+        Assert.True(second.Sources.Single().Extracted);
+        Assert.NotEmpty(second.Findings);
     }
 
     [Fact]
@@ -279,18 +291,18 @@ public class ScoreAndExtractTests
     }
 
     [Fact]
-    public async Task The_chat_saves_a_gannet_worded_line_for_the_page_and_the_snippet_never_the_text()
+    public async Task The_chat_saves_a_gannet_worded_line_for_the_page_never_the_text()
     {
         using var h = new Harness();
         h.Context.StorePage(new SourceId(1), "Page body one.");
-        h.Context.StoreSnippet(new SourceId(2), "Snippet body two.");
-        var state = h.Initial with { Sources = [Src(1, pageRead: true), Src(2)] };
+        h.Context.StorePage(new SourceId(2), "Page body two.");
+        var state = h.Initial with { Sources = [Src(1, pageRead: true), Src(2, pageRead: true)] };
 
         var (_, events) = await h.RunStepAsync(new ExtractExecutor(h.Context), state);
 
         var inputs = events.OfType<ChatEntry>().Where(c => c.Kind == ChatEntryKind.Input).Select(c => c.Text).ToList();
         Assert.Contains("S1 Title 1: page text (14 characters); page text not kept", inputs);
-        Assert.Contains("S2 Title 2: search snippet; snippet not kept", inputs);
+        Assert.Contains("S2 Title 2: page text (14 characters); page text not kept", inputs);
         Assert.Contains(events.OfType<ChatEntryLive>(), c => c.Kind == ChatEntryKind.Input && c.Text.Contains("Page body one.", StringComparison.Ordinal));
         Assert.All(events.OfType<ChatEntry>(), c => Assert.DoesNotContain("body", c.Text, StringComparison.Ordinal));
         Assert.Equal(2, events.OfType<ChatEntry>().Count(c => c.Kind == ChatEntryKind.Instructions && c.Lane == ChatLane.Read));
@@ -336,7 +348,7 @@ public class ScoreAndExtractTests
         using var h = new Harness();
         h.Overrides["extractor"] = _ => ScriptedChatClient.Text(Findings("Shared fact."));
 
-        var (state, _) = await h.RunStepAsync(new ExtractExecutor(h.Context), WithSnippets(h, h.Context, 2));
+        var (state, _) = await h.RunStepAsync(new ExtractExecutor(h.Context), WithPages(h, h.Context, 2));
 
         Assert.Equal([new SourceId(1), new SourceId(2)], state.Findings.Select(f => f.Source));
     }
@@ -358,7 +370,7 @@ public class ScoreAndExtractTests
         using var h = new Harness();
         h.Overrides["extractor"] = _ => ScriptedChatClient.Text(Findings("One.", "one.", "Two."));
 
-        var (_, events) = await h.RunStepAsync(new ExtractExecutor(h.Context), WithSnippets(h, h.Context, 1));
+        var (_, events) = await h.RunStepAsync(new ExtractExecutor(h.Context), WithPages(h, h.Context, 1));
 
         Assert.Equal(["One.", "Two."], Assert.Single(events.OfType<FindingsExtracted>()).Findings);
     }
@@ -397,7 +409,7 @@ public class ScoreAndExtractTests
             })
             : ScriptedChatClient.Text(Findings("ok"));
 
-        var (state, events) = await h.RunStepAsync(new ExtractExecutor(h.Context), WithSnippets(h, h.Context, 3));
+        var (state, events) = await h.RunStepAsync(new ExtractExecutor(h.Context), WithPages(h, h.Context, 3));
 
         Assert.Equal([new SourceId(2), new SourceId(3)], state.Findings.Select(f => f.Source));
         Assert.All(state.Sources, s => Assert.True(s.Extracted));
@@ -419,11 +431,11 @@ public class ScoreAndExtractTests
 
         if (kind == "auth")
         {
-            await Assert.ThrowsAsync<AuthRequiredException>(() => h.RunStepAsync(new ExtractExecutor(context), WithSnippets(h, context, 3)));
+            await Assert.ThrowsAsync<AuthRequiredException>(() => h.RunStepAsync(new ExtractExecutor(context), WithPages(h, context, 3)));
         }
         else
         {
-            await Assert.ThrowsAsync<QuotaExhaustedException>(() => h.RunStepAsync(new ExtractExecutor(context), WithSnippets(h, context, 3)));
+            await Assert.ThrowsAsync<QuotaExhaustedException>(() => h.RunStepAsync(new ExtractExecutor(context), WithPages(h, context, 3)));
         }
 
         Assert.Single(h.Model.Calls);
@@ -448,7 +460,7 @@ public class ScoreAndExtractTests
         });
         var context = SearchSessionTests.Rebuild(h.Context, fast: new ModelHandle("gated", client, new ModelCapabilities(32768, true)), concurrency: 3);
 
-        await Assert.ThrowsAsync<AuthRequiredException>(() => h.RunStepAsync(new ExtractExecutor(context), WithSnippets(h, context, 3)));
+        await Assert.ThrowsAsync<AuthRequiredException>(() => h.RunStepAsync(new ExtractExecutor(context), WithPages(h, context, 3)));
         release.TrySetResult();
     }
 
@@ -481,7 +493,7 @@ public class ScoreAndExtractTests
         var context = SearchSessionTests.Rebuild(h.Context, fast: new ModelHandle("gated", client, new ModelCapabilities(32768, true)), concurrency: 3);
 
         // The release is never set, so a sibling that is not cancelled would hang: the limit only ends a hung test.
-        await Assert.ThrowsAsync<InvalidOperationException>(() => h.RunStepAsync(new ExtractExecutor(context), WithSnippets(h, context, 5)).WaitAsync(TimeSpan.FromSeconds(30)));
+        await Assert.ThrowsAsync<InvalidOperationException>(() => h.RunStepAsync(new ExtractExecutor(context), WithPages(h, context, 5)).WaitAsync(TimeSpan.FromSeconds(30)));
 
         Assert.Equal(2, Volatile.Read(ref cancelled));
         Assert.Equal(3, Volatile.Read(ref started));
@@ -493,7 +505,7 @@ public class ScoreAndExtractTests
         using var h = new Harness();
         h.Overrides["extractor"] = _ => throw new InvalidOperationException("a bug");
 
-        await Assert.ThrowsAsync<InvalidOperationException>(() => h.RunStepAsync(new ExtractExecutor(h.Context), WithSnippets(h, h.Context, 2)));
+        await Assert.ThrowsAsync<InvalidOperationException>(() => h.RunStepAsync(new ExtractExecutor(h.Context), WithPages(h, h.Context, 2)));
 
         Assert.Empty(h.AllEvents.OfType<FindingsExtracted>());
     }
@@ -519,7 +531,7 @@ public class ScoreAndExtractTests
         });
         var context = SearchSessionTests.Rebuild(h.Context, fast: new ModelHandle("cancelling", client, new ModelCapabilities(32768, true)), concurrency: 1);
 
-        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => h.RunStepAsync(new WithToken(new ExtractExecutor(context), cancel.Token), WithSnippets(h, context, 3)));
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => h.RunStepAsync(new WithToken(new ExtractExecutor(context), cancel.Token), WithPages(h, context, 3)));
 
         Assert.Single(client.Calls);
         Assert.Empty(h.AllEvents.OfType<FindingsExtracted>());
@@ -590,7 +602,7 @@ public class ScoreAndExtractTests
         });
         var context = SearchSessionTests.Rebuild(h.Context, fast: new ModelHandle("gated", client, new ModelCapabilities(32768, true)), concurrency: 2);
 
-        var step = h.RunStepAsync(new ExtractExecutor(context), WithSnippets(h, context, 5));
+        var step = h.RunStepAsync(new ExtractExecutor(context), WithPages(h, context, 5));
         await reachedTwo.Task;
         for (var i = 0; i < 300; i++)
         {
