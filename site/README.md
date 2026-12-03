@@ -2,7 +2,7 @@
 
 The site behind [gannet.dbhq.uk](https://gannet.dbhq.uk): five pages about
 [Gannet](https://github.com/dbhq-uk/gannet), the open-source deep research agent
-being built in this repository. It follows the shape of
+in this repository. It follows the shape of
 [terraken.dbhq.uk](https://terraken.dbhq.uk)'s site, and its tests came from
 there.
 
@@ -36,17 +36,19 @@ answer to its query whether or not the reader ever runs Gannet: at least 1,200
 words, Gannet in one section near the end and under one per cent of the words,
 and a "How to tell" section that says when the reader is done.
 
-## Gannet is in development, and the site says so
+## Gannet is released, and the site says what it does
 
-The home page carries the status from `status` in `src/lib/site.ts`, and every
-description of gannet is of what it is being built to do. What is already in
-merged code may be said plainly, naming the file: today that is the citation
-rules (`src/Gannet.Core/Citations/`) and the credibility scoring
-(`src/Gannet.Core/Credibility/`).
+Gannet v1.0.0 is released. The home page carries the status from `status` in
+`src/lib/site.ts`, and every description of gannet is of what it does today,
+held to the code and the docs in the repository. The providers, the front ends
+and the limits on the home page come from `docs/services.md`,
+`docs/large-machines.md` and `deploy/docker/README.md`.
 
-`tests/content.test.mjs` holds this with an `UNSHIPPED` list: phrases that only
-fit a released Gannet fail the build. **Take an entry off the list in the pull
-request that ships what it names, not before.**
+`tests/content.test.mjs` holds the rule with an `UNSHIPPED` list: phrases that
+only fit a capability Gannet does not have yet fail the build. **Take an entry
+off the list in the pull request that ships what it names, not before.** At
+v1.0.0 the install, run, download and try phrases came off, because they are
+true now.
 
 ## Every sample is captured, never typed
 

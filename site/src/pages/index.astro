@@ -3,14 +3,14 @@ import { Image } from "astro:assets";
 import Base from "../layouts/Base.astro";
 import Faqs from "../components/Faqs.astro";
 import Status from "../components/Status.astro";
-import { REPO, choices, homeFaqs, nav, progress, rules, site, stages } from "../lib/site";
+import { REPO, choices, homeFaqs, nav, release, rules, site, stages } from "../lib/site";
 import { CODE_ID, faqNode, sourceCodeNode } from "../lib/schema";
 import hero from "../assets/photo/hero-dive-1600.webp";
 import under from "../assets/photo/under-1600.webp";
 
 const title = "Gannet: open-source deep research agent that cites sources";
 const description =
-  "An open-source deep research agent being built in C#. It plans, searches the web, weighs each source and cites every claim to a page it read.";
+  "An open-source deep research agent in C#. It plans, searches the web, weighs each source and cites every claim to a page it read.";
 const canonical = new URL("/", Astro.site).href;
 ---
 
@@ -33,13 +33,13 @@ const canonical = new URL("/", Astro.site).href;
     <div class="hero-shade" aria-hidden="true"></div>
     <div class="container hero-inner">
       <Status />
-      <h1>An open-source deep research agent, built to cite every claim</h1>
+      <h1>An open-source deep research agent that cites every claim</h1>
       <p class="hero-lead">{site.lead}</p>
       <div class="hero-actions">
-        <a class="btn btn-primary" href={REPO}>Follow the build on GitHub<span class="btn-arrow" aria-hidden="true">&#8599;</span><span class="sr-only"> (external site)</span></a>
+        <a class="btn btn-primary" href={REPO}>Get Gannet on GitHub<span class="btn-arrow" aria-hidden="true">&#8599;</span><span class="sr-only"> (external site)</span></a>
         <a class="btn btn-glass" href="#guides">Read the guides</a>
       </div>
-      <p class="glass-label" id="rules-label">The rules Gannet is built to keep</p>
+      <p class="glass-label" id="rules-label">The rules Gannet keeps</p>
       <ul class="glass-row" role="list" aria-labelledby="rules-label">
         {rules.map((r) => (
           <li class="glass">
@@ -56,8 +56,7 @@ const canonical = new URL("/", Astro.site).href;
       <div class="editorial-head block-h">
         <h2>Four stages, one workflow</h2>
         <p class="lead">
-          Gannet is designed to run a question through four stages on Microsoft Agent Framework Workflows.
-          This is what the workflow is being built to do.
+          Gannet runs a question through four stages on Microsoft Agent Framework Workflows.
         </p>
       </div>
       <ol class="stages" role="list">
@@ -77,17 +76,17 @@ const canonical = new URL("/", Astro.site).href;
       <Image src={under} alt="Underwater, a gannet trailing bubbles as it dives towards a shoal of fish" widths={[800, 1600]} sizes="(max-width: 900px) 100vw, 50vw" class="sea-photo" />
     </div>
     <div class="sea-text">
-      <p class="mono-label">Already in the code</p>
+      <p class="mono-label">In the code</p>
       <h2>Citations it cannot make up</h2>
       <p>
-        A model asked to cite its sources will sometimes cite one it never read. So Gannet is designed never to ask
-        the model to number anything. By design, each source gets an ID the moment a tool fetches it,&#32;<code>S1</code>,&#32;<code>S2</code>&#32;
+        A model asked to cite its sources will sometimes cite one it never read. So Gannet never asks
+        the model to number anything. Each source gets an ID the moment a tool fetches it,&#32;<code>S1</code>,&#32;<code>S2</code>&#32;
         and on, and the writer cites those IDs. Then&#32;<code>CitationChecker</code>&#32;removes any ID the run never
         fetched, and&#32;<code>CitationNumberer</code>&#32;turns the rest into numbers and a reference list.
       </p>
       <p>
-        Those two are merged and tested, in&#32;<code>src/Gannet.Core/Citations/</code>, with the four reference styles:
-        APA, MLA, Chicago and IEEE. So is the credibility scoring each source will get, in&#32;<code>src/Gannet.Core/Credibility/</code>.
+        Those two are tested, in&#32;<code>src/Gannet.Core/Citations/</code>, with the four reference styles:
+        APA, MLA, Chicago and IEEE. So is the credibility scoring each source gets, in&#32;<code>src/Gannet.Core/Credibility/</code>.
       </p>
       <a class="sea-link" href={`${REPO}/tree/main/src/Gannet.Core/Citations`}>Read the citation code<span class="out-glyph" aria-hidden="true">&#8599;</span><span class="sr-only"> (external site)</span></a>
     </div>
@@ -98,11 +97,12 @@ const canonical = new URL("/", Astro.site).href;
       <div class="editorial-head block-h">
         <h2>Your model, your search service</h2>
         <p class="lead">
-          Keys stay in configuration and the choice is made per run. These are the providers Gannet is being built to
-          support. Ollama with a SearXNG instance you host is the path with no keys at all.
+          Keys stay in configuration and the choice is made per run. Gannet supports {choices.models.length} kinds of
+          model, {choices.search.length} search services and {choices.readers.length} readers. Ollama with a SearXNG
+          instance you host is the path with no keys at all.
         </p>
       </div>
-      <div class="choice-grid">
+      <div class="choice-grid choice-grid--three">
         <div class="card">
           <p class="mono-label">Models</p>
           <ul class="pills" role="list">{choices.models.map((m) => <li>{m}</li>)}</ul>
@@ -111,6 +111,10 @@ const canonical = new URL("/", Astro.site).href;
           <p class="mono-label">Search services</p>
           <ul class="pills" role="list">{choices.search.map((m) => <li>{m}</li>)}</ul>
         </div>
+        <div class="card">
+          <p class="mono-label">Readers</p>
+          <ul class="pills" role="list">{choices.readers.map((m) => <li>{m}</li>)}</ul>
+        </div>
       </div>
     </div>
   </section>
@@ -118,21 +122,42 @@ const canonical = new URL("/", Astro.site).href;
   <section class="section section--ruled">
     <div class="container">
       <div class="editorial-head block-h">
-        <h2>Where the build stands</h2>
+        <h2>What is in v1.0.0</h2>
         <p class="lead">
-          Gannet is built in the open, one reviewed pull request at a time. Nothing here is a promise of a date.
+          The first release. The full list is in the <a href={`${REPO}/blob/main/CHANGELOG.md`}>changelog<span class="out-glyph" aria-hidden="true">&#8599;</span><span class="sr-only"> (external site)</span></a>.
         </p>
       </div>
       <div class="choice-grid">
         <div class="card">
-          <p class="mono-label">Merged</p>
-          <ul class="ticks" role="list">{progress.done.map((d) => <li>{d}</li>)}</ul>
+          <p class="mono-label">Ships in v1.0.0</p>
+          <ul class="ticks" role="list">{release.shipped.map((d) => <li>{d}</li>)}</ul>
         </div>
         <div class="card">
-          <p class="mono-label">Still to build</p>
-          <ul class="ticks ticks--open" role="list">{progress.next.map((d) => <li>{d}</li>)}</ul>
+          <p class="mono-label">Know before you start</p>
+          <ul class="ticks ticks--open" role="list">{release.limits.map((d) => <li>{d}</li>)}</ul>
         </div>
       </div>
+    </div>
+  </section>
+
+  <section class="section section--ruled" id="run">
+    <div class="container">
+      <div class="editorial-head block-h">
+        <h2>Run it with Docker Compose</h2>
+        <p class="lead">
+          This starts Gannet, SearXNG and Ollama from the published image, with no keys. You need Docker with Compose
+          and about 6 GB of free disk for the models.
+        </p>
+      </div>
+      <div class="code">
+        <div class="code-label"><span>Terminal</span></div>
+        <pre><code>git clone https://github.com/dbhq-uk/gannet.git &amp;&amp; cd gannet
+cp .env.example .env    # then set SEARXNG_SECRET
+docker compose --profile ollama up -d
+docker compose exec ollama ollama pull qwen2.5:3b
+docker compose exec ollama ollama pull qwen2.5:1.5b</code></pre>
+      </div>
+      <p class="run-note">Then open http://127.0.0.1:8080. The <a href={`${REPO}/blob/main/docs/getting-started.md`}>getting started tutorial<span class="out-glyph" aria-hidden="true">&#8599;</span><span class="sr-only"> (external site)</span></a> covers a cloud model, the command line and Claude Code.</p>
     </div>
   </section>
 
@@ -228,7 +253,10 @@ const canonical = new URL("/", Astro.site).href;
   .sea-link:hover { text-decoration-color: var(--surface); }
 
   .choice-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
-  @media (max-width: 760px) { .choice-grid { grid-template-columns: 1fr; } }
+  .choice-grid--three { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  @media (max-width: 1000px) { .choice-grid--three { grid-template-columns: 1fr 1fr; } }
+  @media (max-width: 760px) { .choice-grid, .choice-grid--three { grid-template-columns: 1fr; } }
+  .run-note { margin-top: 16px; max-width: 68ch; }
   .pills { list-style: none; padding: 0; margin-top: 14px; display: flex; flex-wrap: wrap; gap: 8px; }
   .pills li { padding: 6px 14px; border-radius: 999px; background: var(--bg); border: 1px solid var(--border); color: var(--text); font-size: .93rem; }
   .ticks { list-style: none; padding: 0; margin-top: 14px; display: grid; gap: 10px; }

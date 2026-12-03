@@ -16,17 +16,16 @@
 // lean on the name. The phrases that describe Gannet best - "cited answers ai",
 // "verify ai citations", "self hosted deep research" - measure near zero.
 //
-// WHAT MAY BE SAID HERE. Gannet is IN DEVELOPMENT: on 21 Oct 2026 phases 0-2 of
-// ten are merged and it cannot yet answer a question. So:
+// WHAT MAY BE SAID HERE. Gannet is RELEASED (v1.0.0, a container image at
+// ghcr.io/dbhq-uk/gannet and the source on GitHub). So:
 //
 //   - `status` is shown on every page that describes the tool;
-//   - what Gannet is being built to do is written as that, never as what it
-//     does today. tests/content.test.mjs fails on phrases that only make sense
-//     for a released tool (UNSHIPPED in that file); each comes off the list in
-//     the PR that ships the thing it names;
-//   - what IS in merged code may be said plainly, naming the file. Today that is
-//     the citation rules (src/Gannet.Core/Citations/) and the credibility
-//     scoring (src/Gannet.Core/Credibility/).
+//   - what Gannet does is written as what it does, and every claim is held to
+//     the code and the docs in the repository;
+//   - a capability that has NOT shipped is still never written as though it
+//     had. tests/content.test.mjs fails on phrases that only make sense for a
+//     capability Gannet does not have yet (UNSHIPPED in that file); each comes
+//     off the list in the PR that ships the thing it names.
 //
 // A site that oversells a research tool by one feature has spent the thing a
 // research tool is selling.
@@ -38,7 +37,7 @@ export const site = {
   name: "Gannet",
   tagline: "Dives deep, cites everything",
   lead:
-    "Gannet is an open-source deep research agent being built in C# by DBHQ. It is designed to take a question, plan the research, search the web, weigh each source and write a report in which every claim is cited to a page it actually read.",
+    "Gannet is an open-source deep research agent written in C# by DBHQ. It takes a question, plans the research, searches the web, weighs each source and writes a report in which every claim is cited to a page it actually read.",
   // The sibling cross-link block in the footer. One-way on purpose (Dan, 21 Oct
   // 2026): Gannet lists the other sites, and their footers do not list gannet.
   also: [
@@ -52,9 +51,9 @@ export const site = {
 // The status line. Its words are pinned by tests/content.test.mjs on the home
 // page; change them only when the state they describe changes.
 export const status = {
-  label: "In development",
-  text: "Gannet is being built in the open and is not released yet.",
-  link: { label: "Follow the build on GitHub", href: REPO },
+  label: "Released",
+  text: "Gannet v1.0.0 is out, and you run it on your own machine.",
+  link: { label: "Get Gannet on GitHub", href: REPO },
 } as const;
 
 // ---------------------------------------------------------------------------
@@ -99,7 +98,7 @@ export const nav: readonly NavItem[] = [
 
 // ---------------------------------------------------------------------------
 // The three rules, shown as glass cards over the hero photograph. Each is true
-// of the design and of merged code; the file that holds it is named on the page.
+// of the code; the file that holds it is named on the page.
 // ---------------------------------------------------------------------------
 
 export interface Rule {
@@ -110,22 +109,20 @@ export interface Rule {
 export const rules: readonly Rule[] = [
   {
     h: "Every citation points at a page the run fetched",
-    p: "By design, every source gets an ID the moment it is fetched. The writer may cite only those IDs, and the citation checker, already merged, removes anything else.",
+    p: "Every source gets an ID the moment it is fetched. The writer may cite only those IDs, and the citation checker removes anything else.",
   },
   {
     h: "No search result text is written to disk",
-    p: "By design, page text lives in memory for one run. Run records keep the plan, the report and the source list: URL, title and score.",
+    p: "Page text lives in memory for one run. Run records keep the plan, the report and the source list: URL, title and score.",
   },
   {
     h: "Your model, your search service",
-    p: "A cloud model or a local one, and a choice of search service, picked per run. Ollama with self-hosted SearXNG is planned as the path with no keys.",
+    p: "A cloud model or a local one, and a choice of search service, picked per run. Ollama with self-hosted SearXNG is the path with no keys.",
   },
 ];
 
 // ---------------------------------------------------------------------------
-// The four stages, from the design (the design spec is
-// kept outside this repository). Written as what the
-// workflow is being built to do.
+// The four stages of the research workflow (docs/architecture.md).
 // ---------------------------------------------------------------------------
 
 export interface Stage {
@@ -157,27 +154,30 @@ export const stages: readonly Stage[] = [
   },
 ];
 
-// The model and search choices the design names. Listed as being built, never
-// as available: the providers are Phase 3 and are not merged.
+// The model, search and reader choices, counted from the code and listed in
+// docs/services.md: 8 kinds of model, 9 search services and 8 readers.
 export const choices = {
-  models: ["Ollama", "vLLM", "llama.cpp", "OpenAI", "Azure OpenAI", "Anthropic", "Gemini"],
-  search: ["SearXNG", "Tavily", "Brave", "Serper", "Exa", "Firecrawl", "Parallel", "Bright Data"],
+  models: ["Ollama", "OpenAI", "OpenAI-compatible (vLLM, llama.cpp)", "Azure OpenAI", "Anthropic", "Gemini", "OpenRouter", "DeepSeek"],
+  search: ["SearXNG", "Tavily", "Brave", "Serper", "Exa", "Firecrawl", "Parallel", "Bright Data", "DuckDuckGo"],
+  readers: ["Built-in", "Jina", "Firecrawl", "Tavily Extract", "Byparr", "Bright Data Unlocker", "Parallel Extract", "Exa Contents"],
 } as const;
 
-// What exists in merged code today, and what is still to come. Phase names are
-// the build plan's.
-export const progress = {
-  done: [
-    "The repository, CI and the hosting check",
+// What v1.0.0 ships, and what to know before you start. The limits come from
+// docs/large-machines.md, docs/services.md and deploy/docker/README.md.
+export const release = {
+  shipped: [
+    "The research workflow, with checkpoints so an interrupted run can resume",
+    "A web UI, a command line, a REST API and an MCP server",
     "Citation checking and numbering, in four reference styles",
     "Credibility scoring, with rules a user can extend",
-    "Report export to Markdown, HTML and text, and run storage",
+    "Report export to Markdown, HTML and text",
+    "Docker Compose with SearXNG and Ollama, and a deployment with an outbound firewall",
   ],
-  next: [
-    "Model and search providers",
-    "The research workflow on Microsoft Agent Framework",
-    "A command line, a REST API and an MCP server",
-    "The web UI, and the guide to hosting it yourself",
+  limits: [
+    "A small local model writes a plain report; a bigger model or a cloud model writes a better one",
+    "DuckDuckGo is a last resort: it challenges requests from datacentre addresses",
+    "The server deployment runs one research run at a time",
+    "The GPU set-up for large machines has not been tested on real hardware",
   ],
 } as const;
 
@@ -194,15 +194,19 @@ export interface Faq {
 export const homeFaqs: readonly Faq[] = [
   {
     q: "Is Gannet released?",
-    a: "Not yet. Gannet is being built in the open on GitHub, and this page says what it is being built to do. The core pieces are merged: citation checking, credibility scoring, report export and storage. The search providers, the research workflow and the interfaces come next.",
+    a: "Yes. Gannet v1.0.0 is released. The container image is at ghcr.io/dbhq-uk/gannet and the source is on GitHub. The web UI, the command line, the REST API and the MCP server all run.",
   },
   {
     q: "Is Gannet free?",
-    a: "Yes. Gannet is open source under the MIT licence. It is being built to run on your own machine with your own keys, or with no keys at all on a local model through Ollama and a SearXNG instance you host.",
+    a: "Yes. Gannet is open source under the MIT licence. It runs on your own machine with your own keys, or with no keys at all on a local model through Ollama and a SearXNG instance you host.",
+  },
+  {
+    q: "How do I run Gannet?",
+    a: "Clone the repository, copy .env.example to .env and set SEARXNG_SECRET, then run docker compose --profile ollama up -d. Compose pulls the published image and starts SearXNG and Ollama beside it. Pull the two Ollama models, then open http://127.0.0.1:8080.",
   },
   {
     q: "How is it different from ChatGPT or Gemini deep research?",
-    a: "Those are hosted services that use their own model and their own search. Gannet is built to run where you choose, with the model and search service you choose, and to cite only pages the run actually fetched. Anything else is removed before the report is numbered.",
+    a: "Those are hosted services that use their own model and their own search. Gannet runs where you choose, with the model and search service you choose, and cites only pages the run actually fetched. Anything else is removed before the report is numbered.",
   },
   {
     q: "What is Gannet built with?",

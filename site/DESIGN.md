@@ -29,7 +29,7 @@ feeling. Put into Gannet's colours.
 - **No drop shadows.** Depth is the photograph and the glass.
 - **Images are mood, never proof.** The photographs are generated and the
   footer says so. The glass cards carry Gannet's rules as text, never a mock of
-  output, because Gannet has none yet. When it does, the site shows a real
+  output. The site has no screenshot of a run yet; when it does, it is a real
   capture.
 - **Guides read like articles**: 18px body at a 68-character measure, one
   column, the table of contents at the top rather than in a sidebar.

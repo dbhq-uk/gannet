@@ -13,9 +13,10 @@
 //   /                               WebPage + SoftwareSourceCode
 //   /<guide>/                       TechArticle + FAQPage
 //
-// SoftwareSourceCode, not SoftwareApplication: Gannet is not released, so
-// there is no application to download or run, only source being built. The
-// home page describes a repository, and the structured data says the same.
+// SoftwareSourceCode, not SoftwareApplication: Gannet ships as a repository and
+// a container image you run yourself, not as a hosted application with an
+// offer or a download page. The home page describes a repository, and the
+// structured data says the same.
 
 import { REPO, site, type Faq } from "./site";
 
@@ -28,7 +29,7 @@ export const CODE_ID = `${BASE}/#source`;
 
 const SITE_NAME = "Gannet";
 const SITE_DESCRIPTION =
-  "Gannet is an open-source deep research agent being built in C#: it plans the research, searches the web, weighs each source and cites every claim to a page it read.";
+  "Gannet is an open-source deep research agent in C#: it plans the research, searches the web, weighs each source and cites every claim to a page it read.";
 
 function organizationNode() {
   return {
@@ -66,7 +67,8 @@ export function sourceCodeNode() {
     programmingLanguage: "C#",
     runtimePlatform: ".NET 10",
     license: "https://opensource.org/licenses/MIT",
-    creativeWorkStatus: "In development",
+    creativeWorkStatus: "Released",
+    version: "1.0.0",
     author: { "@id": ORG_ID },
   };
 }

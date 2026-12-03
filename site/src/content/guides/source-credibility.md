@@ -187,9 +187,9 @@ If you cannot answer one of these, that is the next thing to search for. If you 
 
 ## How Gannet scores a source
 
-Gannet is an open-source deep research tool that DBHQ is building in C#. It is in development and has not been released. The plan is that, given a question, it plans the research, searches the web, weighs each source and writes a report in which every claim is cited to a source the run actually fetched. The repository is at github.com/dbhq-uk/gannet (MIT licence).
+Gannet is an open-source deep research tool that DBHQ wrote in C#. Given a question, it plans the research, searches the web, weighs each source and writes a report in which every claim is cited to a source the run actually fetched. The repository is at github.com/dbhq-uk/gannet (MIT licence), and version 1.0.0 is released.
 
-One part already exists in merged code: a score from 0 to 100 worked out from a source's web address alone. It lives in `CredibilityScorer.cs`, with its numbers in `credibility-rules.json`. A source starts at 50. Then it gains or loses points:
+The weighing is a score from 0 to 100 worked out from a source's web address alone. It lives in `CredibilityScorer.cs`, with its numbers in `credibility-rules.json`. A source starts at 50. Then it gains or loses points:
 
 - a domain on the trusted list, such as .edu, .ac.uk, .gov or bbc.co.uk: +30
 - HTTPS: +5, or plain HTTP: -10

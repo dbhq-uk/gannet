@@ -6,6 +6,11 @@
 #   docker compose exec ollama ollama pull qwen2.5:1.5b
 #   open http://127.0.0.1:8080
 #
+# This file runs the published image, pinned to a version. To build the image
+# from this checkout instead, add compose.build.yaml:
+#
+#   docker compose -f compose.yaml -f compose.build.yaml --profile ollama up -d --build
+#
 # gannet runs here in None sign-in mode. None mode normally refuses anything
 # but loopback, but inside a container gannet must listen on all addresses, so
 # this file sets Gannet__Auth__AllowUnauthenticatedNetwork and publishes the
@@ -15,7 +20,7 @@ name: gannet
 
 services:
   gannet:
-    build: .
+    image: ghcr.io/dbhq-uk/gannet:1.0.0
     ports:
       - "127.0.0.1:8080:8080"
     environment:

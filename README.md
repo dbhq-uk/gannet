@@ -9,9 +9,8 @@
 
 # Gannet
 
-**[gannet.dbhq.uk](https://gannet.dbhq.uk/)** - what Gannet is being built to
-do, where the build stands, and guides on deep research, search APIs and
-judging sources.
+**[gannet.dbhq.uk](https://gannet.dbhq.uk/)** - what Gannet does, and guides on
+deep research, search APIs and judging sources.
 
 Deep research in C#. Give it a question and it plans the research, searches
 the web, weighs each source, and writes a report in which every claim is
@@ -22,13 +21,22 @@ the search service, and you run it yourself.
 
 ## Run it
 
-With Compose, Ollama and SearXNG, and no keys:
+With Compose, Ollama and SearXNG, and no keys. This pulls the published image,
+`ghcr.io/dbhq-uk/gannet:1.0.0`:
 
 ```
+git clone https://github.com/dbhq-uk/gannet.git && cd gannet
 cp .env.example .env    # then set SEARXNG_SECRET
-docker compose --profile ollama up -d --build
+docker compose --profile ollama up -d
 docker compose exec ollama ollama pull qwen2.5:3b
 docker compose exec ollama ollama pull qwen2.5:1.5b
+```
+
+To build the image from the checkout instead of pulling it, add
+`compose.build.yaml`:
+
+```
+docker compose -f compose.yaml -f compose.build.yaml --profile ollama up -d --build
 ```
 
 Then open <http://127.0.0.1:8080>.
@@ -61,12 +69,12 @@ configuration and services reference, and how it works.
 
 ## Where it stands
 
-It is built and it works, but it is not released yet. The web UI, the command
-line, the REST API and the MCP server all run, with nine search services,
-eight readers (including a self-hosted Byparr browser for pages that block
-plain fetching) and eight kinds of model. You can try it with no keys at all
-on Ollama and SearXNG (see docs/getting-started.md), or on a server of your
-own with deploy/docker. There is no release and no install line yet.
+Released as [v1.0.0](CHANGELOG.md). The web UI, the command line, the REST
+API and the MCP server all run, with nine search services, eight readers
+(including a self-hosted Byparr browser for pages that block plain fetching)
+and eight kinds of model. You can try it with no keys at all on Ollama and
+SearXNG (see docs/getting-started.md), or on a server of your own with
+deploy/docker. The image is multi-architecture (linux/amd64 and linux/arm64).
 
 ## Inspired by
 

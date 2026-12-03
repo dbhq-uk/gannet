@@ -1,0 +1,10 @@
+# Builds gannet from this checkout instead of pulling the published image.
+# Use it as an addition to compose.yaml:
+#
+#   docker compose -f compose.yaml -f compose.build.yaml --profile ollama up -d --build
+#
+# The image is still named ghcr.io/dbhq-uk/gannet:1.0.0 on your machine, so a
+# build here stands in for the release until you pull again.
+services:
+  gannet:
+    build: .

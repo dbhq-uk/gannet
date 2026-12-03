@@ -79,7 +79,7 @@ Facts read on 21 October 2026. Stars are GitHub stars on that date. "Last commit
 | huggingface/smolagents (open_deep_research example) | Apache-2.0 | Python | 29,962 (whole repo) | 2026-10-06 (example: 2025-12-17) | Serper or SerpApi | Library supports Ollama and Transformers; example defaults to o1 | Not documented |
 | langchain-ai/local-deep-researcher | MIT | Python | 9,383 | 2026-10-11 | DuckDuckGo, SearXNG, Tavily, Perplexity | Yes: Ollama, LM Studio | Summary listing sources used |
 | tarun7r/deep-research-agent | MIT | Python | 189 | 2026-04-04 | DuckDuckGo, Tavily | Yes: Ollama, llama.cpp, plus Gemini and OpenAI | Credibility-scored sources, APA, MLA, Chicago or IEEE |
-| dbhq-uk/gannet (in development, not released) | MIT | C# | - | - | Planned: Tavily, SearXNG, Brave, Serper, Exa and others | Planned | Planned: only fetched source IDs may be cited |
+| dbhq-uk/gannet (v1.0.0) | MIT | C# | - | - | SearXNG, Tavily, Brave, Serper, Exa, Firecrawl, Parallel, Bright Data, DuckDuckGo | Yes: Ollama and OpenAI-compatible servers (vLLM, llama.cpp), plus cloud APIs | Only IDs of pages the run fetched may be cited, numbered in APA, MLA, Chicago or IEEE |
 
 Two cautions. Stars measure attention, not quality. And "supports local models" in a README means the plumbing exists, not that a small model will give you a good report.
 
@@ -121,11 +121,11 @@ Also check three things. Open the run log if the tool keeps one, and look for UR
 
 If most sampled claims check out, the setup works. If they do not, change the model, the search backend or the settings and try the same question again.
 
-## One more project, still in development
+## One more project: Gannet
 
-[Gannet](https://github.com/dbhq-uk/gannet) is a deep research tool being built by DBHQ in C# on Microsoft Agent Framework Workflows and .NET 10. It is in development and has not been released, so there is nothing to install or run yet. It uses a four-stage shape: plan, search, synthesise, write.
+[Gannet](https://github.com/dbhq-uk/gannet) is a deep research tool built by DBHQ in C# on Microsoft Agent Framework Workflows and .NET 10. Version 1.0.0 is released, as a container image you run with Docker Compose. It uses a four-stage shape: plan, search, weigh, write.
 
-The design aims to let you pick a model, either cloud or local through Ollama, vLLM or llama.cpp, and a search service such as Tavily, SearXNG, Brave, Serper or Exa. Sources get IDs the moment they are fetched. The writer may cite only those IDs, and anything else is removed, so each citation points at a page the run actually fetched. No search result text is meant to be stored on disk. A web UI, command line, REST API and MCP server are planned.
+You pick a model, either cloud or local through Ollama, vLLM or llama.cpp, and a search service such as SearXNG, Tavily, Brave, Serper or Exa. Sources get IDs the moment they are fetched. The writer may cite only those IDs, and anything else is removed, so each citation points at a page the run actually fetched. No search result text is stored on disk. It has a web UI, a command line, a REST API and an MCP server.
 
 ## Frequently asked questions
 
@@ -182,4 +182,4 @@ All pages were read on 2026-10-21.
 | https://github.com/langchain-ai/local-deep-researcher | Local Deep Researcher README | 2026-10-21 |
 | https://api.github.com/repos/tarun7r/deep-research-agent | GitHub API: tarun7r/deep-research-agent | 2026-10-21 |
 | https://github.com/tarun7r/deep-research-agent | Deep Research Agent README and src/config.py | 2026-10-21 |
-| https://github.com/dbhq-uk/gannet | Gannet repository (in development) | 2026-10-21 |
+| https://github.com/dbhq-uk/gannet | Gannet repository | 2026-12-02 |

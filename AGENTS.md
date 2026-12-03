@@ -52,4 +52,10 @@ python3 assets/_gen/logo.py         # redraws every logo file
 
 ## The site
 
-`site/` is gannet.dbhq.uk. Gannet is in development, so the site describes what it is being built to do and never what it does today; `site/tests/content.test.mjs` fails on wording that would only fit a released tool. When a pull request ships something the site names, take that phrase off the test's `UNSHIPPED` list in the same pull request.
+`site/` is gannet.dbhq.uk. Gannet is released (v1.0.0), so the site describes what
+it does, and every claim is held to the code and the docs in this repository.
+`site/tests/content.test.mjs` keeps an `UNSHIPPED` list for capabilities that do
+not exist yet (a hosted service, a package-manager install), and it fails on
+wording that would only fit one. The rule is for future capabilities: when a pull
+request ships something the site names, take that phrase off the list in the same
+pull request.
