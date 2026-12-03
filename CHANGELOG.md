@@ -3,6 +3,19 @@
 Gannet's releases, newest first. Each release is a Git tag and a container
 image at `ghcr.io/dbhq-uk/gannet`.
 
+## [Unreleased]
+
+### Changed
+
+- `deploy/docker` runs the published image instead of building gannet on the
+  host. `deploy/docker/compose.build.yaml` builds it from the deployed code.
+
+### Fixed
+
+- The release workflow leaves the image's `org.opencontainers.image.version`
+  label to metadata-action, which fills it from the tag. It was empty on
+  1.0.0.
+
 ## [1.0.0] - 3rd December 2026
 
 The first release. Gannet takes a question, plans the research, searches the

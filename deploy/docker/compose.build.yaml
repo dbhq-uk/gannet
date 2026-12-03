@@ -1,0 +1,11 @@
+# Builds gannet from the deployed code instead of pulling the published image.
+# Use it by adding this line to .env beside compose.yaml:
+#
+#   COMPOSE_FILE=compose.yaml:compose.build.yaml
+#
+# The image is still named ghcr.io/dbhq-uk/gannet:1.0.0 on the host, so a
+# build here stands in for the release until the next pull.
+services:
+  gannet:
+    build:
+      context: ../..

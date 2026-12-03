@@ -106,6 +106,15 @@ deploy/docker/deploy.sh <ssh-host>
 `current` at it once every service is healthy and keeps the three newest
 releases.
 
+gannet itself runs the published image, `ghcr.io/dbhq-uk/gannet:1.0.0`, which
+the host pulls the first time. Byparr is always built on the host, because it
+carries gannet's own patch. To build gannet from the deployed code instead,
+add this line to `.env` on the host:
+
+```bash
+COMPOSE_FILE=compose.yaml:compose.build.yaml
+```
+
 ## Check the firewall
 
 The first request must succeed and the other three must fail:

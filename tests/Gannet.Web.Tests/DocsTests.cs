@@ -403,4 +403,25 @@ public class DocsTests
 
         Assert.True(long_.Count == 0, "Prose past 78 columns:\n" + string.Join("\n", long_));
     }
+
+    [Fact]
+    public void Every_published_image_reference_names_the_newest_release()
+    {
+        // A release changes the version in CHANGELOG.md and in every file that pulls the image, in the same pull
+        // request. A file left on the old tag would run the old release without saying so.
+        var newest = Regex.Match(RepoFile("CHANGELOG.md"), @"^## \[(\d+\.\d+\.\d+)\]", RegexOptions.Multiline);
+        Assert.True(newest.Success, "CHANGELOG.md has no released version heading");
+
+        var files = new[]
+        {
+            "compose.yaml", "compose.build.yaml", "deploy/docker/compose.yaml", "deploy/docker/compose.build.yaml",
+            "README.md", "docs/getting-started.md", "deploy/docker/README.md",
+        };
+        var references = files
+            .SelectMany(f => Regex.Matches(RepoFile(f), @"ghcr\.io/dbhq-uk/gannet:([0-9][0-9.]*[0-9])").Select(m => (File: f, Tag: m.Groups[1].Value)))
+            .ToList();
+
+        Assert.Contains(references, r => r.File == "deploy/docker/compose.yaml");
+        Assert.All(references, r => Assert.True(r.Tag == newest.Groups[1].Value, $"{r.File} names {r.Tag}, but the newest release is {newest.Groups[1].Value}"));
+    }
 }
