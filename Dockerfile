@@ -11,7 +11,7 @@ COPY . .
 RUN dotnet publish src/Gannet.Web/Gannet.Web.csproj -c Release -a $TARGETARCH -o /app/web \
  && dotnet publish src/Gannet.Cli/Gannet.Cli.csproj -c Release -a $TARGETARCH -o /app/cli
 
-FROM mcr.microsoft.com/dotnet/aspnet:10.0 AS runtime
+FROM mcr.microsoft.com/dotnet/aspnet:11.0 AS runtime
 WORKDIR /app
 COPY --from=build /app/web .
 COPY --from=build /app/cli /app/cli
