@@ -6,7 +6,7 @@
 # Keep the tag in step with the ollama image in compose.yaml.
 services:
   ollama:
-    image: docker.io/ollama/ollama:0.40.19-rocm
+    image: docker.io/ollama/ollama:0.40.21-rocm
     devices:
       - /dev/kfd
       - /dev/dri
